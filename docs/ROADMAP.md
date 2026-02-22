@@ -228,18 +228,22 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 - [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
 - [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
 
-### Phase 24: Voice & Video Upgrades
+### Phase 24: Voice & Video Upgrades [DONE]
 
-Scale voice beyond MVP mesh and add video/screen sharing.
+Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Up to 25 participants per voice channel (Discord parity).
 
-- [ ] SFU integration (ex_webrtc or Livekit) for 10+ users per voice channel
-- [ ] TURN server (coturn) for restrictive NAT/firewall networks
-- [ ] Noise suppression (RNNoise via WASM)
-  - Validation: user should be able to eat while talking and eating noise is cancelled out
-- [ ] Screen sharing (WebRTC display capture)
-- [ ] Camera video streams in voice channels
-- [ ] Video grid layout (gallery view)
-- [ ] Bandwidth-adaptive quality (simulcast)
+- [x] SFU integration (ex_webrtc) — Room/Peer/RoomSupervisor GenServer tree, single PeerConnection per client
+- [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
+- [x] Noise suppression (RNNoise via WASM) — AudioWorklet processor, toggle UI, lazy-loaded
+  - Validation: user can eat while talking and eating noise is suppressed
+- [x] Screen sharing (WebRTC getDisplayMedia) — voice channels only, presenter view layout
+- [x] Camera video streams in voice channels — getUserMedia video, per-user video tiles
+- [x] Video grid layout (CSS Grid) — 2x2→3x3→speaker+grid adaptive, presenter mode for screen share
+- [x] Bandwidth-adaptive quality (simulcast) — 3-layer (h/m/l), server-side layer selection via Munger
+- [x] Voice quality indicator (RTT/ping display) — color-coded latency in voice bar
+- [x] VAD sensitivity slider — configurable threshold, persisted to localStorage
+- [x] ICE restart & reconnection — exponential backoff (5 attempts), reconnecting indicator
+- [x] Per-channel bitrate configuration — 32-384 kbps, server owner setting
 
 ### Phase 25: Advanced Features & Remaining Deferrals
 
@@ -280,6 +284,8 @@ Production readiness and long-term maintainability.
 ## Backlog (Non-phase)
 
 - [x] Restore settings/logout navigation (added gear + logout icons in user info bar)
+- [ ] Rename all instances of "ChatApp" or mentions of chat app to new branding
+- [ ] Animated loading screen (campfire/burning ember animation instead of CSS pulse)
 
 ---
 
