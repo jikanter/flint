@@ -118,3 +118,9 @@ if config_env() == :prod do
   #
   # See https://hexdocs.pm/swoosh/Swoosh.html#module-installation for details.
 end
+
+# Voice/TURN configuration (optional — falls back to STUN-only if not set)
+# Set these for production deployments with Rel TURN server:
+#   TURN_HOST=turn.your-domain.com
+#   TURN_PORT=3478
+#   TURN_SECRET=your-shared-secret
