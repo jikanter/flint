@@ -1,0 +1,1415 @@
+defmodule ChatAppWeb.ChatLive do
+  use ChatAppWeb, :live_view
+
+  alias ChatApp.{Accounts, Chat}
+  alias ChatApp.Chat.{Server, Channel, Message, Permissions}
+  alias ChatAppWeb.Presence
+
+  @impl true
+  def mount(_params, _session, socket) do
+    user = socket.assigns.current_scope.user
+    servers = Chat.list_servers_for_user(user.id)
+
+    socket =
+      socket
+      |> assign(:servers, servers)
+      |> assign(:server, nil)
+      |> assign(:channels, [])
+      |> assign(:channel, nil)
+      |> assign(:members, [])
+      |> assign(:membership, nil)
+      |> assign(:roles, [])
+      |> assign(:bans, [])
+      |> assign(:online_user_ids, MapSet.new())
+      |> assign(:user_statuses, %{})
+      |> assign(:server_form, to_form(Server.changeset(%Server{}, %{})))
+      |> assign(:channel_form, to_form(Channel.changeset(%Channel{}, %{})))
+      |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
+      |> assign(:editing_message_id, nil)
+      |> assign(:edit_form, nil)
+      |> assign(:editing_channel_id, nil)
+      |> assign(:edit_channel_form, nil)
+      |> assign(:settings_server_form, nil)
+      |> assign(:popover_user, nil)
+      |> assign(:emoji_picker_message_id, nil)
+      |> assign(:search_open, false)
+      |> assign(:search_query, "")
+      |> assign(:search_results, [])
+      |> assign(:search_channel_id, nil)
+      |> assign(:search_user_id, nil)
+      |> assign(:unread_counts, %{})
+      |> assign(:mention_counts, %{})
+      |> assign(:replying_to, nil)
+      |> assign(:reply_counts, %{})
+      |> assign(:thread_parent, nil)
+      |> assign(:thread_messages, [])
+      |> assign(:typing_users, %{})
+      |> assign(:mobile_sidebar_open, false)
+      |> assign(:mobile_members_open, false)
+      |> assign(:pins_open, false)
+      |> assign(:pinned_messages, [])
+      |> assign(:voice_channel_id, nil)
+      |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
+      |> assign(:voice_users, %{})
+      |> assign(:voice_connection_state, nil)
+      |> stream(:messages, [])
+      |> allow_upload(:attachment,
+        accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
+        max_entries: 1,
+        max_file_size: 8_000_000
+      )
+
+    # Track global presence (for DM online status cross-view)
+    if connected?(socket) do
+      Presence.track(self(), "presence:dm", to_string(user.id), %{
+        username: user.username || user.email
+      })
+    end
+
+    {:ok, socket}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    user = socket.assigns.current_scope.user
+    old_channel = socket.assigns.channel
+    old_server = socket.assigns.server
+
+    # Unsubscribe from old channel
+    if old_channel do
+      Phoenix.PubSub.unsubscribe(ChatApp.PubSub, "channel:#{old_channel.id}")
+    end
+
+    # Unsubscribe from old server presence
+    if old_server do
+      Phoenix.PubSub.unsubscribe(ChatApp.PubSub, "presence:server:#{old_server.id}")
+
+      # Unsubscribe from old server's voice topics
+      for vc <- socket.assigns.channels, vc.type == "voice" do
+        Phoenix.PubSub.unsubscribe(ChatApp.PubSub, "voice:#{vc.id}")
+      end
+    end
+
+    # Auto-leave voice when switching servers
+    new_server_id =
+      case params do
+        %{"server_id" => sid} -> sid
+        _ -> nil
+      end
+
+    socket =
+      if old_server && (new_server_id == nil || to_string(old_server.id) != new_server_id) do
+        maybe_leave_voice(socket)
+      else
+        socket
+      end
+
+    socket =
+      case params do
+        %{"server_id" => server_id, "channel_id" => channel_id} ->
+          load_server_and_channel(socket, user, server_id, channel_id)
+
+        %{"server_id" => server_id} ->
+          load_server_auto_channel(socket, user, server_id)
+
+        _ ->
+          socket
+          |> assign(:server, nil)
+          |> assign(:channels, [])
+          |> assign(:channel, nil)
+          |> assign(:members, [])
+          |> assign(:membership, nil)
+          |> assign(:roles, [])
+          |> assign(:bans, [])
+          |> assign(:online_user_ids, MapSet.new())
+          |> assign(:user_statuses, %{})
+          |> assign(:settings_server_form, nil)
+          |> assign(:emoji_picker_message_id, nil)
+          |> assign(:typing_users, %{})
+          |> stream(:messages, [], reset: true)
+      end
+
+    # Auto-close mobile drawers on navigation
+    socket = socket |> assign(:mobile_sidebar_open, false) |> assign(:mobile_members_open, false)
+
+    {:noreply, socket}
+  end
+
+  defp load_server_and_channel(socket, user, server_id, channel_id) do
+    server = Chat.get_server!(server_id)
+    membership = Chat.get_membership(user.id, server.id)
+
+    if membership do
+      channels = Chat.list_channels(server.id)
+      channel = Chat.get_channel!(channel_id)
+      members = Chat.list_members(server.id)
+      roles = Chat.list_roles(server.id)
+
+      # Track presence
+      presence_topic = "presence:server:#{server.id}"
+      Phoenix.PubSub.subscribe(ChatApp.PubSub, presence_topic)
+
+      if connected?(socket) do
+        Presence.track(self(), presence_topic, to_string(user.id), %{
+          username: user.username || user.email,
+          status: "online"
+        })
+      end
+
+      online_ids = presence_user_ids(presence_topic)
+      user_statuses = presence_statuses(presence_topic)
+
+      # Subscribe to all voice channel topics for this server
+      voice_channels = Enum.filter(channels, &(&1.type == "voice"))
+
+      for vc <- voice_channels do
+        Phoenix.PubSub.subscribe(ChatApp.PubSub, "voice:#{vc.id}")
+      end
+
+      voice_users = build_voice_users(voice_channels)
+
+      # Only load messages/subscribe for text channels
+      {messages, reply_counts, unread_counts, mention_counts} =
+        if channel.type == "text" do
+          Phoenix.PubSub.subscribe(ChatApp.PubSub, "channel:#{channel.id}")
+          msgs = Chat.list_messages(channel.id)
+          rc = Chat.count_replies(Enum.map(msgs, & &1.id))
+          Chat.mark_channel_read(user.id, channel.id)
+          uc = Chat.unread_counts_for_server(user.id, server.id)
+
+          mc =
+            Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)
+
+          {msgs, rc, uc, mc}
+        else
+          {[], %{}, Chat.unread_counts_for_server(user.id, server.id),
+           Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)}
+        end
+
+      socket
+      |> assign(:server, server)
+      |> assign(:channels, channels)
+      |> assign(:channel, channel)
+      |> assign(:members, members)
+      |> assign(:membership, membership)
+      |> assign(:roles, roles)
+      |> assign(:bans, [])
+      |> assign(:online_user_ids, online_ids)
+      |> assign(:user_statuses, user_statuses)
+      |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
+      |> assign(:replying_to, nil)
+      |> assign(:reply_counts, reply_counts)
+      |> assign(:thread_parent, nil)
+      |> assign(:thread_messages, [])
+      |> assign(:unread_counts, unread_counts)
+      |> assign(:mention_counts, mention_counts)
+      |> assign(:voice_users, voice_users)
+      |> assign(:typing_users, %{})
+      |> stream(:messages, messages, reset: true)
+    else
+      socket
+      |> put_flash(:error, "You are not a member of this server.")
+      |> push_navigate(to: ~p"/chat")
+    end
+  end
+
+  defp load_server_auto_channel(socket, user, server_id) do
+    server = Chat.get_server!(server_id)
+    membership = Chat.get_membership(user.id, server.id)
+
+    if membership do
+      channels = Chat.list_channels(server.id)
+      first_text = Enum.find(channels, fn c -> c.type == "text" end)
+
+      if first_text do
+        push_navigate(socket, to: ~p"/chat/servers/#{server.id}/channels/#{first_text.id}")
+      else
+        members = Chat.list_members(server.id)
+        roles = Chat.list_roles(server.id)
+
+        socket
+        |> assign(:server, server)
+        |> assign(:channels, channels)
+        |> assign(:channel, nil)
+        |> assign(:members, members)
+        |> assign(:membership, membership)
+        |> assign(:roles, roles)
+        |> assign(:bans, [])
+        |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
+        |> stream(:messages, [], reset: true)
+      end
+    else
+      socket
+      |> put_flash(:error, "You are not a member of this server.")
+      |> push_navigate(to: ~p"/chat")
+    end
+  end
+
+  ## Mobile Drawer Events
+
+  @impl true
+  def handle_event("toggle_mobile_sidebar", _, socket) do
+    {:noreply,
+     socket
+     |> assign(:mobile_sidebar_open, !socket.assigns.mobile_sidebar_open)
+     |> assign(:mobile_members_open, false)}
+  end
+
+  def handle_event("close_mobile_sidebar", _, socket) do
+    {:noreply, assign(socket, :mobile_sidebar_open, false)}
+  end
+
+  def handle_event("toggle_mobile_members", _, socket) do
+    {:noreply,
+     socket
+     |> assign(:mobile_members_open, !socket.assigns.mobile_members_open)
+     |> assign(:mobile_sidebar_open, false)}
+  end
+
+  def handle_event("close_mobile_members", _, socket) do
+    {:noreply, assign(socket, :mobile_members_open, false)}
+  end
+
+  ## Idle Detection
+
+  def handle_event("user_idle", _, socket) do
+    update_presence_status(socket, "idle")
+    {:noreply, socket}
+  end
+
+  def handle_event("user_active", _, socket) do
+    update_presence_status(socket, "online")
+    {:noreply, socket}
+  end
+
+  ## Events
+
+  def handle_event("send_message", %{"message" => message_params}, socket) do
+    user = socket.assigns.current_scope.user
+    channel = socket.assigns.channel
+
+    # Consume uploaded files
+    uploaded_files =
+      consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
+        uploads_dir = Path.join([:code.priv_dir(:chat_app), "static", "uploads"])
+        File.mkdir_p!(uploads_dir)
+
+        filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
+        dest = Path.join(uploads_dir, filename)
+        File.cp!(path, dest)
+
+        {:ok,
+         %{
+           url: ~p"/uploads/#{filename}",
+           filename: entry.client_name,
+           content_type: entry.client_type
+         }}
+      end)
+
+    # Merge attachment info into message params
+    message_params =
+      case uploaded_files do
+        [%{url: url, filename: fname, content_type: ctype} | _] ->
+          Map.merge(message_params, %{
+            "attachment_url" => url,
+            "attachment_filename" => fname,
+            "attachment_content_type" => ctype
+          })
+
+        _ ->
+          message_params
+      end
+
+    # Add reply_to_id if replying
+    message_params =
+      case socket.assigns.replying_to do
+        %{id: reply_id} -> Map.put(message_params, "reply_to_id", reply_id)
+        _ -> message_params
+      end
+
+    case Chat.create_message(message_params, channel, user) do
+      {:ok, message} ->
+        Phoenix.PubSub.broadcast(
+          ChatApp.PubSub,
+          "channel:#{channel.id}",
+          {:new_message, message}
+        )
+
+        {:noreply,
+         socket
+         |> assign(:replying_to, nil)
+         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :message_form, to_form(changeset))}
+    end
+  end
+
+  def handle_event("cancel_upload", %{"ref" => ref}, socket) do
+    {:noreply, cancel_upload(socket, :attachment, ref)}
+  end
+
+  def handle_event("typing", _, socket) do
+    user = socket.assigns.current_scope.user
+    channel = socket.assigns.channel
+
+    if channel do
+      Phoenix.PubSub.broadcast(
+        ChatApp.PubSub,
+        "channel:#{channel.id}",
+        {:user_typing, user.id, user.username || user.email}
+      )
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("edit_message", %{"id" => id}, socket) do
+    message = Chat.get_message!(id)
+
+    socket =
+      socket
+      |> assign(:editing_message_id, message.id)
+      |> assign(:edit_form, to_form(Message.changeset(message, %{})))
+
+    {:noreply, socket}
+  end
+
+  def handle_event("cancel_edit", _, socket) do
+    {:noreply, socket |> assign(:editing_message_id, nil) |> assign(:edit_form, nil)}
+  end
+
+  def handle_event("save_edit", %{"message" => message_params}, socket) do
+    message = Chat.get_message!(socket.assigns.editing_message_id)
+    user = socket.assigns.current_scope.user
+
+    if message.user_id == user.id do
+      case Chat.update_message(message, message_params) do
+        {:ok, updated} ->
+          Phoenix.PubSub.broadcast(
+            ChatApp.PubSub,
+            "channel:#{updated.channel_id}",
+            {:message_updated, updated}
+          )
+
+          {:noreply, socket |> assign(:editing_message_id, nil) |> assign(:edit_form, nil)}
+
+        {:error, changeset} ->
+          {:noreply, assign(socket, :edit_form, to_form(changeset))}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You can only edit your own messages.")}
+    end
+  end
+
+  def handle_event("delete_message", %{"id" => id}, socket) do
+    message = Chat.get_message!(id)
+    user = socket.assigns.current_scope.user
+    membership = socket.assigns.membership
+
+    can_delete =
+      message.user_id == user.id ||
+        has_permission?(membership, Permissions.manage_messages())
+
+    if can_delete do
+      channel_id = message.channel_id
+      {:ok, _} = Chat.delete_message(message)
+
+      Phoenix.PubSub.broadcast(
+        ChatApp.PubSub,
+        "channel:#{channel_id}",
+        {:message_deleted, message}
+      )
+
+      {:noreply, socket}
+    else
+      {:noreply, put_flash(socket, :error, "You cannot delete this message.")}
+    end
+  end
+
+  ## Emoji Reactions
+
+  def handle_event("toggle_reaction", %{"message-id" => message_id, "emoji" => emoji}, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Chat.toggle_reaction(String.to_integer(message_id), user.id, emoji) do
+      {:ok, message} ->
+        Phoenix.PubSub.broadcast(
+          ChatApp.PubSub,
+          "channel:#{message.channel_id}",
+          {:message_updated, message}
+        )
+
+        {:noreply, assign(socket, :emoji_picker_message_id, nil)}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("open_emoji_picker", %{"message-id" => message_id}, socket) do
+    {:noreply, assign(socket, :emoji_picker_message_id, String.to_integer(message_id))}
+  end
+
+  def handle_event("close_emoji_picker", _, socket) do
+    {:noreply, assign(socket, :emoji_picker_message_id, nil)}
+  end
+
+  ## Message Pinning
+
+  def handle_event("pin_message", %{"id" => id}, socket) do
+    message = Chat.get_message!(id)
+    user = socket.assigns.current_scope.user
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_messages()) do
+      case Chat.pin_message(message, user.id) do
+        {:ok, updated} ->
+          Phoenix.PubSub.broadcast(
+            ChatApp.PubSub,
+            "channel:#{updated.channel_id}",
+            {:message_updated, updated}
+          )
+
+          {:noreply, socket}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Failed to pin message.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to pin messages.")}
+    end
+  end
+
+  def handle_event("unpin_message", %{"id" => id}, socket) do
+    message = Chat.get_message!(id)
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_messages()) do
+      case Chat.unpin_message(message) do
+        {:ok, updated} ->
+          Phoenix.PubSub.broadcast(
+            ChatApp.PubSub,
+            "channel:#{updated.channel_id}",
+            {:message_updated, updated}
+          )
+
+          {:noreply, socket}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Failed to unpin message.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to unpin messages.")}
+    end
+  end
+
+  def handle_event("open_pins", _, socket) do
+    channel = socket.assigns.channel
+
+    if channel do
+      pinned = Chat.list_pinned_messages(channel.id)
+      {:noreply, assign(socket, pins_open: true, pinned_messages: pinned)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("close_pins", _, socket) do
+    {:noreply, assign(socket, pins_open: false, pinned_messages: [])}
+  end
+
+  ## Replies & Threads
+
+  def handle_event("reply_to", %{"id" => id}, socket) do
+    message = Chat.get_message!(id)
+    {:noreply, assign(socket, :replying_to, message)}
+  end
+
+  def handle_event("cancel_reply", _, socket) do
+    {:noreply, assign(socket, :replying_to, nil)}
+  end
+
+  def handle_event("open_thread", %{"id" => id}, socket) do
+    parent = Chat.get_message!(id)
+    thread = Chat.list_thread(parent.id)
+    {:noreply, assign(socket, thread_parent: parent, thread_messages: thread)}
+  end
+
+  def handle_event("close_thread", _, socket) do
+    {:noreply, assign(socket, thread_parent: nil, thread_messages: [])}
+  end
+
+  ## Search
+
+  def handle_event("open_search", _, socket) do
+    {:noreply,
+     socket
+     |> assign(:search_open, true)
+     |> assign(:search_query, "")
+     |> assign(:search_results, [])
+     |> assign(:search_channel_id, nil)
+     |> assign(:search_user_id, nil)}
+  end
+
+  def handle_event("close_search", _, socket) do
+    {:noreply, assign(socket, :search_open, false)}
+  end
+
+  def handle_event("search_messages", %{"query" => query} = params, socket) do
+    server = socket.assigns.server
+
+    channel_id =
+      case params["channel_id"] do
+        "" -> nil
+        nil -> nil
+        id -> String.to_integer(id)
+      end
+
+    user_id =
+      case params["user_id"] do
+        "" -> nil
+        nil -> nil
+        id -> String.to_integer(id)
+      end
+
+    results =
+      if server && String.length(String.trim(query)) >= 2 do
+        Chat.search_messages(server.id, query,
+          channel_id: channel_id,
+          user_id: user_id
+        )
+      else
+        []
+      end
+
+    {:noreply,
+     socket
+     |> assign(:search_query, query)
+     |> assign(:search_results, results)
+     |> assign(:search_channel_id, channel_id)
+     |> assign(:search_user_id, user_id)}
+  end
+
+  def handle_event("create_server", %{"server" => server_params}, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Chat.create_server(server_params, user) do
+      {:ok, server} ->
+        servers = Chat.list_servers_for_user(user.id)
+
+        socket =
+          socket
+          |> assign(:servers, servers)
+          |> assign(:server_form, to_form(Server.changeset(%Server{}, %{})))
+          |> push_navigate(to: ~p"/chat/servers/#{server.id}")
+
+        {:noreply, socket}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :server_form, to_form(changeset))}
+    end
+  end
+
+  def handle_event("create_channel", %{"channel" => channel_params}, socket) do
+    server = socket.assigns.server
+
+    case Chat.create_channel(channel_params, server) do
+      {:ok, channel} ->
+        channels = Chat.list_channels(server.id)
+
+        socket =
+          socket
+          |> assign(:channels, channels)
+          |> assign(:channel_form, to_form(Channel.changeset(%Channel{}, %{})))
+          |> push_navigate(to: ~p"/chat/servers/#{server.id}/channels/#{channel.id}")
+
+        {:noreply, socket}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :channel_form, to_form(changeset))}
+    end
+  end
+
+  def handle_event("delete_channel", %{"id" => id}, socket) do
+    channel = Chat.get_channel!(id)
+    server = socket.assigns.server
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_channels()) do
+      {:ok, _} = Chat.delete_channel(channel)
+      channels = Chat.list_channels(server.id)
+
+      socket =
+        socket
+        |> assign(:channels, channels)
+        |> put_flash(:info, "Channel ##{channel.name} deleted.")
+
+      # If we deleted the current channel, navigate to the server
+      if socket.assigns.channel && socket.assigns.channel.id == channel.id do
+        {:noreply, push_navigate(socket, to: ~p"/chat/servers/#{server.id}")}
+      else
+        {:noreply, socket}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to delete channels.")}
+    end
+  end
+
+  def handle_event("move_channel", %{"id" => id, "direction" => dir}, socket) do
+    channel = Chat.get_channel!(id)
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_channels()) do
+      direction = if dir == "up", do: :up, else: :down
+      Chat.move_channel(channel, direction)
+      channels = Chat.list_channels(socket.assigns.server.id)
+      {:noreply, assign(socket, :channels, channels)}
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to manage channels.")}
+    end
+  end
+
+  def handle_event("edit_channel", %{"id" => id}, socket) do
+    channel = Chat.get_channel!(id)
+
+    socket =
+      socket
+      |> assign(:editing_channel_id, channel.id)
+      |> assign(:edit_channel_form, to_form(Channel.changeset(channel, %{})))
+
+    {:noreply, socket}
+  end
+
+  def handle_event("cancel_edit_channel", _, socket) do
+    {:noreply, socket |> assign(:editing_channel_id, nil) |> assign(:edit_channel_form, nil)}
+  end
+
+  def handle_event("save_edit_channel", %{"channel" => channel_params}, socket) do
+    channel = Chat.get_channel!(socket.assigns.editing_channel_id)
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_channels()) do
+      case Chat.update_channel(channel, channel_params) do
+        {:ok, _updated} ->
+          server = socket.assigns.server
+          channels = Chat.list_channels(server.id)
+
+          {:noreply,
+           socket
+           |> assign(:channels, channels)
+           |> assign(:editing_channel_id, nil)
+           |> assign(:edit_channel_form, nil)}
+
+        {:error, changeset} ->
+          {:noreply, assign(socket, :edit_channel_form, to_form(changeset))}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to edit channels.")}
+    end
+  end
+
+  def handle_event("leave_server", _, socket) do
+    user = socket.assigns.current_scope.user
+    server = socket.assigns.server
+    membership = Chat.get_membership(user.id, server.id)
+
+    if membership.role.name == "owner" do
+      {:noreply, put_flash(socket, :error, "Server owners cannot leave their server.")}
+    else
+      Chat.delete_membership(membership)
+      servers = Chat.list_servers_for_user(user.id)
+
+      socket =
+        socket
+        |> assign(:servers, servers)
+        |> put_flash(:info, "You left the server.")
+        |> push_navigate(to: ~p"/chat")
+
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "assign_role",
+        %{"membership-id" => membership_id, "role-id" => role_id},
+        socket
+      ) do
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_members()) do
+      target_membership = Enum.find(socket.assigns.members, &(to_string(&1.id) == membership_id))
+      role = Chat.get_role!(role_id)
+
+      # Prevent changing the owner's role
+      if target_membership && target_membership.role.name == "owner" do
+        {:noreply, put_flash(socket, :error, "Cannot change the server owner's role.")}
+      else
+        case Chat.update_membership_role(target_membership, role) do
+          {:ok, _} ->
+            members = Chat.list_members(socket.assigns.server.id)
+            {:noreply, assign(socket, :members, members)}
+
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, "Failed to update role.")}
+        end
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to manage members.")}
+    end
+  end
+
+  def handle_event("kick_member", %{"membership-id" => membership_id}, socket) do
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_members()) do
+      target = Enum.find(socket.assigns.members, &(to_string(&1.id) == membership_id))
+
+      cond do
+        target == nil ->
+          {:noreply, put_flash(socket, :error, "Member not found.")}
+
+        target.role.name == "owner" ->
+          {:noreply, put_flash(socket, :error, "Cannot kick the server owner.")}
+
+        target.role.position <= membership.role.position && membership.role.name != "owner" ->
+          {:noreply, put_flash(socket, :error, "Cannot kick members with equal or higher roles.")}
+
+        true ->
+          Chat.delete_membership(target)
+          members = Chat.list_members(socket.assigns.server.id)
+          {:noreply, assign(socket, :members, members)}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to kick members.")}
+    end
+  end
+
+  ## Server Settings Events
+
+  def handle_event("open_settings", _, socket) do
+    server = socket.assigns.server
+    bans = Chat.list_bans(server.id)
+    {:noreply, assign(socket, :bans, bans)}
+  end
+
+  def handle_event("update_server", %{"server" => server_params}, socket) do
+    server = socket.assigns.server
+    membership = socket.assigns.membership
+
+    if membership.role.name == "owner" do
+      case Chat.update_server(server, server_params) do
+        {:ok, updated_server} ->
+          servers = Chat.list_servers_for_user(socket.assigns.current_scope.user.id)
+
+          {:noreply,
+           socket
+           |> assign(:server, updated_server)
+           |> assign(:servers, servers)
+           |> assign(:settings_server_form, to_form(Server.changeset(updated_server, %{})))
+           |> put_flash(:info, "Server updated.")}
+
+        {:error, changeset} ->
+          {:noreply, assign(socket, :settings_server_form, to_form(changeset))}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Only the server owner can update settings.")}
+    end
+  end
+
+  def handle_event("regenerate_invite", _, socket) do
+    server = socket.assigns.server
+    membership = socket.assigns.membership
+
+    if membership.role.name == "owner" do
+      case Chat.regenerate_invite_code(server) do
+        {:ok, updated_server} ->
+          {:noreply,
+           socket
+           |> assign(:server, updated_server)
+           |> put_flash(:info, "Invite code regenerated.")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Failed to regenerate invite code.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Only the server owner can regenerate invite codes.")}
+    end
+  end
+
+  def handle_event("transfer_ownership", %{"new-owner-id" => new_owner_membership_id}, socket) do
+    membership = socket.assigns.membership
+    server = socket.assigns.server
+
+    if membership.role.name == "owner" do
+      target = Enum.find(socket.assigns.members, &(to_string(&1.id) == new_owner_membership_id))
+
+      if target && target.id != membership.id do
+        case Chat.transfer_ownership(server, target, membership) do
+          {:ok, _} ->
+            server = Chat.get_server!(server.id)
+            members = Chat.list_members(server.id)
+
+            updated_membership =
+              Chat.get_membership(socket.assigns.current_scope.user.id, server.id)
+
+            {:noreply,
+             socket
+             |> assign(:server, server)
+             |> assign(:members, members)
+             |> assign(:membership, updated_membership)
+             |> put_flash(
+               :info,
+               "Ownership transferred to #{target.user.username || target.user.email}."
+             )}
+
+          {:error, _, _, _} ->
+            {:noreply, put_flash(socket, :error, "Failed to transfer ownership.")}
+        end
+      else
+        {:noreply, put_flash(socket, :error, "Invalid transfer target.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Only the server owner can transfer ownership.")}
+    end
+  end
+
+  def handle_event("delete_server", _, socket) do
+    server = socket.assigns.server
+    membership = socket.assigns.membership
+
+    if membership.role.name == "owner" do
+      {:ok, _} = Chat.delete_server(server)
+      servers = Chat.list_servers_for_user(socket.assigns.current_scope.user.id)
+
+      {:noreply,
+       socket
+       |> assign(:servers, servers)
+       |> put_flash(:info, "Server \"#{server.name}\" deleted.")
+       |> push_navigate(to: ~p"/chat")}
+    else
+      {:noreply, put_flash(socket, :error, "Only the server owner can delete the server.")}
+    end
+  end
+
+  def handle_event("ban_member", %{"membership-id" => membership_id}, socket) do
+    membership = socket.assigns.membership
+    server = socket.assigns.server
+
+    if has_permission?(membership, Permissions.manage_members()) do
+      target = Enum.find(socket.assigns.members, &(to_string(&1.id) == membership_id))
+
+      cond do
+        target == nil ->
+          {:noreply, put_flash(socket, :error, "Member not found.")}
+
+        target.role.name == "owner" ->
+          {:noreply, put_flash(socket, :error, "Cannot ban the server owner.")}
+
+        target.role.position <= membership.role.position && membership.role.name != "owner" ->
+          {:noreply, put_flash(socket, :error, "Cannot ban members with equal or higher roles.")}
+
+        true ->
+          user = socket.assigns.current_scope.user
+          {:ok, _} = Chat.ban_member(server, target.user_id, user.id)
+          members = Chat.list_members(server.id)
+          bans = Chat.list_bans(server.id)
+
+          {:noreply,
+           socket
+           |> assign(:members, members)
+           |> assign(:bans, bans)
+           |> put_flash(:info, "#{target.user.username || target.user.email} has been banned.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to ban members.")}
+    end
+  end
+
+  def handle_event("unban_member", %{"user-id" => user_id}, socket) do
+    membership = socket.assigns.membership
+    server = socket.assigns.server
+
+    if has_permission?(membership, Permissions.manage_members()) do
+      case Chat.unban_member(server.id, String.to_integer(user_id)) do
+        {:ok, _} ->
+          bans = Chat.list_bans(server.id)
+          {:noreply, assign(socket, :bans, bans)}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Failed to unban user.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to unban members.")}
+    end
+  end
+
+  ## Voice Chat Events
+
+  def handle_event("join_voice", %{"channel-id" => channel_id_str}, socket) do
+    channel_id = String.to_integer(channel_id_str)
+    user = socket.assigns.current_scope.user
+
+    # Leave current voice channel if any
+    socket = maybe_leave_voice(socket)
+
+    voice_topic = "voice:#{channel_id}"
+
+    Presence.track(self(), voice_topic, to_string(user.id), %{
+      username: user.username || user.email,
+      avatar_url: user.avatar_url,
+      muted: false,
+      deafened: false,
+      speaking: false
+    })
+
+    # Get existing peers (exclude self)
+    peers =
+      Presence.list(voice_topic)
+      |> Map.reject(fn {id, _} -> String.to_integer(id) == user.id end)
+      |> Enum.map(fn {id, %{metas: [meta | _]}} ->
+        %{user_id: String.to_integer(id), username: meta.username}
+      end)
+
+    voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
+
+    socket =
+      socket
+      |> assign(:voice_channel_id, channel_id)
+      |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
+      |> assign(:voice_connection_state, :connecting)
+      |> assign(:voice_users, voice_users)
+      |> push_event("voice_start", %{channel_id: channel_id, peers: peers})
+
+    {:noreply, socket}
+  end
+
+  def handle_event("leave_voice", _, socket) do
+    socket =
+      socket
+      |> maybe_leave_voice()
+      |> push_event("voice_stop", %{})
+
+    {:noreply, socket}
+  end
+
+  def handle_event("toggle_mute", _, socket) do
+    voice_state = socket.assigns.voice_state
+    new_muted = !voice_state.muted
+
+    voice_state = %{voice_state | muted: new_muted}
+    socket = update_voice_presence(socket, voice_state)
+
+    {:noreply,
+     socket
+     |> assign(:voice_state, voice_state)
+     |> push_event("voice_mute", %{muted: new_muted})}
+  end
+
+  def handle_event("toggle_deafen", _, socket) do
+    voice_state = socket.assigns.voice_state
+    new_deafened = !voice_state.deafened
+    # Deafen implies mute
+    new_muted = if new_deafened, do: true, else: voice_state.muted
+
+    voice_state = %{voice_state | deafened: new_deafened, muted: new_muted}
+    socket = update_voice_presence(socket, voice_state)
+
+    {:noreply,
+     socket
+     |> assign(:voice_state, voice_state)
+     |> push_event("voice_deafen", %{deafened: new_deafened, muted: new_muted})}
+  end
+
+  def handle_event("voice_speaking", %{"speaking" => speaking}, socket) do
+    voice_state = %{socket.assigns.voice_state | speaking: speaking}
+    socket = update_voice_presence(socket, voice_state)
+    {:noreply, assign(socket, :voice_state, voice_state)}
+  end
+
+  def handle_event("voice_connection_state", %{"state" => state}, socket) do
+    {:noreply, assign(socket, :voice_connection_state, String.to_atom(state))}
+  end
+
+  def handle_event("webrtc_signal", %{"to" => to_id, "type" => type, "data" => data}, socket) do
+    channel_id = socket.assigns.voice_channel_id
+    user = socket.assigns.current_scope.user
+
+    if channel_id do
+      Phoenix.PubSub.broadcast(
+        ChatApp.PubSub,
+        "voice:#{channel_id}",
+        {:webrtc_signal, %{from: user.id, to: String.to_integer(to_id), type: type, data: data}}
+      )
+    end
+
+    {:noreply, socket}
+  end
+
+  ## User Profile Popover
+
+  def handle_event("show_user_popover", %{"user-id" => user_id}, socket) do
+    user = Accounts.get_user!(user_id)
+    member = Enum.find(socket.assigns.members, fn m -> m.user_id == user.id end)
+    {:noreply, assign(socket, :popover_user, %{user: user, member: member})}
+  end
+
+  def handle_event("close_user_popover", _, socket) do
+    {:noreply, assign(socket, :popover_user, nil)}
+  end
+
+  ## PubSub / Presence
+
+  @impl true
+  def handle_info({:new_message, message}, socket) do
+    typing_users = Map.delete(socket.assigns.typing_users, message.user_id)
+
+    # Update reply counts if this is a reply
+    reply_counts =
+      if message.reply_to_id do
+        Map.update(socket.assigns.reply_counts, message.reply_to_id, 1, &(&1 + 1))
+      else
+        socket.assigns.reply_counts
+      end
+
+    # If thread panel is open for the parent, add the new reply
+    socket =
+      if socket.assigns.thread_parent && message.reply_to_id == socket.assigns.thread_parent.id do
+        assign(socket, :thread_messages, socket.assigns.thread_messages ++ [message])
+      else
+        socket
+      end
+
+    # Update unread counts — mark read if current channel, increment otherwise
+    current_channel = socket.assigns.channel
+    current_user = socket.assigns.current_scope.user
+
+    {unread_counts, mention_counts} =
+      if current_channel && message.channel_id == current_channel.id do
+        Chat.mark_channel_read(current_user.id, current_channel.id)
+        {socket.assigns.unread_counts, socket.assigns.mention_counts}
+      else
+        unread = Map.update(socket.assigns.unread_counts, message.channel_id, 1, &(&1 + 1))
+
+        mentions =
+          if message.content &&
+               String.contains?(
+                 String.downcase(message.content),
+                 "@#{String.downcase(current_user.username || current_user.email)}"
+               ) do
+            Map.update(socket.assigns.mention_counts, message.channel_id, 1, &(&1 + 1))
+          else
+            socket.assigns.mention_counts
+          end
+
+        {unread, mentions}
+      end
+
+    # Push browser notification for messages in other channels or mentions
+    is_own_message = message.user_id == current_user.id
+    is_other_channel = !current_channel || message.channel_id != current_channel.id
+
+    is_mention =
+      message.content &&
+        String.contains?(
+          String.downcase(message.content),
+          "@#{String.downcase(current_user.username || current_user.email)}"
+        )
+
+    socket =
+      if !is_own_message && (is_other_channel || is_mention) do
+        channel_name =
+          case Enum.find(socket.assigns.channels, &(&1.id == message.channel_id)) do
+            %{name: n} -> n
+            _ -> "channel"
+          end
+
+        push_event(socket, "browser_notify", %{
+          title: "##{channel_name}",
+          body:
+            "#{message.user.username || message.user.email}: #{message.content || "sent an attachment"}",
+          is_mention: is_mention
+        })
+      else
+        socket
+      end
+
+    {:noreply,
+     socket
+     |> assign(:typing_users, typing_users)
+     |> assign(:reply_counts, reply_counts)
+     |> assign(:unread_counts, unread_counts)
+     |> assign(:mention_counts, mention_counts)
+     |> stream_insert(:messages, message)}
+  end
+
+  def handle_info({:message_updated, message}, socket) do
+    {:noreply, stream_insert(socket, :messages, message)}
+  end
+
+  def handle_info({:message_deleted, message}, socket) do
+    {:noreply, stream_delete(socket, :messages, message)}
+  end
+
+  def handle_info({:user_typing, user_id, username}, socket) do
+    current_user = socket.assigns.current_scope.user
+
+    if user_id == current_user.id do
+      {:noreply, socket}
+    else
+      typing_users =
+        Map.put(socket.assigns.typing_users, user_id, %{
+          username: username,
+          expires_at: System.monotonic_time(:millisecond) + 3000
+        })
+
+      Process.send_after(self(), :clear_stale_typers, 3100)
+      {:noreply, assign(socket, :typing_users, typing_users)}
+    end
+  end
+
+  def handle_info(:clear_stale_typers, socket) do
+    now = System.monotonic_time(:millisecond)
+
+    typing_users =
+      socket.assigns.typing_users
+      |> Enum.reject(fn {_id, %{expires_at: exp}} -> exp <= now end)
+      |> Map.new()
+
+    {:noreply, assign(socket, :typing_users, typing_users)}
+  end
+
+  def handle_info({:webrtc_signal, %{to: to_id} = signal}, socket) do
+    current_user_id = socket.assigns.current_scope.user.id
+
+    if to_id == current_user_id do
+      {:noreply,
+       push_event(socket, "webrtc_signal", %{
+         from: signal.from,
+         type: signal.type,
+         data: signal.data
+       })}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info(
+        %Phoenix.Socket.Broadcast{topic: "voice:" <> _channel_id, event: "presence_diff"} =
+          broadcast,
+        socket
+      ) do
+    channel_id_str = String.replace_prefix(broadcast.topic, "voice:", "")
+    channel_id = String.to_integer(channel_id_str)
+    voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
+
+    # If we're in voice for this channel, push peer join/leave events
+    socket =
+      if socket.assigns.voice_channel_id == channel_id do
+        current_user_id = socket.assigns.current_scope.user.id
+
+        # Extract joins (excluding self)
+        joins =
+          broadcast.payload.joins
+          |> Map.reject(fn {id, _} -> String.to_integer(id) == current_user_id end)
+          |> Enum.map(fn {id, %{metas: [meta | _]}} ->
+            %{user_id: String.to_integer(id), username: meta.username}
+          end)
+
+        # Extract leaves (excluding self)
+        leaves =
+          broadcast.payload.leaves
+          |> Map.reject(fn {id, _} -> String.to_integer(id) == current_user_id end)
+          |> Enum.map(fn {id, _} -> String.to_integer(id) end)
+
+        socket =
+          Enum.reduce(joins, socket, fn peer, acc ->
+            push_event(acc, "voice_peer_joined", %{
+              user_id: peer.user_id,
+              username: peer.username
+            })
+          end)
+
+        Enum.reduce(leaves, socket, fn peer_id, acc ->
+          push_event(acc, "voice_peer_left", %{user_id: peer_id})
+        end)
+      else
+        socket
+      end
+
+    {:noreply, assign(socket, :voice_users, voice_users)}
+  end
+
+  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
+    server = socket.assigns.server
+
+    if server do
+      topic = "presence:server:#{server.id}"
+      online_ids = presence_user_ids(topic)
+      user_statuses = presence_statuses(topic)
+
+      {:noreply,
+       socket
+       |> assign(:online_user_ids, online_ids)
+       |> assign(:user_statuses, user_statuses)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  @impl true
+  def terminate(_reason, socket) do
+    maybe_leave_voice(socket)
+    :ok
+  end
+
+  ## Helpers
+
+  defp update_presence_status(socket, status) do
+    server = socket.assigns.server
+
+    if server do
+      user = socket.assigns.current_scope.user
+      topic = "presence:server:#{server.id}"
+
+      Presence.update(self(), topic, to_string(user.id), fn meta ->
+        Map.put(meta, :status, status)
+      end)
+    end
+  end
+
+  defp update_voice_presence(socket, voice_state) do
+    case socket.assigns.voice_channel_id do
+      nil ->
+        socket
+
+      channel_id ->
+        user = socket.assigns.current_scope.user
+
+        Presence.update(self(), "voice:#{channel_id}", to_string(user.id), fn meta ->
+          %{
+            meta
+            | muted: voice_state.muted,
+              deafened: voice_state.deafened,
+              speaking: voice_state.speaking
+          }
+        end)
+
+        socket
+    end
+  end
+
+  defp maybe_leave_voice(socket) do
+    case socket.assigns.voice_channel_id do
+      nil ->
+        socket
+
+      channel_id ->
+        user = socket.assigns.current_scope.user
+        Presence.untrack(self(), "voice:#{channel_id}", to_string(user.id))
+
+        voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
+
+        socket
+        |> assign(:voice_channel_id, nil)
+        |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
+        |> assign(:voice_connection_state, nil)
+        |> assign(:voice_users, voice_users)
+    end
+  end
+
+  defp build_voice_users(voice_channels) do
+    Map.new(voice_channels, fn vc ->
+      users =
+        Presence.list("voice:#{vc.id}")
+        |> Enum.map(fn {user_id, %{metas: [meta | _]}} ->
+          Map.put(meta, :user_id, String.to_integer(user_id))
+        end)
+
+      {vc.id, users}
+    end)
+  end
+
+  defp rebuild_voice_users_for_channel(voice_users, channel_id) do
+    users =
+      Presence.list("voice:#{channel_id}")
+      |> Enum.map(fn {user_id, %{metas: [meta | _]}} ->
+        Map.put(meta, :user_id, String.to_integer(user_id))
+      end)
+
+    Map.put(voice_users, channel_id, users)
+  end
+
+  defp presence_user_ids(topic) do
+    Presence.list(topic)
+    |> Map.keys()
+    |> Enum.map(&String.to_integer/1)
+    |> MapSet.new()
+  end
+
+  defp presence_statuses(topic) do
+    Presence.list(topic)
+    |> Enum.map(fn {id, %{metas: [meta | _]}} ->
+      {String.to_integer(id), Map.get(meta, :status, "online")}
+    end)
+    |> Map.new()
+  end
+
+  def typing_indicator_text(typing_users) do
+    names = typing_users |> Map.values() |> Enum.map(& &1.username)
+
+    case names do
+      [] -> nil
+      [one] -> "#{one} is typing"
+      [a, b] -> "#{a} and #{b} are typing"
+      [a, b | rest] -> "#{a}, #{b}, and #{length(rest)} more are typing"
+    end
+  end
+
+  defp has_permission?(nil, _flag), do: false
+
+  defp has_permission?(membership, flag) do
+    membership.role && Permissions.has?(membership.role.permissions, flag)
+  end
+
+  def server_initial(name) do
+    name
+    |> String.trim()
+    |> String.first()
+    |> case do
+      nil -> "?"
+      char -> String.upcase(char)
+    end
+  end
+
+  def can_modify_message?(message, user, membership) do
+    message.user_id == user.id ||
+      has_permission?(membership, Permissions.manage_messages())
+  end
+
+  def has_permission_for?(membership, flag) do
+    has_permission?(membership, flag)
+  end
+
+  def grouped_reactions(reactions) do
+    reactions
+    |> Enum.group_by(& &1.emoji)
+    |> Enum.map(fn {emoji, rxns} ->
+      %{emoji: emoji, count: length(rxns), user_ids: Enum.map(rxns, & &1.user_id)}
+    end)
+    |> Enum.sort_by(& &1.emoji)
+  end
+
+  defp upload_error_to_string(:too_large), do: "File is too large (max 8 MB)"
+  defp upload_error_to_string(:too_many_files), do: "Only one file per message"
+  defp upload_error_to_string(:not_accepted), do: "File type not supported"
+  defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
+
+  def highlight_mentions(content) do
+    Regex.replace(~r/@(\w+)/, content, fn match, _username ->
+      escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+      "<span class=\"rounded bg-flint-ember/30 text-[#dee0fc] px-0.5\">#{escaped}</span>"
+    end)
+    |> Phoenix.HTML.raw()
+  end
+end

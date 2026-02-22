@@ -1,0 +1,490 @@
+defmodule ChatApp.Chat do
+  @moduledoc """
+  The Chat context - servers, channels, memberships, messages, roles, and bans.
+  """
+
+  import Ecto.Query
+  alias ChatApp.Repo
+
+  alias ChatApp.Chat.{
+    Server,
+    Membership,
+    Channel,
+    Message,
+    Role,
+    Permissions,
+    Ban,
+    Reaction,
+    ChannelRead
+  }
+
+  ## Servers
+
+  def list_servers_for_user(user_id) do
+    from(s in Server,
+      join: m in Membership,
+      on: m.server_id == s.id,
+      where: m.user_id == ^user_id,
+      order_by: [asc: s.inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def get_server!(id), do: Repo.get!(Server, id)
+
+  def create_server(attrs, user) do
+    invite_code = :crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.insert(:server, fn _ ->
+      %Server{}
+      |> Server.changeset(attrs)
+      |> Ecto.Changeset.put_change(:invite_code, invite_code)
+      |> Ecto.Changeset.put_change(:owner_id, user.id)
+    end)
+    |> Ecto.Multi.insert(:owner_role, fn %{server: server} ->
+      %Role{
+        name: "owner",
+        color: "#f47fff",
+        permissions: Permissions.defaults(:owner),
+        position: 0,
+        server_id: server.id
+      }
+    end)
+    |> Ecto.Multi.insert(:admin_role, fn %{server: server} ->
+      %Role{
+        name: "admin",
+        color: "#5865f2",
+        permissions: Permissions.defaults(:admin),
+        position: 1,
+        server_id: server.id
+      }
+    end)
+    |> Ecto.Multi.insert(:member_role, fn %{server: server} ->
+      %Role{
+        name: "member",
+        color: "#dcddde",
+        permissions: Permissions.defaults(:member),
+        position: 2,
+        server_id: server.id
+      }
+    end)
+    |> Ecto.Multi.insert(:membership, fn %{server: server, owner_role: owner_role} ->
+      %Membership{user_id: user.id, server_id: server.id, role_id: owner_role.id}
+    end)
+    |> Ecto.Multi.insert(:channel, fn %{server: server} ->
+      %Channel{name: "general", type: "text", position: 0, server_id: server.id}
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{server: server}} -> {:ok, server}
+      {:error, :server, changeset, _} -> {:error, changeset}
+    end
+  end
+
+  def update_server(%Server{} = server, attrs) do
+    server
+    |> Server.changeset(attrs)
+    |> Repo.update()
+  end
+
+  def delete_server(%Server{} = server) do
+    Repo.delete(server)
+  end
+
+  def regenerate_invite_code(%Server{} = server) do
+    new_code = :crypto.strong_rand_bytes(8) |> Base.url_encode64(padding: false)
+
+    server
+    |> Ecto.Changeset.change(%{invite_code: new_code})
+    |> Repo.update()
+  end
+
+  def transfer_ownership(%Server{} = server, new_owner_membership, old_owner_membership) do
+    owner_role = get_default_role(server.id, "owner")
+    member_role = get_default_role(server.id, "member")
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(
+      :server,
+      Ecto.Changeset.change(server, %{owner_id: new_owner_membership.user_id})
+    )
+    |> Ecto.Multi.update(
+      :new_owner,
+      Ecto.Changeset.change(new_owner_membership, %{role_id: owner_role.id})
+    )
+    |> Ecto.Multi.update(
+      :old_owner,
+      Ecto.Changeset.change(old_owner_membership, %{role_id: member_role.id})
+    )
+    |> Repo.transaction()
+  end
+
+  def get_server_by_invite_code(code) do
+    Repo.get_by(Server, invite_code: code)
+  end
+
+  ## Roles
+
+  def list_roles(server_id) do
+    from(r in Role,
+      where: r.server_id == ^server_id,
+      order_by: [asc: r.position]
+    )
+    |> Repo.all()
+  end
+
+  def get_role!(id), do: Repo.get!(Role, id)
+
+  def get_default_role(server_id, name \\ "member") do
+    Repo.get_by(Role, server_id: server_id, name: name)
+  end
+
+  ## Memberships
+
+  def create_membership(server, user) do
+    member_role = get_default_role(server.id, "member")
+
+    %Membership{}
+    |> Membership.changeset(%{role_id: member_role.id})
+    |> Ecto.Changeset.put_change(:user_id, user.id)
+    |> Ecto.Changeset.put_change(:server_id, server.id)
+    |> Repo.insert()
+  end
+
+  def get_membership(user_id, server_id) do
+    from(m in Membership,
+      where: m.user_id == ^user_id and m.server_id == ^server_id,
+      preload: [:role]
+    )
+    |> Repo.one()
+  end
+
+  def member?(user_id, server_id) do
+    from(m in Membership, where: m.user_id == ^user_id and m.server_id == ^server_id)
+    |> Repo.exists?()
+  end
+
+  def list_members(server_id) do
+    from(m in Membership,
+      where: m.server_id == ^server_id,
+      preload: [:user, :role]
+    )
+    |> Repo.all()
+  end
+
+  def update_membership_role(%Membership{} = membership, %Role{} = role) do
+    membership
+    |> Ecto.Changeset.change(%{role_id: role.id})
+    |> Repo.update()
+    |> case do
+      {:ok, membership} -> {:ok, Repo.preload(membership, [:user, :role], force: true)}
+      error -> error
+    end
+  end
+
+  def delete_membership(%Membership{} = membership) do
+    Repo.delete(membership)
+  end
+
+  ## Bans
+
+  def ban_member(%Server{} = server, user_id, banned_by_id, reason \\ nil) do
+    # Remove membership first, then create ban
+    membership = get_membership(user_id, server.id)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.run(:delete_membership, fn _repo, _ ->
+      if membership, do: Repo.delete(membership), else: {:ok, nil}
+    end)
+    |> Ecto.Multi.insert(:ban, fn _ ->
+      %Ban{}
+      |> Ban.changeset(%{reason: reason})
+      |> Ecto.Changeset.put_change(:user_id, user_id)
+      |> Ecto.Changeset.put_change(:server_id, server.id)
+      |> Ecto.Changeset.put_change(:banned_by_id, banned_by_id)
+    end)
+    |> Repo.transaction()
+  end
+
+  def unban_member(server_id, user_id) do
+    case Repo.get_by(Ban, server_id: server_id, user_id: user_id) do
+      nil -> {:error, :not_found}
+      ban -> Repo.delete(ban)
+    end
+  end
+
+  def banned?(user_id, server_id) do
+    from(b in Ban, where: b.user_id == ^user_id and b.server_id == ^server_id)
+    |> Repo.exists?()
+  end
+
+  def list_bans(server_id) do
+    from(b in Ban,
+      where: b.server_id == ^server_id,
+      preload: [:user, :banned_by]
+    )
+    |> Repo.all()
+  end
+
+  ## Channels
+
+  def list_channels(server_id) do
+    from(c in Channel,
+      where: c.server_id == ^server_id,
+      order_by: [asc: c.position, asc: c.inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def create_channel(attrs, server) do
+    %Channel{}
+    |> Channel.changeset(attrs)
+    |> Ecto.Changeset.put_change(:server_id, server.id)
+    |> Repo.insert()
+  end
+
+  def get_channel!(id), do: Repo.get!(Channel, id)
+
+  def update_channel(%Channel{} = channel, attrs) do
+    channel
+    |> Channel.changeset(attrs)
+    |> Repo.update()
+  end
+
+  def delete_channel(%Channel{} = channel) do
+    Repo.delete(channel)
+  end
+
+  def move_channel(%Channel{} = channel, direction) when direction in [:up, :down] do
+    siblings =
+      from(c in Channel,
+        where: c.server_id == ^channel.server_id and c.type == ^channel.type,
+        order_by: [asc: c.position, asc: c.inserted_at]
+      )
+      |> Repo.all()
+
+    idx = Enum.find_index(siblings, &(&1.id == channel.id))
+
+    swap_idx =
+      case direction do
+        :up -> if(idx && idx > 0, do: idx - 1)
+        :down -> if(idx && idx < length(siblings) - 1, do: idx + 1)
+      end
+
+    if swap_idx do
+      other = Enum.at(siblings, swap_idx)
+
+      Ecto.Multi.new()
+      |> Ecto.Multi.update(:channel, Ecto.Changeset.change(channel, %{position: other.position}))
+      |> Ecto.Multi.update(:other, Ecto.Changeset.change(other, %{position: channel.position}))
+      |> Repo.transaction()
+    else
+      {:ok, channel}
+    end
+  end
+
+  ## Messages
+
+  @message_preloads [:user, :reactions, reply_to: :user]
+
+  def list_messages(channel_id, limit \\ 50) do
+    from(m in Message,
+      where: m.channel_id == ^channel_id,
+      order_by: [asc: m.inserted_at],
+      limit: ^limit,
+      preload: ^@message_preloads
+    )
+    |> Repo.all()
+  end
+
+  def create_message(attrs, channel, user) do
+    %Message{}
+    |> Message.changeset(attrs)
+    |> Ecto.Changeset.put_change(:channel_id, channel.id)
+    |> Ecto.Changeset.put_change(:user_id, user.id)
+    |> Repo.insert()
+    |> case do
+      {:ok, message} -> {:ok, Repo.preload(message, @message_preloads)}
+      error -> error
+    end
+  end
+
+  def get_message!(id), do: Repo.get!(Message, id) |> Repo.preload(@message_preloads)
+
+  def update_message(%Message{} = message, attrs) do
+    message
+    |> Message.changeset(attrs)
+    |> Ecto.Changeset.put_change(:edited_at, DateTime.utc_now(:second))
+    |> Repo.update()
+    |> case do
+      {:ok, message} -> {:ok, Repo.preload(message, @message_preloads)}
+      error -> error
+    end
+  end
+
+  def delete_message(%Message{} = message) do
+    Repo.delete(message)
+  end
+
+  def pin_message(%Message{} = message, user_id) do
+    message
+    |> Ecto.Changeset.change(%{pinned_at: DateTime.utc_now(:second), pinned_by_id: user_id})
+    |> Repo.update()
+    |> case do
+      {:ok, message} -> {:ok, Repo.preload(message, @message_preloads)}
+      error -> error
+    end
+  end
+
+  def unpin_message(%Message{} = message) do
+    message
+    |> Ecto.Changeset.change(%{pinned_at: nil, pinned_by_id: nil})
+    |> Repo.update()
+    |> case do
+      {:ok, message} -> {:ok, Repo.preload(message, @message_preloads)}
+      error -> error
+    end
+  end
+
+  def list_pinned_messages(channel_id) do
+    from(m in Message,
+      where: m.channel_id == ^channel_id and not is_nil(m.pinned_at),
+      order_by: [desc: m.pinned_at],
+      preload: ^@message_preloads
+    )
+    |> Repo.all()
+  end
+
+  def list_thread(message_id) do
+    from(m in Message,
+      where: m.reply_to_id == ^message_id,
+      order_by: [asc: m.inserted_at],
+      preload: ^@message_preloads
+    )
+    |> Repo.all()
+  end
+
+  def count_replies(message_ids) when is_list(message_ids) do
+    from(m in Message,
+      where: m.reply_to_id in ^message_ids,
+      group_by: m.reply_to_id,
+      select: {m.reply_to_id, count(m.id)}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  ## Search
+
+  def search_messages(server_id, query, opts \\ []) do
+    channel_id = Keyword.get(opts, :channel_id)
+    user_id = Keyword.get(opts, :user_id)
+    limit = Keyword.get(opts, :limit, 25)
+    search_term = "%#{sanitize_like(query)}%"
+
+    base =
+      from(m in Message,
+        join: c in Channel,
+        on: c.id == m.channel_id,
+        where: c.server_id == ^server_id,
+        where: ilike(m.content, ^search_term),
+        order_by: [desc: m.inserted_at],
+        limit: ^limit,
+        preload: [:user, :reactions, :channel, reply_to: :user]
+      )
+
+    base
+    |> maybe_filter_channel(channel_id)
+    |> maybe_filter_user(user_id)
+    |> Repo.all()
+  end
+
+  defp maybe_filter_channel(query, nil), do: query
+  defp maybe_filter_channel(query, channel_id), do: where(query, [m], m.channel_id == ^channel_id)
+
+  defp maybe_filter_user(query, nil), do: query
+  defp maybe_filter_user(query, user_id), do: where(query, [m], m.user_id == ^user_id)
+
+  defp sanitize_like(str) do
+    str
+    |> String.replace("\\", "\\\\")
+    |> String.replace("%", "\\%")
+    |> String.replace("_", "\\_")
+  end
+
+  ## Reactions
+
+  def toggle_reaction(message_id, user_id, emoji) do
+    result =
+      case Repo.get_by(Reaction, message_id: message_id, user_id: user_id, emoji: emoji) do
+        nil ->
+          %Reaction{}
+          |> Reaction.changeset(%{emoji: emoji})
+          |> Ecto.Changeset.put_change(:message_id, message_id)
+          |> Ecto.Changeset.put_change(:user_id, user_id)
+          |> Repo.insert()
+
+        existing ->
+          Repo.delete(existing)
+      end
+
+    case result do
+      {:ok, _} -> {:ok, get_message!(message_id)}
+      {:error, changeset} -> {:error, changeset}
+    end
+  end
+
+  ## Unread Tracking
+
+  def mark_channel_read(user_id, channel_id) do
+    now = DateTime.utc_now(:second)
+
+    case Repo.get_by(ChannelRead, user_id: user_id, channel_id: channel_id) do
+      nil ->
+        %ChannelRead{}
+        |> ChannelRead.changeset(%{last_read_at: now})
+        |> Ecto.Changeset.put_change(:user_id, user_id)
+        |> Ecto.Changeset.put_change(:channel_id, channel_id)
+        |> Repo.insert()
+
+      existing ->
+        existing
+        |> ChannelRead.changeset(%{last_read_at: now})
+        |> Repo.update()
+    end
+  end
+
+  def unread_counts_for_server(user_id, server_id) do
+    from(c in Channel,
+      where: c.server_id == ^server_id and c.type == "text",
+      left_join: cr in ChannelRead,
+      on: cr.channel_id == c.id and cr.user_id == ^user_id,
+      left_join: m in Message,
+      on: m.channel_id == c.id and (is_nil(cr.last_read_at) or m.inserted_at > cr.last_read_at),
+      group_by: c.id,
+      select: {c.id, count(m.id)}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  def mention_counts_for_server(user_id, server_id, username) do
+    pattern = "%@#{sanitize_like(username)}%"
+
+    from(c in Channel,
+      where: c.server_id == ^server_id and c.type == "text",
+      left_join: cr in ChannelRead,
+      on: cr.channel_id == c.id and cr.user_id == ^user_id,
+      left_join: m in Message,
+      on:
+        m.channel_id == c.id and
+          (is_nil(cr.last_read_at) or m.inserted_at > cr.last_read_at) and
+          ilike(m.content, ^pattern),
+      group_by: c.id,
+      select: {c.id, count(m.id)}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+end

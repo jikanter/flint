@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="bg-glow" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#2A2422"/>
+      <stop offset="100%" stop-color="#1A1614"/>
+    </radialGradient>
+    <radialGradient id="ember-g" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#F2945C"/>
+      <stop offset="100%" stop-color="#E8613C"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg-glow)"/>
+  <circle cx="600" cy="250" r="300" fill="none" stroke="#E8613C" stroke-opacity="0.08" stroke-width="1"/>
+  <circle cx="600" cy="250" r="200" fill="none" stroke="#E8613C" stroke-opacity="0.05" stroke-width="1"/>
+  <!-- Spark logo -->
+  <g transform="translate(556, 180)">
+    <rect width="88" height="88" rx="25" fill="url(#ember-g)"/>
+    <path d="M44 20c-3.7 7.3-11 14.7-11 25.7a18.3 18.3 0 0 0 30.3 14C59 54.8 55.4 47.4 55.4 40.2c-1.8 5.5-5.5 11-7.3 14.7-1.8-7.3-3.7-18.3-3.7-33z" fill="#FFFAF7" fill-opacity="0.95"/>
+  </g>
+  <!-- Text -->
+  <text x="600" y="340" text-anchor="middle" font-family="serif" font-size="72" fill="#FFFAF7" letter-spacing="-2">Flint</text>
+  <text x="600" y="400" text-anchor="middle" font-family="sans-serif" font-size="28" fill="#8A7E76" font-weight="300">Strike up.</text>
+</svg>

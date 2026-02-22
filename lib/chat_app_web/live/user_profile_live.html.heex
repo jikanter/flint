@@ -1,0 +1,166 @@
+<div class="min-h-screen bg-flint-chat flex items-start justify-center pt-12 px-4">
+  <div class="w-full max-w-lg">
+    <%!-- Back to chat link --%>
+    <.link
+      navigate={~p"/chat"}
+      class="inline-flex items-center gap-1 text-flint-muted hover:text-flint-text text-sm mb-4"
+    >
+      <.icon name="hero-arrow-left" class="size-4" /> Back to chat
+    </.link>
+
+    <%!-- Profile card --%>
+    <div class="bg-flint-channel rounded-lg overflow-hidden">
+      <%!-- Banner --%>
+      <div class="h-24 bg-flint-ember"></div>
+
+      <%!-- Avatar + name area --%>
+      <div class="px-6 pb-4">
+        <div class="flex items-end gap-4 -mt-12 mb-4">
+          <%!-- Avatar --%>
+          <div class="relative">
+            <%= if @profile_user.avatar_url do %>
+              <img
+                src={@profile_user.avatar_url}
+                alt={@profile_user.username}
+                class="w-24 h-24 rounded-full border-4 border-flint-channel object-cover"
+              />
+            <% else %>
+              <div class="w-24 h-24 rounded-full border-4 border-flint-channel bg-flint-ember flex items-center justify-center text-white text-3xl font-bold">
+                {user_initial(@profile_user.username || @profile_user.email)}
+              </div>
+            <% end %>
+          </div>
+
+          <div class="flex-1 min-w-0 pb-1">
+            <h1 class="text-2xl font-bold text-white truncate">
+              {@profile_user.username || @profile_user.email}
+            </h1>
+          </div>
+
+          <%= if @is_own_profile && !@editing do %>
+            <button
+              phx-click="edit_profile"
+              class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80 shrink-0"
+            >
+              Edit Profile
+            </button>
+          <% end %>
+        </div>
+
+        <%= if @editing do %>
+          <%!-- Edit mode --%>
+          <.form
+            for={@profile_form}
+            phx-change="validate_profile"
+            phx-submit="save_profile"
+            class="space-y-4"
+          >
+            <%!-- Avatar upload --%>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-flint-muted mb-2">
+                Avatar
+              </label>
+              <div class="flex items-center gap-3">
+                <%= for entry <- @uploads.avatar.entries do %>
+                  <.live_img_preview entry={entry} class="w-16 h-16 rounded-full object-cover" />
+                  <button
+                    type="button"
+                    phx-click="cancel_avatar_upload"
+                    phx-value-ref={entry.ref}
+                    class="text-flint-muted hover:text-red-400 text-xs"
+                  >
+                    Remove
+                  </button>
+                <% end %>
+                <label class="cursor-pointer px-3 py-1.5 bg-flint-input text-flint-text rounded text-sm hover:bg-flint-hover">
+                  <.live_file_input upload={@uploads.avatar} class="hidden" /> Upload Avatar
+                </label>
+              </div>
+              <%= for entry <- @uploads.avatar.entries do %>
+                <%= for err <- upload_errors(@uploads.avatar, entry) do %>
+                  <p class="text-red-400 text-xs mt-1">{avatar_upload_error(err)}</p>
+                <% end %>
+              <% end %>
+            </div>
+
+            <%!-- Username --%>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-flint-muted mb-2">
+                Username
+              </label>
+              <.input
+                field={@profile_form[:username]}
+                type="text"
+                class="!bg-flint-input !border-flint-input !text-flint-text"
+                phx-debounce="300"
+              />
+            </div>
+
+            <%!-- About Me --%>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-flint-muted mb-2">
+                About Me
+              </label>
+              <.input
+                field={@profile_form[:about_me]}
+                type="textarea"
+                rows="4"
+                placeholder="Tell us about yourself..."
+                class="!bg-flint-input !border-flint-input !text-flint-text !resize-none"
+                phx-debounce="300"
+              />
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                phx-click="cancel_edit"
+                class="px-4 py-2 text-flint-text hover:underline text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+              >
+                Save
+              </button>
+            </div>
+          </.form>
+        <% else %>
+          <%!-- View mode --%>
+          <div class="bg-flint-input rounded-lg p-4 space-y-3">
+            <div>
+              <h3 class="text-xs font-semibold uppercase text-flint-muted mb-1">About Me</h3>
+              <%= if @profile_user.about_me && @profile_user.about_me != "" do %>
+                <p class="text-flint-text text-sm whitespace-pre-wrap">
+                  {@profile_user.about_me}
+                </p>
+              <% else %>
+                <p class="text-flint-muted text-sm italic">No bio yet.</p>
+              <% end %>
+            </div>
+
+            <div>
+              <h3 class="text-xs font-semibold uppercase text-flint-muted mb-1">
+                Member Since
+              </h3>
+              <p class="text-flint-text text-sm">
+                {Calendar.strftime(@profile_user.inserted_at, "%B %d, %Y")}
+              </p>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <%!-- Account settings link (own profile only) --%>
+    <%= if @is_own_profile do %>
+      <div class="mt-4 text-center">
+        <.link href={~p"/users/settings"} class="text-flint-ember hover:underline text-sm">
+          Account Settings (email & password)
+        </.link>
+      </div>
+    <% end %>
+  </div>
+</div>

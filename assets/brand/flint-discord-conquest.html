@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flint — The Discord Alternative Built for Creators</title>
+<meta name="description" content="Tired of face scans and leaked IDs? Flint is the community platform that respects your privacy and actually pays creators.">
+<meta property="og:title" content="Flint — Your community doesn't need your face scan.">
+<meta property="og:description" content="The communication platform built for creators who want privacy, real-time chat, voice, and built-in monetization. No government IDs required.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ember: #E8613C;
+    --ember-light: #F2945C;
+    --ember-glow: #FF6B3D;
+    --ash: #0F0D0C;
+    --charcoal: #1A1614;
+    --charcoal-mid: #231F1D;
+    --smoke: #3D3633;
+    --stone: #8A7E76;
+    --cream: #F5EDE6;
+    --white: #FFFAF7;
+    --discord-blurple: #5865F2;
+    --discord-dark: #2C2F33;
+    --red-alert: #E84057;
+    --green-safe: #43B581;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ash);
+    color: var(--cream);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: 100;
+    padding: 1.1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    backdrop-filter: blur(24px);
+    background: rgba(15, 13, 12, 0.85);
+    border-bottom: 1px solid rgba(232, 97, 60, 0.06);
+  }
+
+  .logo {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.5rem;
+    color: var(--cream);
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    text-decoration: none;
+  }
+
+  .logo-spark {
+    width: 26px;
+    height: 26px;
+    background: var(--ember);
+    border-radius: 50% 50% 50% 6px;
+    display: inline-block;
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 10px rgba(232, 97, 60, 0.3); }
+    50% { box-shadow: 0 0 22px rgba(232, 97, 60, 0.6); }
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .nav-link {
+    color: var(--stone);
+    text-decoration: none;
+    font-size: 0.85rem;
+    transition: color 0.2s;
+  }
+
+  .nav-link:hover { color: var(--cream); }
+
+  .nav-cta {
+    padding: 0.55rem 1.3rem;
+    background: var(--ember);
+    border: none;
+    color: var(--white);
+    border-radius: 100px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+  }
+
+  .nav-cta:hover {
+    background: var(--ember-glow);
+    box-shadow: 0 0 20px rgba(232, 97, 60, 0.35);
+  }
+
+  /* ── HERO: TENSION ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 8rem 2rem 5rem;
+    position: relative;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    height: 100%;
+    background:
+      radial-gradient(ellipse 600px 400px at 50% 30%, rgba(232, 97, 60, 0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 300px 300px at 30% 60%, rgba(88, 101, 242, 0.03) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .urgency-ticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 1.1rem;
+    background: rgba(232, 64, 87, 0.08);
+    border: 1px solid rgba(232, 64, 87, 0.2);
+    border-radius: 100px;
+    font-size: 0.78rem;
+    color: var(--red-alert);
+    margin-bottom: 2.5rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    animation: fadeUp 0.6s ease-out;
+  }
+
+  .ticker-pulse {
+    width: 7px;
+    height: 7px;
+    background: var(--red-alert);
+    border-radius: 50%;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .hero h1 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(2.8rem, 7vw, 5.5rem);
+    line-height: 1.05;
+    color: var(--white);
+    max-width: 820px;
+    letter-spacing: -0.03em;
+    animation: fadeUp 0.7s ease-out 0.1s both;
+  }
+
+  .hero h1 .strikethrough {
+    text-decoration: line-through;
+    color: var(--stone);
+    text-decoration-color: var(--red-alert);
+    text-decoration-thickness: 3px;
+    opacity: 0.5;
+  }
+
+  .hero h1 .highlight {
+    color: var(--ember);
+    font-style: italic;
+  }
+
+  .hero-sub {
+    font-size: clamp(1rem, 1.8vw, 1.2rem);
+    color: var(--stone);
+    max-width: 540px;
+    margin-top: 1.5rem;
+    line-height: 1.65;
+    font-weight: 300;
+    animation: fadeUp 0.7s ease-out 0.2s both;
+  }
+
+  .hero-ctas {
+    margin-top: 2.5rem;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: fadeUp 0.7s ease-out 0.35s both;
+  }
+
+  .btn-fire {
+    padding: 0.95rem 2.2rem;
+    background: var(--ember);
+    color: var(--white);
+    border: none;
+    border-radius: 100px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .btn-fire:hover {
+    background: var(--ember-glow);
+    box-shadow: 0 6px 35px rgba(232, 97, 60, 0.4);
+    transform: translateY(-2px);
+  }
+
+  .btn-ghost {
+    padding: 0.95rem 2rem;
+    background: transparent;
+    color: var(--cream);
+    border: 1.5px solid var(--smoke);
+    border-radius: 100px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--stone);
+    background: rgba(255,255,255,0.02);
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── TRUST CRISIS SECTION ── */
+  .crisis {
+    padding: 5rem 2rem;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .crisis-header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .section-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--ember);
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+
+  .crisis-header h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+    color: var(--white);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .timeline {
+    position: relative;
+    padding-left: 2.5rem;
+  }
+
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(180deg, var(--red-alert), var(--smoke));
+    border-radius: 1px;
+  }
+
+  .timeline-event {
+    position: relative;
+    padding: 1.5rem 0 2rem;
+  }
+
+  .timeline-event::before {
+    content: '';
+    position: absolute;
+    left: -2.5rem;
+    top: 1.75rem;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2.5px solid var(--red-alert);
+    background: var(--ash);
+  }
+
+  .timeline-date {
+    font-size: 0.75rem;
+    color: var(--red-alert);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.4rem;
+  }
+
+  .timeline-event h3 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.25rem;
+    color: var(--white);
+    margin-bottom: 0.4rem;
+  }
+
+  .timeline-event p {
+    color: var(--stone);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    font-weight: 300;
+    max-width: 600px;
+  }
+
+  .timeline-event .source {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--stone);
+    opacity: 0.7;
+    font-style: italic;
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(232, 97, 60, 0.12), transparent);
+  }
+
+  /* ── COMPARISON ── */
+  .compare {
+    padding: 6rem 2rem;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .compare-header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .compare-header h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+    color: var(--white);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .compare-table thead th {
+    padding: 1rem 1.5rem;
+    text-align: left;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--stone);
+    font-weight: 600;
+    border-bottom: 1px solid var(--smoke);
+  }
+
+  .compare-table thead th:nth-child(2) {
+    color: var(--stone);
+    opacity: 0.6;
+  }
+
+  .compare-table thead th:nth-child(3) {
+    color: var(--ember);
+  }
+
+  .compare-table tbody td {
+    padding: 1rem 1.5rem;
+    font-size: 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    font-weight: 300;
+  }
+
+  .compare-table tbody td:first-child {
+    color: var(--cream);
+    font-weight: 400;
+  }
+
+  .compare-table tbody td:nth-child(2) {
+    color: var(--stone);
+    opacity: 0.7;
+  }
+
+  .compare-table tbody td:nth-child(3) {
+    color: var(--cream);
+  }
+
+  .icon-x { color: var(--red-alert); font-weight: 700; }
+  .icon-check { color: var(--green-safe); font-weight: 700; }
+  .icon-warn { color: #F5A623; font-weight: 700; }
+
+  .compare-footnote {
+    text-align: center;
+    margin-top: 2rem;
+    font-size: 0.8rem;
+    color: var(--stone);
+    font-weight: 300;
+    font-style: italic;
+  }
+
+  /* ── WHAT YOU GET ── */
+  .features {
+    padding: 6rem 2rem;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .features-header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .features-header h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+    color: var(--white);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .feature-stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .f-card {
+    padding: 2.2rem;
+    background: var(--charcoal);
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.04);
+    transition: all 0.35s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .f-card:hover {
+    border-color: rgba(232, 97, 60, 0.15);
+    transform: translateY(-3px);
+  }
+
+  .f-card.span-2 {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, var(--charcoal) 0%, rgba(232, 97, 60, 0.06) 100%);
+    border-color: rgba(232, 97, 60, 0.12);
+  }
+
+  .f-icon {
+    font-size: 1.4rem;
+    margin-bottom: 0.8rem;
+    display: block;
+  }
+
+  .f-card h3 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.25rem;
+    color: var(--white);
+    margin-bottom: 0.5rem;
+  }
+
+  .f-card p {
+    color: var(--stone);
+    font-size: 0.88rem;
+    line-height: 1.55;
+    font-weight: 300;
+  }
+
+  .f-badge {
+    display: inline-block;
+    padding: 0.25rem 0.7rem;
+    background: rgba(232, 97, 60, 0.12);
+    color: var(--ember-light);
+    border-radius: 100px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-top: 0.8rem;
+  }
+
+  /* ── WAITLIST (CONQUEST VERSION) ── */
+  .waitlist {
+    padding: 7rem 2rem 8rem;
+    text-align: center;
+    position: relative;
+  }
+
+  .waitlist::before {
+    content: '';
+    position: absolute;
+    bottom: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(232, 97, 60, 0.08) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .waitlist h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(2rem, 4.5vw, 3.2rem);
+    color: var(--white);
+    letter-spacing: -0.03em;
+    margin-bottom: 0.6rem;
+  }
+
+  .waitlist .sub {
+    color: var(--stone);
+    font-size: 1rem;
+    font-weight: 300;
+    max-width: 460px;
+    margin: 0 auto 2.5rem;
+    line-height: 1.6;
+  }
+
+  .waitlist-form {
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  .form-row {
+    display: flex;
+    gap: 0.65rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    flex: 1;
+    padding: 0.9rem 1.1rem;
+    background: var(--charcoal);
+    border: 1.5px solid var(--smoke);
+    border-radius: 10px;
+    color: var(--cream);
+    font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.3s ease;
+    outline: none;
+  }
+
+  .form-input::placeholder, .form-textarea::placeholder { color: var(--stone); }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--ember);
+    box-shadow: 0 0 0 3px rgba(232, 97, 60, 0.08);
+  }
+
+  .form-select {
+    appearance: none;
+    cursor: pointer;
+    color: var(--stone);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%238A7E76'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+  }
+
+  .form-select option { background: var(--charcoal); color: var(--cream); }
+
+  .form-textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 70px;
+  }
+
+  .form-checkbox-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin: 0.8rem 0;
+    text-align: left;
+  }
+
+  .form-checkbox-row input[type="checkbox"] {
+    margin-top: 3px;
+    accent-color: var(--ember);
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .form-checkbox-row label {
+    font-size: 0.82rem;
+    color: var(--stone);
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  .form-checkbox-row label strong {
+    color: var(--cream);
+    font-weight: 500;
+  }
+
+  .form-submit {
+    width: 100%;
+    padding: 1rem;
+    background: var(--ember);
+    color: var(--white);
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 600;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 0.5rem;
+  }
+
+  .form-submit:hover {
+    background: var(--ember-glow);
+    box-shadow: 0 4px 30px rgba(232, 97, 60, 0.4);
+    transform: translateY(-2px);
+  }
+
+  .form-note {
+    margin-top: 1rem;
+    font-size: 0.76rem;
+    color: var(--stone);
+    font-weight: 300;
+  }
+
+  /* ── SUCCESS ── */
+  .success-state {
+    display: none;
+    text-align: center;
+    padding: 2rem 0;
+    animation: fadeUp 0.5s ease-out;
+  }
+
+  .success-state.show { display: block; }
+  .waitlist-form.hidden { display: none; }
+
+  .success-flame {
+    width: 56px;
+    height: 56px;
+    background: var(--ember);
+    border-radius: 50% 50% 50% 8px;
+    margin: 0 auto 1.5rem;
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  .success-state h3 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.6rem;
+    color: var(--white);
+    margin-bottom: 0.4rem;
+  }
+
+  .success-state p {
+    color: var(--stone);
+    font-size: 0.92rem;
+    font-weight: 300;
+    line-height: 1.6;
+  }
+
+  .share-row {
+    display: flex;
+    gap: 0.6rem;
+    justify-content: center;
+    margin-top: 1.5rem;
+  }
+
+  .share-btn {
+    padding: 0.55rem 1.1rem;
+    background: var(--smoke);
+    border: 1px solid rgba(255,255,255,0.06);
+    color: var(--cream);
+    border-radius: 100px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .share-btn:hover { background: var(--ember); border-color: var(--ember); }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 2.5rem 2rem;
+    text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.04);
+  }
+
+  footer p { color: var(--stone); font-size: 0.78rem; font-weight: 300; }
+  footer a { color: var(--ember-light); text-decoration: none; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .feature-stack { grid-template-columns: 1fr; }
+    .f-card.span-2 { grid-column: auto; }
+    .form-row { flex-direction: column; }
+    .compare-table { font-size: 0.82rem; }
+    .compare-table thead th, .compare-table tbody td { padding: 0.75rem 0.8rem; }
+    .nav-links { gap: 0.8rem; }
+    .nav-link { display: none; }
+    .timeline { padding-left: 2rem; }
+    .timeline-event::before { left: -2rem; width: 14px; height: 14px; }
+  }
+
+  /* ── SCROLL REVEAL ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: all 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="logo">
+    <span class="logo-spark"></span>
+    Flint
+  </a>
+  <div class="nav-links">
+    <a href="#compare" class="nav-link">Compare</a>
+    <a href="#features" class="nav-link">Features</a>
+    <a href="#join" class="nav-cta">Switch to Flint</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="urgency-ticker">
+    <span class="ticker-pulse"></span>
+    70,000 government IDs leaked. Face scans required. It's time to leave.
+  </div>
+
+  <h1>
+    Your community deserves<br>
+    better than <span class="strikethrough">Discord</span> <span class="highlight">this.</span>
+  </h1>
+
+  <p class="hero-sub">Discord wants your face scan, your government ID, and sends your data through a surveillance vendor tied to Palantir. Flint is the community platform that respects your privacy — and actually pays creators.</p>
+
+  <div class="hero-ctas">
+    <a href="#join" class="btn-fire">Join the exodus</a>
+    <a href="#compare" class="btn-ghost">See the comparison</a>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- TRUST CRISIS TIMELINE -->
+<section class="crisis reveal">
+  <div class="crisis-header">
+    <p class="section-label">What happened</p>
+    <h2>Discord's trust problem isn't new.<br>It just got worse.</h2>
+  </div>
+
+  <div class="timeline">
+    <div class="timeline-event">
+      <div class="timeline-date">October 2025</div>
+      <h3>70,000 government IDs breached</h3>
+      <p>Hackers compromise Discord's third-party support vendor, exposing government-issued identification images submitted for age verification. Discord parts ways with the vendor — but the data is already out.</p>
+      <span class="source">Reported by Ars Technica, Newsweek, EFF</span>
+    </div>
+
+    <div class="timeline-event">
+      <div class="timeline-date">February 9, 2026</div>
+      <h3>Global age verification announced</h3>
+      <p>Discord announces all users will default to "teen-appropriate" mode unless they verify their age via face scan or government ID. Google searches for "Discord alternative" spike worldwide.</p>
+      <span class="source">Reported by Newsweek, TechRadar, 9to5Mac</span>
+    </div>
+
+    <div class="timeline-event">
+      <div class="timeline-date">February 12, 2026</div>
+      <h3>Persona experiment exposed in UK</h3>
+      <p>Users discover Discord quietly routing UK age checks through Persona — a vendor funded by Peter Thiel's Founders Fund, whose other major investment is Palantir, the government surveillance contractor.</p>
+      <span class="source">Reported by PC Gamer, Ars Technica</span>
+    </div>
+
+    <div class="timeline-event">
+      <div class="timeline-date">February 20, 2026</div>
+      <h3>Persona frontend code found exposed</h3>
+      <p>Security researchers discover Persona's frontend code publicly accessible, revealing 269 individual verification checks including terrorism and espionage screening. Discord ends the Persona partnership.</p>
+      <span class="source">Reported by Malwarebytes, PC Gamer, IBTimes</span>
+    </div>
+
+    <div class="timeline-event">
+      <div class="timeline-date">Now</div>
+      <h3>The exodus is underway</h3>
+      <p>TeamSpeak and Stoat (Revolt) servers are overloaded with fleeing users. Nitro cancellations surge. But those alternatives still lack what creators actually need: a way to get paid.</p>
+      <span class="source">Reported by TechRadar, Windows Central</span>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- COMPARISON TABLE -->
+<section class="compare reveal" id="compare">
+  <div class="compare-header">
+    <p class="section-label">Side by side</p>
+    <h2>What you're leaving vs. what you're joining.</h2>
+  </div>
+
+  <table class="compare-table">
+    <thead>
+      <tr>
+        <th></th>
+        <th>Discord</th>
+        <th>Flint</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Age verification</td>
+        <td><span class="icon-x">&#x2715;</span> Face scan / Gov ID via third-party</td>
+        <td><span class="icon-check">&#x2713;</span> No biometric collection</td>
+      </tr>
+      <tr>
+        <td>Data breach history</td>
+        <td><span class="icon-x">&#x2715;</span> 70K+ gov IDs leaked (Oct 2025)</td>
+        <td><span class="icon-check">&#x2713;</span> We don't collect what can't leak</td>
+      </tr>
+      <tr>
+        <td>Verification vendors</td>
+        <td><span class="icon-warn">&#x26A0;</span> Persona (Thiel/Palantir ties)</td>
+        <td><span class="icon-check">&#x2713;</span> No third-party identity vendors</td>
+      </tr>
+      <tr>
+        <td>Creator monetization</td>
+        <td><span class="icon-x">&#x2715;</span> None. Nitro revenue goes to Discord</td>
+        <td><span class="icon-check">&#x2713;</span> Paid channels, subs, tips — built in</td>
+      </tr>
+      <tr>
+        <td>Real-time chat</td>
+        <td><span class="icon-check">&#x2713;</span> Yes</td>
+        <td><span class="icon-check">&#x2713;</span> Yes</td>
+      </tr>
+      <tr>
+        <td>Voice channels</td>
+        <td><span class="icon-check">&#x2713;</span> Yes</td>
+        <td><span class="icon-check">&#x2713;</span> Yes</td>
+      </tr>
+      <tr>
+        <td>Who profits from your community?</td>
+        <td>Discord</td>
+        <td><strong style="color: var(--ember);">You</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="compare-footnote">Flint is in alpha. Features are shipping fast. Integrity isn't on the roadmap — it's the foundation.</p>
+</section>
+
+<div class="divider"></div>
+
+<!-- FEATURES -->
+<section class="features reveal" id="features">
+  <div class="features-header">
+    <p class="section-label">What you get</p>
+    <h2>Everything you need. Nothing you don't trust.</h2>
+  </div>
+
+  <div class="feature-stack">
+    <div class="f-card span-2">
+      <span class="f-icon">💰</span>
+      <h3>Native creator monetization</h3>
+      <p>Paid channels, subscriber tiers, and tipping — all integrated via Stripe Connect. No Patreon. No duct tape. Your community pays you directly, and Flint handles the infrastructure.</p>
+      <span class="f-badge">Only on Flint</span>
+    </div>
+    <div class="f-card">
+      <span class="f-icon">💬</span>
+      <h3>Real-time chat</h3>
+      <p>Text channels, threaded conversations, presence indicators. The core communication experience you expect, built reliable and fast.</p>
+    </div>
+    <div class="f-card">
+      <span class="f-icon">🎙</span>
+      <h3>Live voice</h3>
+      <p>Voice channels for your community. Drop in, hang out, collaborate. No face scan required to talk to your own people.</p>
+    </div>
+    <div class="f-card">
+      <span class="f-icon">🔒</span>
+      <h3>Privacy-first design</h3>
+      <p>We don't collect government IDs. We don't do face scans. We don't route your data through surveillance vendors. Your identity is yours.</p>
+    </div>
+    <div class="f-card">
+      <span class="f-icon">🔥</span>
+      <h3>Intentional communities</h3>
+      <p>Smaller, warmer spaces by design. Flint is the campfire, not the stadium. Built for creators who value depth over vanity metrics.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- WAITLIST -->
+<section class="waitlist" id="join">
+  <div class="reveal">
+    <p class="section-label">Make the switch</p>
+    <h2>Light a better fire.</h2>
+    <p class="sub">Join the alpha. Help shape a platform where creators own their communities — and their revenue.</p>
+
+    <form class="waitlist-form" id="conquestForm" onsubmit="handleSubmit(event)">
+      <div class="form-row">
+        <input type="text" class="form-input" name="name" placeholder="Your name" required>
+        <input type="email" class="form-input" name="email" placeholder="Email" required>
+      </div>
+      <div class="form-row">
+        <input type="text" class="form-input" name="discord_server" placeholder="Your Discord server name (optional)">
+      </div>
+      <div class="form-row">
+        <select class="form-select" name="community_size" required>
+          <option value="" disabled selected>Community size</option>
+          <option value="starting">Just starting out</option>
+          <option value="small">Under 500</option>
+          <option value="medium">500 – 5,000</option>
+          <option value="large">5,000 – 50,000</option>
+          <option value="xlarge">50,000+</option>
+        </select>
+        <select class="form-select" name="creator_type" required>
+          <option value="" disabled selected>Creator type</option>
+          <option value="educator">Educator</option>
+          <option value="streamer">Streamer / Content</option>
+          <option value="artist">Artist / Designer</option>
+          <option value="musician">Musician</option>
+          <option value="developer">Developer / OSS</option>
+          <option value="coach">Coach / Consultant</option>
+          <option value="community">Community Leader</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <select class="form-select" name="switch_reason">
+          <option value="" disabled selected>Why are you considering leaving Discord?</option>
+          <option value="privacy">Privacy / age verification concerns</option>
+          <option value="monetization">Can't monetize my community</option>
+          <option value="trust">Lost trust after data breach</option>
+          <option value="surveillance">Surveillance vendor concerns</option>
+          <option value="all">All of the above</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+
+      <div class="form-checkbox-row">
+        <input type="checkbox" id="migrate" name="migrate_interest" value="yes">
+        <label for="migrate"><strong>I'd like help migrating my community from Discord</strong> — notify me when migration tools are available.</label>
+      </div>
+
+      <button type="submit" class="form-submit">Request Alpha Access</button>
+      <p class="form-note">No face scan. No government ID. Just an email.</p>
+    </form>
+
+    <div class="success-state" id="successState">
+      <div class="success-flame"></div>
+      <h3>You're in 🔥</h3>
+      <p>We'll send your alpha invite soon.<br>In the meantime, bring your community with you.</p>
+      <div class="share-row">
+        <button class="share-btn" onclick="shareTwitter()">Share on X</button>
+        <button class="share-btn" onclick="shareReddit()">Share on Reddit</button>
+        <button class="share-btn" onclick="copyLink()">Copy link</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>© 2026 Flint. Your community. Your revenue. Your data. <a href="mailto:hello@getflint.chat">hello@getflint.chat</a></p>
+</footer>
+
+<script>
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) entry.target.classList.add('visible');
+    });
+  }, { threshold: 0.08 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // Form
+  function handleSubmit(e) {
+    e.preventDefault();
+    const form = document.getElementById('conquestForm');
+    const success = document.getElementById('successState');
+    const data = new FormData(form);
+    const payload = Object.fromEntries(data.entries());
+    payload.migrate_interest = data.has('migrate_interest') ? 'yes' : 'no';
+    payload.source = 'discord-conquest';
+    payload.utm = new URLSearchParams(window.location.search).toString();
+    console.log('Conquest signup:', payload);
+    // TODO: POST to /api/waitlist
+    form.classList.add('hidden');
+    success.classList.add('show');
+  }
+
+  function shareTwitter() {
+    const text = encodeURIComponent("Discord wants my face scan and government ID. I'm switching to @getflint — a community platform that respects privacy and actually pays creators. 🔥\n\nNo surveillance vendors. No Palantir ties. Just chat, voice, and built-in monetization.");
+    const url = encodeURIComponent(window.location.href);
+    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank');
+  }
+
+  function shareReddit() {
+    const title = encodeURIComponent("After Discord's age verification mess, I'm switching to Flint — a community platform with privacy-first design and built-in creator monetization");
+    const url = encodeURIComponent(window.location.href);
+    window.open(`https://www.reddit.com/submit?title=${title}&url=${url}`, '_blank');
+  }
+
+  function copyLink() {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      const btn = event.target;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy link', 2000);
+    });
+  }
+
+  // Smooth scroll
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="flint">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1A1614" />
+    <meta name="csrf-token" content={get_csrf_token()} />
+    <meta
+      name="description"
+      content="Flint — the communication platform built for creators. Chat, voice, and built-in monetization."
+    />
+    <meta property="og:title" content="Flint — Strike up." />
+    <meta
+      property="og:description"
+      content="The community platform where creators earn from their communities."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/images/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <.live_title default="Flint">
+      {assigns[:page_title]}
+    </.live_title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
+    <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
+    </script>
+  </head>
+  <body class="bg-flint-chat text-flint-text font-sans h-dvh overflow-hidden">
+    {@inner_content}
+    <div class="flint-loading-splash" id="flint-loading">
+      <div class="flint-spark-loading"></div>
+    </div>
+  </body>
+</html>

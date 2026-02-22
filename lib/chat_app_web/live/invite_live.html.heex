@@ -1,0 +1,29 @@
+<div class="flex items-center justify-center h-screen bg-flint-chat">
+  <div class="bg-flint-channel rounded-lg p-8 w-full max-w-md shadow-xl text-center">
+    <div class="w-16 h-16 rounded-full bg-flint-ember flex items-center justify-center text-white text-2xl font-bold mx-auto mb-4">
+      {ChatAppWeb.ChatLive.server_initial(@server.name)}
+    </div>
+
+    <h2 class="text-xl font-bold text-white mb-2">You've been invited to join</h2>
+    <h1 class="text-2xl font-bold text-white mb-6">{@server.name}</h1>
+
+    <%= cond do %>
+      <% @is_banned -> %>
+        <p class="text-red-400 font-medium">You are banned from this server.</p>
+      <% @already_member -> %>
+        <.link
+          navigate={~p"/chat/servers/#{@server.id}"}
+          class="inline-block px-6 py-3 bg-flint-ember text-white rounded hover:bg-flint-ember/80 font-medium"
+        >
+          Already a Member — Go to Server
+        </.link>
+      <% true -> %>
+        <button
+          phx-click="accept_invite"
+          class="px-6 py-3 bg-flint-green text-white rounded hover:bg-flint-green/80 font-medium"
+        >
+          Accept Invite
+        </button>
+    <% end %>
+  </div>
+</div>

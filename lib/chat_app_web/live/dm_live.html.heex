@@ -1,0 +1,466 @@
+<Layouts.chat_layout flash={@flash}>
+  <div id="browser-notify" phx-hook="BrowserNotify" class="hidden" />
+  <%!-- Sidebar backdrop (mobile only) --%>
+  <div
+    :if={@mobile_sidebar_open}
+    phx-click="close_mobile_sidebar"
+    class="fixed inset-0 bg-black/50 z-30 md:hidden"
+  >
+  </div>
+  <%!-- Sidebar drawer --%>
+  <div
+    id="sidebar-drawer"
+    class={[
+      "flex shrink-0 z-40",
+      "fixed inset-y-0 left-0 md:relative md:inset-auto",
+      "transition-transform duration-300 ease-in-out",
+      "md:translate-x-0",
+      if(@mobile_sidebar_open, do: "translate-x-0", else: "-translate-x-full md:translate-x-0")
+    ]}
+  >
+    <%!-- Server sidebar (72px) - with DM active --%>
+    <div class="w-[72px] min-w-[72px] bg-flint-server flex flex-col items-center py-3 gap-2 overflow-y-auto">
+      <%!-- Flint home / DM button (active) --%>
+      <.link
+        navigate={~p"/dm"}
+        class="flex items-center justify-center w-12 h-12 rounded-2xl bg-flint-ember shadow-[0_0_16px_rgba(232,97,60,0.4)] transition-all duration-200"
+        title="Direct Messages"
+      >
+        <span class="inline-block w-7 h-7 bg-white/90 rounded-[50%_50%_50%_4px]"></span>
+      </.link>
+
+      <div class="w-8 h-0.5 bg-flint-input rounded-full"></div>
+
+      <%!-- Back to servers link --%>
+      <.link
+        navigate={~p"/chat"}
+        class="flex items-center justify-center w-12 h-12 rounded-full bg-flint-input text-flint-muted hover:bg-flint-ember hover:text-white hover:rounded-2xl transition-all duration-200"
+        title="Back to Servers"
+      >
+        <.icon name="hero-server-stack" class="size-5" />
+      </.link>
+    </div>
+
+    <%!-- DM list sidebar (240px) --%>
+    <div class="w-60 min-w-60 bg-flint-channel flex flex-col">
+      <%!-- Header --%>
+      <div class="h-12 px-4 flex items-center shadow-md border-b border-black/20 shrink-0">
+        <button
+          phx-click={JS.show(to: "#new-dm-modal")}
+          class="w-full bg-flint-input rounded px-2 py-1 text-sm text-flint-muted text-left hover:bg-flint-hover/50"
+        >
+          Find or start a conversation
+        </button>
+      </div>
+
+      <%!-- Conversation list --%>
+      <div class="flex-1 overflow-y-auto px-2 py-3">
+        <h3 class="text-xs font-semibold uppercase text-flint-muted px-2 mb-2">
+          Direct Messages
+        </h3>
+        <%= for conv_data <- @conversations do %>
+          <% other = DirectMessages.other_user(conv_data.conversation, @current_scope.user.id) %>
+          <.link
+            :if={other}
+            navigate={~p"/dm/#{conv_data.conversation.id}"}
+            class={"flex items-center gap-2 px-2 py-2 rounded " <>
+            if(@conversation && @conversation.id == conv_data.conversation.id,
+              do: "bg-flint-hover text-white",
+              else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
+            )}
+          >
+            <div class="relative shrink-0">
+              <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold overflow-hidden">
+                <%= if other.avatar_url do %>
+                  <img src={other.avatar_url} class="w-full h-full object-cover" />
+                <% else %>
+                  {user_initial(other.username || other.email)}
+                <% end %>
+              </div>
+              <div class={"absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-flint-channel " <>
+                if(MapSet.member?(@online_user_ids, other.id), do: "bg-flint-green", else: "bg-flint-muted")} />
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-medium truncate">{other.username || other.email}</div>
+              <%= if conv_data.last_message do %>
+                <div class="text-xs text-flint-muted truncate">
+                  {conv_data.last_message.content || "Attachment"}
+                </div>
+              <% end %>
+            </div>
+          </.link>
+        <% end %>
+
+        <%= if @conversations == [] do %>
+          <p class="text-flint-muted text-xs text-center px-2 mt-4">
+            No conversations yet. Start one!
+          </p>
+        <% end %>
+      </div>
+
+      <%!-- User info bar --%>
+      <div class="h-13 px-2 py-2 bg-flint-server/80 flex items-center gap-2 shrink-0">
+        <.link navigate={~p"/profile"} class="shrink-0">
+          <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold overflow-hidden hover:opacity-80">
+            <%= if @current_scope.user.avatar_url do %>
+              <img src={@current_scope.user.avatar_url} class="w-full h-full object-cover" />
+            <% else %>
+              {user_initial(@current_scope.user.username || @current_scope.user.email)}
+            <% end %>
+          </div>
+        </.link>
+        <.link navigate={~p"/profile"} class="flex-1 min-w-0 hover:underline">
+          <div class="text-sm font-medium text-white truncate">
+            {@current_scope.user.username || "User"}
+          </div>
+          <div class="text-xs text-flint-muted truncate">Online</div>
+        </.link>
+        <.link
+          href={~p"/users/settings"}
+          class="text-flint-muted hover:text-flint-text p-1"
+          title="User Settings"
+        >
+          <.icon name="hero-cog-6-tooth" class="size-4" />
+        </.link>
+        <.link
+          href={~p"/users/log-out"}
+          method="delete"
+          class="text-flint-muted hover:text-red-400 p-1"
+          title="Log Out"
+        >
+          <.icon name="hero-arrow-right-start-on-rectangle" class="size-4" />
+        </.link>
+      </div>
+    </div>
+  </div>
+  <%!-- /Sidebar drawer --%>
+
+  <%!-- Main chat area --%>
+  <div id="dm-main" phx-hook="SwipeNav" class="flex-1 bg-flint-chat flex flex-col min-w-0">
+    <%= if @conversation && @other_user do %>
+      <%!-- Conversation header --%>
+      <div class="h-12 px-4 flex items-center gap-2 shadow-md border-b border-black/20 shrink-0">
+        <button
+          phx-click="toggle_mobile_sidebar"
+          class="text-flint-muted hover:text-flint-text md:hidden p-1"
+        >
+          <.icon name="hero-bars-3" class="size-5" />
+        </button>
+        <span class="text-flint-muted font-bold text-xl">@</span>
+        <span class="text-white font-semibold truncate">
+          {@other_user.username || @other_user.email}
+        </span>
+        <span class={"w-2.5 h-2.5 rounded-full shrink-0 " <>
+          if(MapSet.member?(@online_user_ids, @other_user.id), do: "bg-flint-green", else: "bg-flint-muted")} />
+      </div>
+
+      <%!-- Messages --%>
+      <div
+        id="messages"
+        phx-update="stream"
+        phx-hook="ScrollBottom"
+        class="flex-1 overflow-y-auto px-4 py-2 space-y-1"
+      >
+        <div
+          :for={{dom_id, message} <- @streams.messages}
+          id={dom_id}
+          class="flex items-start gap-3 py-1 hover:bg-flint-hover/30 px-2 rounded group"
+        >
+          <div class="w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold shrink-0 mt-0.5 overflow-hidden">
+            <%= if message.user.avatar_url do %>
+              <img src={message.user.avatar_url} class="w-full h-full object-cover" />
+            <% else %>
+              {user_initial(message.user.username || message.user.email)}
+            <% end %>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline gap-2">
+              <span class="font-medium text-white">
+                {message.user.username || message.user.email}
+              </span>
+              <span class="text-xs text-flint-muted">
+                {Calendar.strftime(message.inserted_at, "%m/%d/%Y %I:%M %p")}
+              </span>
+            </div>
+            <p
+              :if={message.content && message.content != ""}
+              class="text-flint-text break-words"
+            >
+              {message.content}
+            </p>
+            <%!-- Attachment display --%>
+            <%= if message.attachment_url do %>
+              <%= if Message.image?(message) do %>
+                <div class="mt-1">
+                  <img
+                    src={message.attachment_url}
+                    alt={message.attachment_filename}
+                    class="max-w-full md:max-w-md max-h-80 rounded-lg cursor-pointer hover:opacity-90"
+                    phx-click={JS.toggle(to: "#lightbox-#{message.id}")}
+                  />
+                </div>
+                <div
+                  id={"lightbox-#{message.id}"}
+                  class="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+                  style="display: none;"
+                  phx-click={JS.hide(to: "#lightbox-#{message.id}")}
+                >
+                  <img
+                    src={message.attachment_url}
+                    alt={message.attachment_filename}
+                    class="max-w-[90vw] max-h-[90vh] rounded-lg"
+                  />
+                </div>
+              <% else %>
+                <a
+                  href={message.attachment_url}
+                  download={message.attachment_filename}
+                  class="mt-1 inline-flex items-center gap-2 bg-flint-input hover:bg-flint-hover px-3 py-2 rounded text-sm text-flint-ember hover:underline"
+                >
+                  <.icon name="hero-document-arrow-down" class="size-5" />
+                  {message.attachment_filename}
+                </a>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+      </div>
+
+      <%!-- Message input --%>
+      <div id="message-input" class="px-4 pb-4 shrink-0" phx-drop-target={@uploads.attachment.ref}>
+        <%!-- Upload preview --%>
+        <%= for entry <- @uploads.attachment.entries do %>
+          <div class="flex items-center gap-2 mb-2 bg-flint-input rounded-lg px-4 py-2">
+            <%= if String.starts_with?(entry.client_type, "image/") do %>
+              <.live_img_preview entry={entry} class="w-16 h-16 rounded object-cover" />
+            <% else %>
+              <.icon name="hero-document" class="size-8 text-flint-muted" />
+            <% end %>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm text-flint-text truncate">{entry.client_name}</p>
+              <div class="w-full bg-flint-server rounded-full h-1.5 mt-1">
+                <div
+                  class="bg-flint-ember h-1.5 rounded-full"
+                  style={"width: #{entry.progress}%"}
+                >
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              phx-click="cancel_upload"
+              phx-value-ref={entry.ref}
+              class="text-flint-muted hover:text-red-400"
+            >
+              <.icon name="hero-x-mark" class="size-5" />
+            </button>
+          </div>
+          <%= for err <- upload_errors(@uploads.attachment, entry) do %>
+            <p class="text-red-400 text-xs mb-1">{upload_error_to_string(err)}</p>
+          <% end %>
+        <% end %>
+
+        <.form
+          for={@message_form}
+          phx-submit="send_message"
+          class="flex items-center bg-flint-input rounded-lg px-4"
+        >
+          <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
+            <.live_file_input upload={@uploads.attachment} class="hidden" />
+            <.icon name="hero-paper-clip" class="size-5" />
+          </label>
+          <.input
+            field={@message_form[:content]}
+            type="text"
+            placeholder={"Message @#{@other_user.username || @other_user.email}"}
+            autocomplete="off"
+            class="!bg-transparent !border-0 !ring-0 !shadow-none flex-1 py-3 text-flint-text placeholder-flint-muted focus:!ring-0 focus:!border-0"
+            phx-debounce="0"
+            phx-keydown="typing"
+            phx-throttle="2000"
+          />
+          <button type="submit" class="text-flint-muted hover:text-flint-text ml-2">
+            <.icon name="hero-paper-airplane" class="size-5" />
+          </button>
+        </.form>
+        <%!-- Typing indicator --%>
+        <div class="h-5 px-4">
+          <% typing_text = typing_indicator_text(@typing_users) %>
+          <p :if={typing_text} class="text-xs text-flint-muted animate-pulse">
+            <span class="inline-flex gap-0.5 mr-1">
+              <span class="w-1 h-1 bg-flint-muted rounded-full animate-bounce [animation-delay:0ms]">
+              </span>
+              <span class="w-1 h-1 bg-flint-muted rounded-full animate-bounce [animation-delay:150ms]">
+              </span>
+              <span class="w-1 h-1 bg-flint-muted rounded-full animate-bounce [animation-delay:300ms]">
+              </span>
+            </span>
+            {typing_text}...
+          </p>
+        </div>
+      </div>
+    <% else %>
+      <div class="flex-1 flex flex-col text-flint-muted">
+        <div class="h-12 px-4 flex items-center shadow-md border-b border-black/20 shrink-0 md:hidden">
+          <button
+            phx-click="toggle_mobile_sidebar"
+            class="text-flint-muted hover:text-flint-text p-1"
+          >
+            <.icon name="hero-bars-3" class="size-5" />
+          </button>
+        </div>
+        <div class="flex-1 flex items-center justify-center">
+          <div class="text-center">
+            <.icon
+              name="hero-chat-bubble-left-right"
+              class="size-16 mx-auto mb-4 text-flint-muted/50"
+            />
+            <p class="text-2xl mb-2 text-white font-semibold">Your Direct Messages</p>
+            <p class="text-flint-muted mb-4">Select a conversation or start a new one</p>
+            <button
+              phx-click={JS.show(to: "#new-dm-modal")}
+              class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
+            >
+              New Message
+            </button>
+          </div>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</Layouts.chat_layout>
+
+<%!-- New DM Modal --%>
+<div
+  id="new-dm-modal"
+  class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
+  style="display: none;"
+>
+  <div
+    class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
+    phx-click-away={JS.hide(to: "#new-dm-modal")}
+  >
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold text-white">New Direct Message</h2>
+      <button
+        phx-click={JS.hide(to: "#new-dm-modal")}
+        class="text-flint-muted hover:text-flint-text"
+      >
+        <.icon name="hero-x-mark" class="size-6" />
+      </button>
+    </div>
+
+    <form phx-change="search_users" class="mb-4">
+      <input
+        type="text"
+        name="query"
+        value={@search_query}
+        placeholder="Search by username or email..."
+        autocomplete="off"
+        phx-debounce="300"
+        class="w-full bg-flint-input border-flint-input text-flint-text rounded-lg px-3 py-2 text-sm placeholder-flint-muted focus:ring-flint-ember focus:border-flint-ember"
+      />
+    </form>
+
+    <div class="max-h-64 overflow-y-auto space-y-1">
+      <%= for user <- @search_results do %>
+        <button
+          phx-click="start_dm"
+          phx-value-user-id={user.id}
+          class="w-full flex items-center gap-3 px-3 py-2 rounded hover:bg-flint-hover/50 text-left"
+        >
+          <div class="w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold shrink-0 overflow-hidden">
+            <%= if user.avatar_url do %>
+              <img src={user.avatar_url} class="w-full h-full object-cover" />
+            <% else %>
+              {user_initial(user.username || user.email)}
+            <% end %>
+          </div>
+          <div>
+            <div class="text-sm font-medium text-white">{user.username || user.email}</div>
+            <div :if={user.username} class="text-xs text-flint-muted">{user.email}</div>
+          </div>
+        </button>
+      <% end %>
+
+      <%= if @search_query != "" && String.length(@search_query) >= 2 && @search_results == [] do %>
+        <p class="text-flint-muted text-sm text-center py-4">No users found</p>
+      <% end %>
+
+      <%= if @search_query != "" && String.length(@search_query) < 2 do %>
+        <p class="text-flint-muted text-sm text-center py-4">
+          Type at least 2 characters to search
+        </p>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<script type="text/javascript">
+  /**
+   * @type {import("phoenix_live_view").ViewHook}
+   */
+  export const ScrollBottom = {
+    mounted() {
+      this.el.scrollTop = this.el.scrollHeight;
+      this.observer = new MutationObserver(() => {
+        this.el.scrollTop = this.el.scrollHeight;
+      });
+      this.observer.observe(this.el, { childList: true, subtree: true });
+    },
+    updated() {
+      this.el.scrollTop = this.el.scrollHeight;
+    },
+    destroyed() {
+      if (this.observer) this.observer.disconnect();
+    }
+  };
+
+  export const SwipeNav = {
+    mounted() {
+      let startX = 0, startY = 0;
+      this.el.addEventListener("touchstart", (e) => {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+      this.el.addEventListener("touchend", (e) => {
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (dx > 0) this.pushEvent("toggle_mobile_sidebar");
+        }
+      }, { passive: true });
+    }
+  };
+
+  export const BrowserNotify = {
+    mounted() {
+      this._requestOnce = () => {
+        if ("Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission();
+        }
+        document.removeEventListener("click", this._requestOnce);
+      };
+      document.addEventListener("click", this._requestOnce, { once: true });
+
+      this.handleEvent("browser_notify", ({ title, body }) => {
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        if (!document.hidden) return;
+
+        const n = new Notification(title, {
+          body: body,
+          icon: "/favicon.ico",
+          tag: title,
+          silent: false
+        });
+
+        n.onclick = () => { window.focus(); n.close(); };
+        setTimeout(() => n.close(), 5000);
+      });
+    },
+
+    destroyed() {
+      document.removeEventListener("click", this._requestOnce);
+    }
+  };
+</script>

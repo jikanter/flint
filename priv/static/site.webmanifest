@@ -1,0 +1,16 @@
+{
+  "name": "Flint",
+  "short_name": "Flint",
+  "description": "The community platform where creators earn from their communities.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1A1614",
+  "background_color": "#1A1614",
+  "icons": [
+    {
+      "src": "/images/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

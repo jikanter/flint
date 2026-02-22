@@ -1,0 +1,157 @@
+<style>
+  body { overflow: auto !important; height: auto !important; }
+</style>
+
+<%!-- Nav --%>
+<nav class="fixed top-0 w-full z-50 px-5 md:px-8 py-4 flex justify-between items-center backdrop-blur-xl bg-flint-server/80 border-b border-flint-ember/[0.08]">
+  <div class="flex items-center gap-2 font-display text-[1.6rem] text-flint-text tracking-tight">
+    <span class="inline-block w-7 h-7 bg-flint-ember rounded-[50%_50%_50%_8px] animate-[pulse-glow_3s_ease-in-out_infinite]">
+    </span>
+    Flint
+  </div>
+  <div class="flex items-center gap-4">
+    <.link
+      href={~p"/users/log-in"}
+      class="text-flint-muted hover:text-flint-text text-sm font-medium transition-colors"
+    >
+      Log in
+    </.link>
+    <.link
+      href={~p"/users/register"}
+      class="px-5 py-2 border border-flint-ember text-flint-ember rounded-full text-sm font-medium hover:bg-flint-ember hover:text-white transition-all duration-300 hover:shadow-[0_0_24px_rgba(232,97,60,0.3)]"
+    >
+      Get Started
+    </.link>
+  </div>
+</nav>
+
+<%!-- Hero --%>
+<section class="landing-hero min-h-screen flex flex-col justify-center items-center text-center px-5 pt-32 pb-16 relative">
+  <div class="fade-up inline-flex items-center gap-2 px-4 py-1.5 bg-flint-ember/10 border border-flint-ember/20 rounded-full text-sm text-[#F2945C] font-medium tracking-wide mb-10">
+    <span class="w-1.5 h-1.5 bg-flint-ember rounded-full animate-pulse"></span> Now in alpha
+  </div>
+  <h1 class="fade-up font-display text-[clamp(3rem,7.5vw,6rem)] leading-[1.05] text-white max-w-[800px] tracking-tight [animation-delay:0.1s]">
+    Your community.<br />Your <em class="italic text-flint-ember relative">revenue</em>.
+  </h1>
+  <p class="fade-up text-[clamp(1.05rem,2vw,1.25rem)] text-flint-muted max-w-[520px] mt-6 leading-relaxed font-light [animation-delay:0.2s]">
+    Flint is the communication platform built for creators who want to grow meaningful communities — and get paid doing it.
+  </p>
+  <div class="fade-up flex gap-4 flex-wrap justify-center mt-10 [animation-delay:0.35s]">
+    <.link
+      href={~p"/users/register"}
+      class="px-7 py-3 bg-flint-ember text-white rounded-full font-medium hover:bg-[#FF6B3D] hover:shadow-[0_4px_30px_rgba(232,97,60,0.4)] hover:-translate-y-0.5 transition-all duration-300"
+    >
+      Get Started
+    </.link>
+    <a
+      href="#how"
+      class="px-7 py-3 border border-flint-input text-flint-text rounded-full hover:border-flint-muted hover:bg-white/[0.03] transition-all duration-300"
+    >
+      See how it works
+    </a>
+  </div>
+</section>
+
+<div class="w-full h-px bg-gradient-to-r from-transparent via-flint-ember/15 to-transparent">
+</div>
+
+<%!-- Problem section --%>
+<section class="reveal max-w-[1100px] mx-auto px-5 py-24">
+  <p class="text-xs uppercase tracking-[0.15em] text-flint-ember font-semibold mb-4">
+    The problem
+  </p>
+  <h2 class="font-display text-[clamp(2rem,4vw,3rem)] text-white leading-tight tracking-tight max-w-[700px]">
+    You built the audience. Someone else collects the check.
+  </h2>
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
+    <div class="bg-flint-channel p-8 rounded-2xl border border-white/[0.04] hover:border-flint-ember/15 hover:-translate-y-1 transition-all duration-300">
+      <span class="text-2xl block mb-4">&#128184;</span>
+      <h3 class="font-display text-xl text-white mb-2">Discord can't pay you</h3>
+      <p class="text-flint-muted text-sm leading-relaxed font-light">
+        You've poured thousands of hours into your server. Discord profits from your community through Nitro — you get nothing.
+      </p>
+    </div>
+    <div class="bg-flint-channel p-8 rounded-2xl border border-white/[0.04] hover:border-flint-ember/15 hover:-translate-y-1 transition-all duration-300">
+      <span class="text-2xl block mb-4">&#129513;</span>
+      <h3 class="font-display text-xl text-white mb-2">Frankenstack monetization</h3>
+      <p class="text-flint-muted text-sm leading-relaxed font-light">
+        Patreon for billing. Discord for chat. Stripe for tips. You're duct-taping tools together and losing members at every handoff.
+      </p>
+    </div>
+    <div class="bg-flint-channel p-8 rounded-2xl border border-white/[0.04] hover:border-flint-ember/15 hover:-translate-y-1 transition-all duration-300">
+      <span class="text-2xl block mb-4">&#128263;</span>
+      <h3 class="font-display text-xl text-white mb-2">No signal in the noise</h3>
+      <p class="text-flint-muted text-sm leading-relaxed font-light">
+        Giant servers bury meaningful conversation. Your most engaged members are invisible in a sea of reaction spam.
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="w-full h-px bg-gradient-to-r from-transparent via-flint-ember/15 to-transparent">
+</div>
+
+<%!-- Features section --%>
+<section class="reveal max-w-[1100px] mx-auto px-5 py-24" id="how">
+  <p class="text-xs uppercase tracking-[0.15em] text-flint-ember font-semibold mb-4">The fix</p>
+  <h2 class="font-display text-[clamp(2rem,4vw,3rem)] text-white leading-tight tracking-tight max-w-[700px]">
+    Community and commerce, woven together.
+  </h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
+    <div class="md:col-span-2 bg-gradient-to-br from-flint-channel to-flint-ember/[0.08] p-10 rounded-2xl border border-flint-ember/15 hover:border-flint-ember/25 transition-all duration-400 relative overflow-hidden">
+      <div class="font-display text-6xl text-flint-ember/15 leading-none mb-4">01</div>
+      <h3 class="font-display text-2xl text-white mb-2">Built-in creator monetization</h3>
+      <p class="text-flint-muted text-sm leading-relaxed font-light max-w-lg">
+        Paid channels, subscriptions, and tips — all native. No third-party billing stack. Members pay, you earn, Flint handles the rest through integrated Stripe Connect.
+      </p>
+      <span class="inline-block mt-4 px-3 py-1 bg-flint-ember/12 text-[#F2945C] rounded-full text-xs font-medium tracking-wide">
+        Core differentiator
+      </span>
+    </div>
+    <div class="bg-flint-channel p-10 rounded-2xl border border-white/[0.04] hover:border-flint-ember/20 transition-all duration-400">
+      <div class="font-display text-6xl text-flint-ember/15 leading-none mb-4">02</div>
+      <h3 class="font-display text-2xl text-white mb-2">Real-time chat & voice</h3>
+      <p class="text-flint-muted text-sm leading-relaxed font-light">
+        Text, threads, and live voice channels. The communication layer your community expects, built fast and reliable from day one.
+      </p>
+    </div>
+    <div class="bg-flint-channel p-10 rounded-2xl border border-white/[0.04] hover:border-flint-ember/20 transition-all duration-400">
+      <div class="font-display text-6xl text-flint-ember/15 leading-none mb-4">03</div>
+      <h3 class="font-display text-2xl text-white mb-2">Intentional by design</h3>
+      <p class="text-flint-muted text-sm leading-relaxed font-light">
+        Smaller, warmer spaces. Flint is the campfire, not the stadium. Built for creators who value depth over scale.
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="w-full h-px bg-gradient-to-r from-transparent via-flint-ember/15 to-transparent">
+</div>
+
+<%!-- CTA section --%>
+<section class="reveal py-32 px-5 text-center relative">
+  <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-[radial-gradient(circle,rgba(232,97,60,0.1)_0%,transparent_60%)] pointer-events-none">
+  </div>
+  <p class="text-xs uppercase tracking-[0.15em] text-flint-ember font-semibold mb-4">
+    Get started
+  </p>
+  <h2 class="font-display text-[clamp(2.2rem,5vw,3.5rem)] text-white tracking-tight mb-3">
+    Start building your community.
+  </h2>
+  <p class="text-flint-muted text-lg font-light max-w-md mx-auto leading-relaxed mb-10">
+    Join Flint and start earning from the community you've already built.
+  </p>
+  <.link
+    href={~p"/users/register"}
+    class="relative z-10 inline-flex items-center gap-2 px-8 py-4 bg-flint-ember text-white rounded-full text-lg font-medium hover:bg-[#FF6B3D] hover:shadow-[0_4px_30px_rgba(232,97,60,0.4)] hover:-translate-y-0.5 transition-all duration-300"
+  >
+    Create your account
+  </.link>
+</section>
+
+<%!-- Footer --%>
+<footer class="py-10 px-5 text-center border-t border-white/[0.04]">
+  <p class="text-flint-muted text-sm font-light">
+    &copy; 2026 Flint. Built for creators, by creators.
+  </p>
+</footer>

@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flint — Where Communities Ignite</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ember: #E8613C;
+    --ember-light: #F2945C;
+    --ember-glow: #FF6B3D;
+    --warmth: #FFF0E6;
+    --ash: #1A1614;
+    --charcoal: #2A2422;
+    --smoke: #3D3633;
+    --stone: #8A7E76;
+    --cream: #F5EDE6;
+    --white: #FFFAF7;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ash);
+    color: var(--cream);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: 100;
+    padding: 1.25rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    backdrop-filter: blur(20px);
+    background: rgba(26, 22, 20, 0.8);
+    border-bottom: 1px solid rgba(232, 97, 60, 0.08);
+  }
+
+  .logo {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.6rem;
+    color: var(--cream);
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .logo-spark {
+    width: 28px;
+    height: 28px;
+    background: var(--ember);
+    border-radius: 50% 50% 50% 8px;
+    display: inline-block;
+    position: relative;
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 12px rgba(232, 97, 60, 0.4); }
+    50% { box-shadow: 0 0 24px rgba(232, 97, 60, 0.7); }
+  }
+
+  .nav-cta {
+    padding: 0.6rem 1.4rem;
+    background: transparent;
+    border: 1.5px solid var(--ember);
+    color: var(--ember-light);
+    border-radius: 100px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    letter-spacing: 0.02em;
+  }
+
+  .nav-cta:hover {
+    background: var(--ember);
+    color: var(--white);
+    box-shadow: 0 0 24px rgba(232, 97, 60, 0.3);
+  }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 8rem 2rem 4rem;
+    position: relative;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -20%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 800px;
+    height: 800px;
+    background: radial-gradient(circle, rgba(232, 97, 60, 0.12) 0%, rgba(232, 97, 60, 0.03) 40%, transparent 70%);
+    pointer-events: none;
+    animation: breathe 6s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%, 100% { opacity: 0.7; transform: translateX(-50%) scale(1); }
+    50% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 1rem;
+    background: rgba(232, 97, 60, 0.1);
+    border: 1px solid rgba(232, 97, 60, 0.2);
+    border-radius: 100px;
+    font-size: 0.8rem;
+    color: var(--ember-light);
+    margin-bottom: 2.5rem;
+    letter-spacing: 0.04em;
+    font-weight: 500;
+    animation: fadeUp 0.8s ease-out;
+  }
+
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--ember);
+    border-radius: 50%;
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .hero h1 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(3rem, 7.5vw, 6rem);
+    line-height: 1.05;
+    color: var(--white);
+    max-width: 800px;
+    letter-spacing: -0.03em;
+    animation: fadeUp 0.8s ease-out 0.1s both;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    color: var(--ember);
+    position: relative;
+  }
+
+  .hero h1 em::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(90deg, var(--ember), transparent);
+    border-radius: 2px;
+  }
+
+  .hero-sub {
+    font-size: clamp(1.05rem, 2vw, 1.25rem);
+    color: var(--stone);
+    max-width: 520px;
+    margin-top: 1.5rem;
+    line-height: 1.65;
+    font-weight: 300;
+    animation: fadeUp 0.8s ease-out 0.2s both;
+  }
+
+  .hero-cta-group {
+    margin-top: 3rem;
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: fadeUp 0.8s ease-out 0.35s both;
+  }
+
+  .btn-primary {
+    padding: 0.9rem 2rem;
+    background: var(--ember);
+    color: var(--white);
+    border: none;
+    border-radius: 100px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    letter-spacing: 0.01em;
+  }
+
+  .btn-primary:hover {
+    background: var(--ember-glow);
+    box-shadow: 0 4px 30px rgba(232, 97, 60, 0.4);
+    transform: translateY(-2px);
+  }
+
+  .btn-secondary {
+    padding: 0.9rem 2rem;
+    background: transparent;
+    color: var(--cream);
+    border: 1.5px solid var(--smoke);
+    border-radius: 100px;
+    font-size: 0.95rem;
+    font-weight: 400;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--stone);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .hero-proof {
+    margin-top: 4rem;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    color: var(--stone);
+    font-size: 0.85rem;
+    animation: fadeUp 0.8s ease-out 0.5s both;
+  }
+
+  .proof-avatars {
+    display: flex;
+  }
+
+  .proof-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--ash);
+    margin-left: -8px;
+    background: var(--smoke);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: var(--ember-light);
+    font-weight: 600;
+  }
+
+  .proof-avatar:first-child { margin-left: 0; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── PROBLEM / SOLUTION ── */
+  .section {
+    padding: 6rem 2rem;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--ember);
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+
+  .section h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(2rem, 4vw, 3rem);
+    color: var(--white);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    max-width: 700px;
+  }
+
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(232, 97, 60, 0.15), transparent);
+    margin: 0 auto;
+  }
+
+  /* ── PROBLEM CARDS ── */
+  .problem-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+
+  .problem-card {
+    padding: 2rem;
+    background: var(--charcoal);
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    transition: all 0.3s ease;
+  }
+
+  .problem-card:hover {
+    border-color: rgba(232, 97, 60, 0.15);
+    transform: translateY(-3px);
+  }
+
+  .problem-icon {
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+    display: block;
+  }
+
+  .problem-card h3 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.3rem;
+    color: var(--white);
+    margin-bottom: 0.6rem;
+  }
+
+  .problem-card p {
+    color: var(--stone);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* ── FEATURES ── */
+  .features-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+
+  .feature-card {
+    padding: 2.5rem;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    background: var(--charcoal);
+    position: relative;
+    overflow: hidden;
+    transition: all 0.4s ease;
+  }
+
+  .feature-card:hover {
+    border-color: rgba(232, 97, 60, 0.2);
+  }
+
+  .feature-card.highlight {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, var(--charcoal) 0%, rgba(232, 97, 60, 0.08) 100%);
+    border-color: rgba(232, 97, 60, 0.15);
+  }
+
+  .feature-number {
+    font-family: 'Instrument Serif', serif;
+    font-size: 3.5rem;
+    color: rgba(232, 97, 60, 0.15);
+    line-height: 1;
+    margin-bottom: 1rem;
+  }
+
+  .feature-card h3 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.4rem;
+    color: var(--white);
+    margin-bottom: 0.6rem;
+  }
+
+  .feature-card p {
+    color: var(--stone);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    font-weight: 300;
+    max-width: 480px;
+  }
+
+  .feature-tag {
+    display: inline-block;
+    padding: 0.3rem 0.8rem;
+    background: rgba(232, 97, 60, 0.12);
+    color: var(--ember-light);
+    border-radius: 100px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    margin-top: 1rem;
+    letter-spacing: 0.03em;
+  }
+
+  /* ── WAITLIST ── */
+  .waitlist-section {
+    padding: 8rem 2rem;
+    text-align: center;
+    position: relative;
+  }
+
+  .waitlist-section::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(232, 97, 60, 0.1) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .waitlist-section h2 {
+    font-family: 'Instrument Serif', serif;
+    font-size: clamp(2.2rem, 5vw, 3.5rem);
+    color: var(--white);
+    letter-spacing: -0.03em;
+    margin-bottom: 0.8rem;
+  }
+
+  .waitlist-section .sub {
+    color: var(--stone);
+    font-size: 1.05rem;
+    font-weight: 300;
+    margin-bottom: 3rem;
+    max-width: 440px;
+    margin-left: auto;
+    margin-right: auto;
+    line-height: 1.6;
+  }
+
+  .waitlist-form {
+    max-width: 520px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  .form-row {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .form-row.full { flex-direction: column; }
+
+  .form-input {
+    flex: 1;
+    padding: 0.95rem 1.2rem;
+    background: var(--charcoal);
+    border: 1.5px solid var(--smoke);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.9rem;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.3s ease;
+    outline: none;
+  }
+
+  .form-input::placeholder { color: var(--stone); }
+
+  .form-input:focus {
+    border-color: var(--ember);
+    box-shadow: 0 0 0 3px rgba(232, 97, 60, 0.1);
+  }
+
+  .form-select {
+    flex: 1;
+    padding: 0.95rem 1.2rem;
+    background: var(--charcoal);
+    border: 1.5px solid var(--smoke);
+    border-radius: 12px;
+    color: var(--stone);
+    font-size: 0.9rem;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.3s ease;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%238A7E76'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 1rem center;
+  }
+
+  .form-select:focus {
+    border-color: var(--ember);
+    box-shadow: 0 0 0 3px rgba(232, 97, 60, 0.1);
+  }
+
+  .form-select option { background: var(--charcoal); color: var(--cream); }
+
+  .form-textarea {
+    width: 100%;
+    padding: 0.95rem 1.2rem;
+    background: var(--charcoal);
+    border: 1.5px solid var(--smoke);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.9rem;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.3s ease;
+    outline: none;
+    resize: vertical;
+    min-height: 80px;
+  }
+
+  .form-textarea::placeholder { color: var(--stone); }
+  .form-textarea:focus {
+    border-color: var(--ember);
+    box-shadow: 0 0 0 3px rgba(232, 97, 60, 0.1);
+  }
+
+  .form-submit {
+    width: 100%;
+    padding: 1rem;
+    background: var(--ember);
+    color: var(--white);
+    border: none;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 500;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    margin-top: 0.5rem;
+    letter-spacing: 0.01em;
+  }
+
+  .form-submit:hover {
+    background: var(--ember-glow);
+    box-shadow: 0 4px 30px rgba(232, 97, 60, 0.4);
+    transform: translateY(-2px);
+  }
+
+  .form-note {
+    margin-top: 1rem;
+    font-size: 0.78rem;
+    color: var(--stone);
+    font-weight: 300;
+  }
+
+  /* ── SUCCESS STATE ── */
+  .success-state {
+    display: none;
+    text-align: center;
+    padding: 2rem;
+    animation: fadeUp 0.5s ease-out;
+  }
+
+  .success-state.show { display: block; }
+  .waitlist-form.hidden { display: none; }
+
+  .success-flame {
+    width: 64px;
+    height: 64px;
+    background: var(--ember);
+    border-radius: 50% 50% 50% 8px;
+    margin: 0 auto 1.5rem;
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  .success-state h3 {
+    font-family: 'Instrument Serif', serif;
+    font-size: 1.8rem;
+    color: var(--white);
+    margin-bottom: 0.5rem;
+  }
+
+  .success-state p {
+    color: var(--stone);
+    font-size: 0.95rem;
+    font-weight: 300;
+    line-height: 1.6;
+  }
+
+  .success-state .share-row {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    margin-top: 1.5rem;
+  }
+
+  .share-btn {
+    padding: 0.6rem 1.2rem;
+    background: var(--smoke);
+    border: 1px solid rgba(255,255,255,0.06);
+    color: var(--cream);
+    border-radius: 100px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .share-btn:hover {
+    background: var(--ember);
+    border-color: var(--ember);
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 3rem 2rem;
+    text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.04);
+  }
+
+  footer p {
+    color: var(--stone);
+    font-size: 0.8rem;
+    font-weight: 300;
+  }
+
+  footer a {
+    color: var(--ember-light);
+    text-decoration: none;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .features-grid { grid-template-columns: 1fr; }
+    .feature-card.highlight { grid-column: auto; }
+    .form-row { flex-direction: column; }
+    .hero-proof { flex-direction: column; gap: 0.75rem; }
+    nav { padding: 1rem 1.25rem; }
+  }
+
+  /* ── SCROLL REVEAL ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: all 0.7s ease-out;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <span class="logo-spark"></span>
+    Flint
+  </div>
+  <a href="#waitlist" class="nav-cta">Join the Alpha</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    Alpha launching soon — limited spots
+  </div>
+  <h1>Your community.<br>Your <em>revenue</em>.</h1>
+  <p class="hero-sub">Flint is the communication platform built for creators who want to grow meaningful communities — and get paid doing it.</p>
+  <div class="hero-cta-group">
+    <a href="#waitlist" class="btn-primary">
+      <span>🔥</span> Request Alpha Access
+    </a>
+    <a href="#how" class="btn-secondary">See how it works</a>
+  </div>
+  <div class="hero-proof">
+    <div class="proof-avatars">
+      <div class="proof-avatar">JK</div>
+      <div class="proof-avatar">AR</div>
+      <div class="proof-avatar">ML</div>
+      <div class="proof-avatar">+</div>
+    </div>
+    <span>Creators already on the waitlist</span>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- PROBLEM -->
+<section class="section reveal">
+  <p class="section-label">The problem</p>
+  <h2>You built the audience. Someone else collects the check.</h2>
+  <div class="problem-grid">
+    <div class="problem-card">
+      <span class="problem-icon">💸</span>
+      <h3>Discord can't pay you</h3>
+      <p>You've poured thousands of hours into your server. Discord profits from your community through Nitro — you get nothing.</p>
+    </div>
+    <div class="problem-card">
+      <span class="problem-icon">🧩</span>
+      <h3>Frankenstack monetization</h3>
+      <p>Patreon for billing. Discord for chat. Stripe for tips. You're duct-taping tools together and losing members at every handoff.</p>
+    </div>
+    <div class="problem-card">
+      <span class="problem-icon">🔇</span>
+      <h3>No signal in the noise</h3>
+      <p>Giant servers bury meaningful conversation. Your most engaged members are invisible in a sea of reaction spam.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- FEATURES -->
+<section class="section reveal" id="how">
+  <p class="section-label">The fix</p>
+  <h2>Community and commerce, woven together.</h2>
+  <div class="features-grid">
+    <div class="feature-card highlight">
+      <div class="feature-number">01</div>
+      <h3>Built-in creator monetization</h3>
+      <p>Paid channels, subscriptions, and tips — all native. No third-party billing stack. Members pay, you earn, Flint handles the rest through integrated Stripe Connect.</p>
+      <span class="feature-tag">Core differentiator</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-number">02</div>
+      <h3>Real-time chat & voice</h3>
+      <p>Text, threads, and live voice channels. The communication layer your community expects, built fast and reliable from day one.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-number">03</div>
+      <h3>Intentional by design</h3>
+      <p>Smaller, warmer spaces. Flint is the campfire, not the stadium. Built for creators who value depth over scale.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- WAITLIST -->
+<section class="waitlist-section" id="waitlist">
+  <div class="reveal">
+    <p class="section-label">Alpha access</p>
+    <h2>Be one of the first fires.</h2>
+    <p class="sub">We're opening Flint to a small group of creators who want to shape the future of community monetization.</p>
+
+    <form class="waitlist-form" id="waitlistForm" onsubmit="handleSubmit(event)">
+      <div class="form-row">
+        <input type="text" class="form-input" name="name" placeholder="Your name" required>
+        <input type="email" class="form-input" name="email" placeholder="Email address" required>
+      </div>
+      <div class="form-row">
+        <select class="form-select" name="creator_type" required>
+          <option value="" disabled selected>What kind of creator are you?</option>
+          <option value="educator">Educator / Course Creator</option>
+          <option value="streamer">Streamer / Content Creator</option>
+          <option value="artist">Artist / Designer</option>
+          <option value="musician">Musician</option>
+          <option value="writer">Writer / Newsletter</option>
+          <option value="developer">Developer / Open Source</option>
+          <option value="coach">Coach / Consultant</option>
+          <option value="community">Community Leader</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <select class="form-select" name="community_size">
+          <option value="" disabled selected>Current community size</option>
+          <option value="building">Just getting started</option>
+          <option value="small">Under 500 members</option>
+          <option value="medium">500 – 5,000 members</option>
+          <option value="large">5,000 – 50,000 members</option>
+          <option value="xlarge">50,000+ members</option>
+        </select>
+      </div>
+      <div class="form-row full">
+        <textarea class="form-textarea" name="motivation" placeholder="What's broken about how you monetize your community today? (optional)"></textarea>
+      </div>
+      <button type="submit" class="form-submit">Request Alpha Access</button>
+      <p class="form-note">We'll never spam you. Alpha invites go out in waves based on creator fit.</p>
+    </form>
+
+    <div class="success-state" id="successState">
+      <div class="success-flame"></div>
+      <h3>You're on the list 🔥</h3>
+      <p>We'll reach out soon with your alpha invite.<br>In the meantime, help us spread the spark.</p>
+      <div class="share-row">
+        <button class="share-btn" onclick="shareTwitter()">Share on X</button>
+        <button class="share-btn" onclick="copyLink()">Copy invite link</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>© 2026 Flint. Built for creators, by creators. <a href="mailto:hello@getflint.chat">hello@getflint.chat</a></p>
+</footer>
+
+<script>
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // Form submission
+  function handleSubmit(e) {
+    e.preventDefault();
+    const form = document.getElementById('waitlistForm');
+    const success = document.getElementById('successState');
+
+    // Collect form data (replace with actual endpoint)
+    const data = new FormData(form);
+    const payload = Object.fromEntries(data.entries());
+    console.log('Waitlist signup:', payload);
+
+    // TODO: POST to your backend endpoint
+    // fetch('/api/waitlist', { method: 'POST', body: JSON.stringify(payload) })
+
+    form.classList.add('hidden');
+    success.classList.add('show');
+  }
+
+  // Share functions
+  function shareTwitter() {
+    const text = encodeURIComponent("Just signed up for the Flint alpha — a new platform where creators can actually earn from their communities. 🔥\n\nCheck it out:");
+    const url = encodeURIComponent(window.location.href);
+    window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank');
+  }
+
+  function copyLink() {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      const btn = event.target;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy invite link', 2000);
+    });
+  }
+
+  // Smooth scroll for anchor links
+  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function(e) {
+      e.preventDefault();
+      const target = document.querySelector(this.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+</script>
+
+</body>
+</html>
