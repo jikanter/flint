@@ -47,6 +47,13 @@ liveSocket.connect()
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
 
+// Hide loading splash for non-LiveView pages (landing, auth).
+// LiveView pages hide it via CSS: [data-phx-main] ~ .flint-loading-splash
+if (!document.querySelector("[data-phx-main]")) {
+  const splash = document.getElementById("flint-loading")
+  if (splash) splash.classList.add("connected")
+}
+
 // Scroll reveal observer for landing page sections
 const revealObserver = new IntersectionObserver((entries) => {
   entries.forEach(entry => {

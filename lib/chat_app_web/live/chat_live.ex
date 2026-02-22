@@ -335,6 +335,9 @@ defmodule ChatAppWeb.ChatLive do
           {:new_message, message}
         )
 
+        # Fetch link previews asynchronously
+        ChatApp.Chat.LinkPreviewFetcher.fetch_for_message(message)
+
         {:noreply,
          socket
          |> assign(:replying_to, nil)
@@ -1149,6 +1152,13 @@ defmodule ChatAppWeb.ChatLive do
 
   def handle_info({:message_deleted, message}, socket) do
     {:noreply, stream_delete(socket, :messages, message)}
+  end
+
+  def handle_info({:link_preview_ready, message_id}, socket) do
+    case Chat.get_message(message_id) do
+      nil -> {:noreply, socket}
+      message -> {:noreply, stream_insert(socket, :messages, message)}
+    end
   end
 
   def handle_info({:user_typing, user_id, username}, socket) do

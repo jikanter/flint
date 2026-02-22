@@ -258,17 +258,22 @@ Collected deferred items from earlier phases plus new functionality.
 - [ ] Search: highlight matched text in results
 - [ ] Presence count on server list (online member count badge on server icons)
 
-### Phase 26: Message Enhancements and UX refresh
+### Phase 26: Message Enhancements & UX Refresh [IN PROGRESS]
 
-Rich text and content embedding.
+UX/brand alignment + rich text and content embedding.
 
-- [ ] Markdown formatting (bold, italic, strikethrough, code blocks, inline code)
-- [ ] Link previews / URL embeds (OpenGraph metadata unfurling)
+**Part A: UX/Brand Alignment**
+- [x] Token fixes: `text-white` → `text-flint-text` (~25 replacements), `#dcddde` → `#F5EDE6` fallbacks, `text-brand` → `text-flint-ember`, `hover:bg-[#FF6B3D]` → `hover:brightness-110`
+- [x] Typography: `font-display` (Instrument Serif) on all modal headings, welcome messages, brand moments (13 headings)
+- [x] Component/theme: Input focus rings → ember orange, daisyUI secondary → warm neutral, accent → flint-green
+
+**Part B: Message Features**
+- [x] Markdown formatting (Earmark — bold, italic, strikethrough, code blocks, inline code, XSS-safe)
+- [x] Link preview backend (schema, async OG metadata fetcher, PubSub broadcast)
+- [ ] Link preview rendering (preview cards below messages)
 - [ ] Message history pagination (infinite scroll, load older messages on scroll-up)
 - [ ] Custom emoji uploads (per-server emoji, emoji management UI for admins)
 - [ ] Message edit history (view previous versions of edited messages)
-- [ ] Brand and font fixes in chat bar (Desktop). Chat message should disappear on send.
-- [ ] Make sure fonts align to UX standards (font assets, etc). Example: "Create a server dialog" has a tiny input field without rich text. Server name input field too
 
 ### Phase 27: Infrastructure & Quality
 
@@ -372,6 +377,7 @@ Existing brand assets in `assets/brand/`:
 - [x] Restore settings/logout navigation (added gear + logout icons in user info bar)
 - [ ] Rename all instances of "ChatApp" or mentions of chat app to new branding
 - [ ] Animated loading screen (campfire/burning ember animation instead of CSS pulse)
+- [ ] Reusable brand components and design system
 
 ---
 

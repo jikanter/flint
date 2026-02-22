@@ -15,7 +15,8 @@ defmodule ChatApp.Chat do
     Permissions,
     Ban,
     Reaction,
-    ChannelRead
+    ChannelRead,
+    LinkPreview
   }
 
   ## Servers
@@ -286,7 +287,7 @@ defmodule ChatApp.Chat do
 
   ## Messages
 
-  @message_preloads [:user, :reactions, reply_to: :user]
+  @message_preloads [:user, :reactions, :link_previews, reply_to: :user]
 
   def list_messages(channel_id, limit \\ 50) do
     from(m in Message,
@@ -373,6 +374,32 @@ defmodule ChatApp.Chat do
     )
     |> Repo.all()
     |> Map.new()
+  end
+
+  ## Link Previews
+
+  def create_link_preview(message_id, url, metadata) do
+    %LinkPreview{}
+    |> LinkPreview.changeset(%{
+      message_id: message_id,
+      url: url,
+      title: metadata[:title],
+      description: metadata[:description],
+      image_url: metadata[:image_url]
+    })
+    |> Repo.insert(on_conflict: :nothing)
+  end
+
+  def get_link_previews(message_id) do
+    from(lp in LinkPreview, where: lp.message_id == ^message_id)
+    |> Repo.all()
+  end
+
+  def get_message(id) do
+    case Repo.get(Message, id) do
+      nil -> nil
+      message -> Repo.preload(message, @message_preloads)
+    end
   end
 
   ## Search
