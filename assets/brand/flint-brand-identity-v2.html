@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLINT — Refined Brand Identity</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ember: #FF6B35;
+            --ember-light: #FF8F5E;
+            --amber: #FFB547;
+            --charcoal: #1A1A1A;
+            --deep: #111111;
+            --warm-white: #FAF5F0;
+            --warm-gray: #B8A99A;
+            --mid-gray: #666;
+            --subtle: #2A2622;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: var(--deep);
+            color: var(--warm-white);
+            overflow-x: hidden;
+        }
+
+        /* === HERO === */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: radial-gradient(ellipse at 50% 80%, rgba(255,107,53,0.08) 0%, transparent 60%);
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: 
+                radial-gradient(circle at 20% 30%, rgba(255,107,53,0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(255,181,71,0.02) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--warm-gray);
+            margin-bottom: 60px;
+            opacity: 0;
+            animation: fadeUp 0.8s ease 0.2s forwards;
+        }
+
+        /* Logo Mark — Two angular facets meeting at a spark point */
+        .logo-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin-bottom: 40px;
+            opacity: 0;
+            animation: fadeUp 0.8s ease 0.4s forwards;
+        }
+
+        .logo-container svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 0 40px rgba(255,107,53,0.15));
+        }
+
+        .wordmark {
+            font-size: 5rem;
+            font-weight: 800;
+            letter-spacing: -2px;
+            color: var(--warm-white);
+            margin-bottom: 16px;
+            opacity: 0;
+            animation: fadeUp 0.8s ease 0.6s forwards;
+        }
+
+        .tagline {
+            font-size: 1.3rem;
+            font-weight: 300;
+            color: var(--warm-gray);
+            letter-spacing: 1px;
+            opacity: 0;
+            animation: fadeUp 0.8s ease 0.8s forwards;
+        }
+
+        .tagline em {
+            color: var(--ember);
+            font-style: normal;
+        }
+
+        /* === SECTIONS === */
+        .section {
+            padding: 100px 40px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-label {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.65rem;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: var(--ember);
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 50px;
+            line-height: 1.2;
+        }
+
+        /* === LOGO SYSTEM === */
+        .logo-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            margin-bottom: 60px;
+        }
+
+        .logo-variant {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            transition: transform 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .logo-variant:hover { transform: scale(1.02); }
+
+        .logo-variant.dark-bg {
+            background: var(--charcoal);
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+
+        .logo-variant.light-bg {
+            background: var(--warm-white);
+        }
+
+        .logo-variant.ember-bg {
+            background: var(--ember);
+        }
+
+        .variant-label {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.6rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            opacity: 0.5;
+        }
+
+        .variant-label.dark { color: var(--charcoal); }
+
+        /* === COLOR PALETTE === */
+        .palette-strip {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 4px;
+            border-radius: 16px;
+            overflow: hidden;
+            height: 160px;
+            margin-bottom: 20px;
+        }
+
+        .swatch {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 16px;
+            transition: transform 0.2s;
+        }
+
+        .swatch:hover { transform: scaleY(1.02); transform-origin: bottom; }
+
+        .swatch-name {
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .swatch-hex {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.65rem;
+            opacity: 0.7;
+        }
+
+        /* === TYPOGRAPHY SHOWCASE === */
+        .type-specimen {
+            padding: 50px;
+            background: var(--charcoal);
+            border-radius: 20px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+
+        .type-display {
+            font-size: 4rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, var(--warm-white) 0%, var(--warm-gray) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .type-body {
+            font-size: 1.05rem;
+            line-height: 1.7;
+            color: var(--warm-gray);
+            max-width: 600px;
+        }
+
+        .type-meta {
+            display: flex;
+            gap: 40px;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .type-meta-item {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.6rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--mid-gray);
+        }
+
+        .type-meta-value {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--warm-white);
+            margin-top: 6px;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        /* === TAGLINE OPTIONS === */
+        .tagline-options {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .tagline-option {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            padding: 30px 36px;
+            background: var(--charcoal);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.04);
+            transition: all 0.3s ease;
+            cursor: default;
+        }
+
+        .tagline-option:hover {
+            border-color: rgba(255,107,53,0.2);
+            background: rgba(255,107,53,0.03);
+        }
+
+        .tagline-option.recommended {
+            border-color: rgba(255,107,53,0.3);
+            background: rgba(255,107,53,0.04);
+        }
+
+        .tagline-rank {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--ember);
+            width: 24px;
+            flex-shrink: 0;
+        }
+
+        .tagline-text {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .tagline-note {
+            font-size: 0.85rem;
+            color: var(--warm-gray);
+            margin-left: auto;
+            text-align: right;
+            max-width: 280px;
+        }
+
+        .rec-badge {
+            display: inline-block;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.55rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--ember);
+            background: rgba(255,107,53,0.1);
+            padding: 4px 10px;
+            border-radius: 4px;
+            margin-left: 16px;
+        }
+
+        /* === POSITIONING === */
+        .positioning-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .pos-card {
+            padding: 36px;
+            border-radius: 16px;
+            background: var(--charcoal);
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+
+        .pos-card.highlight {
+            background: rgba(255,107,53,0.06);
+            border-color: rgba(255,107,53,0.15);
+        }
+
+        .pos-brand {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .pos-brand.discord { color: #5865F2; }
+        .pos-brand.slack { color: #E01E5A; }
+        .pos-brand.telegram { color: #0088CC; }
+        .pos-brand.flint { color: var(--ember); }
+
+        .pos-desc {
+            font-size: 0.8rem;
+            color: var(--warm-gray);
+            margin-bottom: 16px;
+        }
+
+        .pos-attrs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .pos-attr {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.6rem;
+            letter-spacing: 1px;
+            padding: 4px 10px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.04);
+            color: var(--warm-gray);
+        }
+
+        .pos-card.highlight .pos-attr {
+            background: rgba(255,107,53,0.1);
+            color: var(--ember-light);
+        }
+
+        /* === MOCKUP SECTION === */
+        .app-mockup {
+            background: var(--charcoal);
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.06);
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .mockup-titlebar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 20px;
+            background: rgba(0,0,0,0.3);
+        }
+
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .dot.r { background: #FF5F57; }
+        .dot.y { background: #FFBD2E; }
+        .dot.g { background: #28CA41; }
+
+        .mockup-body {
+            display: grid;
+            grid-template-columns: 72px 240px 1fr;
+            height: 500px;
+        }
+
+        .mockup-servers {
+            background: rgba(0,0,0,0.4);
+            padding: 12px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mock-server {
+            width: 44px;
+            height: 44px;
+            border-radius: 16px;
+            background: rgba(255,255,255,0.06);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.75rem;
+            color: var(--warm-gray);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .mock-server:hover, .mock-server.active {
+            border-radius: 12px;
+            background: var(--ember);
+            color: white;
+        }
+
+        .mock-server.home {
+            background: var(--ember);
+            color: white;
+            border-radius: 12px;
+            margin-bottom: 8px;
+        }
+
+        .mock-server.home svg { width: 22px; height: 22px; }
+
+        .mock-divider {
+            width: 30px;
+            height: 2px;
+            background: rgba(255,255,255,0.06);
+            border-radius: 1px;
+        }
+
+        .mockup-channels {
+            background: rgba(0,0,0,0.2);
+            padding: 16px;
+        }
+
+        .channel-header {
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 8px 0 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .channel-header svg { opacity: 0.5; }
+
+        .channel-cat {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.55rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--mid-gray);
+            margin: 16px 0 8px;
+        }
+
+        .channel-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.82rem;
+            color: var(--warm-gray);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .channel-item:hover { background: rgba(255,255,255,0.04); color: var(--warm-white); }
+        .channel-item.active { background: rgba(255,107,53,0.1); color: var(--warm-white); }
+        .channel-item .hash { color: var(--mid-gray); font-weight: 600; }
+        .channel-item .voice-icon { color: var(--ember); }
+
+        .mockup-chat {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            font-weight: 600;
+            font-size: 1rem;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .msg {
+            display: flex;
+            gap: 12px;
+        }
+
+        .msg-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .msg-content { flex: 1; }
+
+        .msg-author {
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 3px;
+        }
+
+        .msg-time {
+            font-size: 0.65rem;
+            color: var(--mid-gray);
+            margin-left: 8px;
+            font-weight: 400;
+        }
+
+        .msg-text {
+            font-size: 0.85rem;
+            color: var(--warm-gray);
+            line-height: 1.5;
+        }
+
+        .msg-text .ember { color: var(--ember); }
+
+        .chat-input {
+            background: rgba(255,255,255,0.04);
+            border-radius: 10px;
+            padding: 14px 18px;
+            color: var(--mid-gray);
+            font-size: 0.85rem;
+        }
+
+        /* === FOOTER === */
+        .footer {
+            text-align: center;
+            padding: 80px 40px;
+            color: var(--mid-gray);
+            font-size: 0.75rem;
+            font-family: 'Space Mono', monospace;
+            letter-spacing: 2px;
+        }
+
+        /* === ANIMATIONS === */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.8; }
+        }
+
+        .spark-dot {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: var(--amber);
+            border-radius: 50%;
+            animation: pulse 2s ease infinite;
+        }
+
+        /* === RESPONSIVE === */
+        @media (max-width: 900px) {
+            .logo-grid { grid-template-columns: 1fr; }
+            .positioning-grid { grid-template-columns: 1fr; }
+            .mockup-body { grid-template-columns: 60px 1fr; }
+            .mockup-channels { display: none; }
+            .palette-strip { grid-template-columns: 1fr 1fr; height: auto; }
+            .swatch { height: 100px; }
+            .wordmark { font-size: 3.5rem; }
+            .type-display { font-size: 2.5rem; }
+            .tagline-option { flex-direction: column; align-items: flex-start; gap: 12px; }
+            .tagline-note { margin-left: 0; text-align: left; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+    <div class="badge">Brand Identity — Refined Concept</div>
+    
+    <div class="logo-container">
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <!-- Two faceted stone shapes meeting at a spark point -->
+            <defs>
+                <linearGradient id="emberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:#FF8F5E"/>
+                    <stop offset="100%" style="stop-color:#FF6B35"/>
+                </linearGradient>
+                <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" style="stop-color:#FFB547"/>
+                    <stop offset="100%" style="stop-color:#FF6B35"/>
+                </linearGradient>
+                <filter id="glow">
+                    <feGaussianBlur stdDeviation="3" result="blur"/>
+                    <feMerge>
+                        <feMergeNode in="blur"/>
+                        <feMergeNode in="SourceGraphic"/>
+                    </feMerge>
+                </filter>
+            </defs>
+            
+            <!-- Left facet — angular stone shard pointing right-down -->
+            <path d="M55 45 L100 95 L70 105 L40 80 Z" 
+                  fill="url(#emberGrad)" opacity="0.95"/>
+            
+            <!-- Right facet — angular stone shard pointing left-down -->
+            <path d="M145 45 L100 95 L130 105 L160 80 Z" 
+                  fill="url(#emberGrad)" opacity="0.8"/>
+            
+            <!-- Lower extension — the resulting spark trail -->
+            <path d="M100 95 L85 145 L100 130 L115 145 Z" 
+                  fill="url(#amberGrad)" opacity="0.9"/>
+            
+            <!-- Spark point — bright center where stone meets stone -->
+            <circle cx="100" cy="95" r="4" fill="#FFB547" filter="url(#glow)"/>
+            
+            <!-- Tiny spark particles -->
+            <circle cx="78" cy="55" r="1.5" fill="#FFB547" opacity="0.6"/>
+            <circle cx="122" cy="52" r="1.2" fill="#FFB547" opacity="0.5"/>
+            <circle cx="88" cy="42" r="1" fill="#FF6B35" opacity="0.4"/>
+            <circle cx="115" cy="40" r="1.3" fill="#FF6B35" opacity="0.35"/>
+            <circle cx="72" cy="68" r="0.8" fill="#FFB547" opacity="0.3"/>
+            <circle cx="130" cy="65" r="0.9" fill="#FFB547" opacity="0.25"/>
+        </svg>
+    </div>
+    
+    <div class="wordmark">FLINT</div>
+    <div class="tagline"><em>Strike up.</em></div>
+</section>
+
+<!-- LOGO SYSTEM -->
+<section class="section">
+    <div class="section-label">01 — Logo System</div>
+    <div class="section-title">Mark + Wordmark Variations</div>
+    
+    <div class="logo-grid">
+        <!-- Dark background -->
+        <div class="logo-variant dark-bg">
+            <svg width="120" height="120" viewBox="0 0 200 200">
+                <defs>
+                    <linearGradient id="eg1" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#FF8F5E"/><stop offset="100%" style="stop-color:#FF6B35"/>
+                    </linearGradient>
+                    <linearGradient id="ag1" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" style="stop-color:#FFB547"/><stop offset="100%" style="stop-color:#FF6B35"/>
+                    </linearGradient>
+                </defs>
+                <path d="M55 45 L100 95 L70 105 L40 80 Z" fill="url(#eg1)" opacity="0.95"/>
+                <path d="M145 45 L100 95 L130 105 L160 80 Z" fill="url(#eg1)" opacity="0.8"/>
+                <path d="M100 95 L85 145 L100 130 L115 145 Z" fill="url(#ag1)" opacity="0.9"/>
+                <circle cx="100" cy="95" r="4" fill="#FFB547"/>
+            </svg>
+            <span class="variant-label">Primary / Dark</span>
+        </div>
+        
+        <!-- Light background -->
+        <div class="logo-variant light-bg">
+            <svg width="120" height="120" viewBox="0 0 200 200">
+                <path d="M55 45 L100 95 L70 105 L40 80 Z" fill="#FF6B35" opacity="0.95"/>
+                <path d="M145 45 L100 95 L130 105 L160 80 Z" fill="#FF6B35" opacity="0.75"/>
+                <path d="M100 95 L85 145 L100 130 L115 145 Z" fill="#FF6B35" opacity="0.85"/>
+                <circle cx="100" cy="95" r="4" fill="#FF6B35"/>
+            </svg>
+            <span class="variant-label dark">Primary / Light</span>
+        </div>
+        
+        <!-- Ember background -->
+        <div class="logo-variant ember-bg">
+            <svg width="120" height="120" viewBox="0 0 200 200">
+                <path d="M55 45 L100 95 L70 105 L40 80 Z" fill="#FFFFFF" opacity="0.95"/>
+                <path d="M145 45 L100 95 L130 105 L160 80 Z" fill="#FFFFFF" opacity="0.75"/>
+                <path d="M100 95 L85 145 L100 130 L115 145 Z" fill="#FFFFFF" opacity="0.85"/>
+                <circle cx="100" cy="95" r="4" fill="#FFFFFF"/>
+            </svg>
+            <span class="variant-label">Knockout / Brand</span>
+        </div>
+    </div>
+</section>
+
+<!-- COLOR PALETTE -->
+<section class="section">
+    <div class="section-label">02 — Color</div>
+    <div class="section-title">Palette</div>
+    
+    <div class="palette-strip">
+        <div class="swatch" style="background: #FF6B35;">
+            <span class="swatch-name" style="color: white;">Ember</span>
+            <span class="swatch-hex" style="color: rgba(255,255,255,0.7);">#FF6B35</span>
+        </div>
+        <div class="swatch" style="background: #FFB547;">
+            <span class="swatch-name" style="color: #1A1A1A;">Amber</span>
+            <span class="swatch-hex" style="color: rgba(0,0,0,0.5);">#FFB547</span>
+        </div>
+        <div class="swatch" style="background: #1A1A1A; border: 1px solid rgba(255,255,255,0.06);">
+            <span class="swatch-name">Charcoal</span>
+            <span class="swatch-hex">#1A1A1A</span>
+        </div>
+        <div class="swatch" style="background: #FAF5F0;">
+            <span class="swatch-name" style="color: #1A1A1A;">Warm White</span>
+            <span class="swatch-hex" style="color: rgba(0,0,0,0.5);">#FAF5F0</span>
+        </div>
+    </div>
+</section>
+
+<!-- TYPOGRAPHY -->
+<section class="section">
+    <div class="section-label">03 — Typography</div>
+    <div class="section-title">Type System</div>
+    
+    <div class="type-specimen">
+        <div class="type-display">Communities don't happen in the abstract. They happen when people collide.</div>
+        <div class="type-body">Flint is built for the people who start things — who build communities around ideas, create spaces for their audience, and believe that the best conversations happen when you bring the right people together with the right tools.</div>
+        <div class="type-meta">
+            <div class="type-meta-item">
+                Display
+                <div class="type-meta-value">Plus Jakarta Sans 800</div>
+            </div>
+            <div class="type-meta-item">
+                Body
+                <div class="type-meta-value">Plus Jakarta Sans 400</div>
+            </div>
+            <div class="type-meta-item">
+                Mono / Labels
+                <div class="type-meta-value">Space Mono 400</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- TAGLINE OPTIONS -->
+<section class="section">
+    <div class="section-label">04 — Voice</div>
+    <div class="section-title">Tagline Candidates</div>
+    
+    <div class="tagline-options">
+        <div class="tagline-option recommended">
+            <span class="tagline-rank">01</span>
+            <span class="tagline-text">Strike up.</span>
+            <span class="rec-badge">Recommended</span>
+            <span class="tagline-note">Two words. Verb + direction. Start a conversation, move upward.</span>
+        </div>
+        <div class="tagline-option">
+            <span class="tagline-rank">02</span>
+            <span class="tagline-text">Start something.</span>
+            <span class="tagline-note">Broader, more aspirational. Implies creation and community.</span>
+        </div>
+        <div class="tagline-option">
+            <span class="tagline-rank">03</span>
+            <span class="tagline-text">Strike up conversation.</span>
+            <span class="tagline-note">The original. Most literal and clear, but longest.</span>
+        </div>
+    </div>
+</section>
+
+<!-- COMPETITIVE POSITIONING -->
+<section class="section">
+    <div class="section-label">05 — Positioning</div>
+    <div class="section-title">Competitive Landscape</div>
+    
+    <div class="positioning-grid">
+        <div class="pos-card">
+            <div class="pos-brand discord">Discord</div>
+            <div class="pos-desc">The chaotic basement — fun but unstructured, no creator revenue</div>
+            <div class="pos-attrs">
+                <span class="pos-attr">Gamers</span>
+                <span class="pos-attr">Free + Nitro</span>
+                <span class="pos-attr">Playful chaos</span>
+                <span class="pos-attr">Privacy concerns</span>
+            </div>
+        </div>
+        <div class="pos-card">
+            <div class="pos-brand slack">Slack</div>
+            <div class="pos-desc">The open-plan office — productive but cold, expensive at scale</div>
+            <div class="pos-attrs">
+                <span class="pos-attr">Workplace</span>
+                <span class="pos-attr">Per-seat SaaS</span>
+                <span class="pos-attr">Professional</span>
+                <span class="pos-attr">No community</span>
+            </div>
+        </div>
+        <div class="pos-card">
+            <div class="pos-brand telegram">Telegram</div>
+            <div class="pos-desc">The encrypted bunker — private but sparse, spam-prone</div>
+            <div class="pos-attrs">
+                <span class="pos-attr">Global</span>
+                <span class="pos-attr">Privacy-first</span>
+                <span class="pos-attr">Minimal UX</span>
+                <span class="pos-attr">No structure</span>
+            </div>
+        </div>
+        <div class="pos-card highlight">
+            <div class="pos-brand flint">Flint</div>
+            <div class="pos-desc">The campfire — warm, intentional, built for people making something</div>
+            <div class="pos-attrs">
+                <span class="pos-attr">Creators</span>
+                <span class="pos-attr">Monetization</span>
+                <span class="pos-attr">Privacy-aware</span>
+                <span class="pos-attr">Great onboarding</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- APP MOCKUP -->
+<section class="section">
+    <div class="section-label">06 — Product</div>
+    <div class="section-title">Interface Direction</div>
+    
+    <div class="app-mockup">
+        <div class="mockup-titlebar">
+            <div class="dot r"></div>
+            <div class="dot y"></div>
+            <div class="dot g"></div>
+        </div>
+        <div class="mockup-body">
+            <!-- Server rail -->
+            <div class="mockup-servers">
+                <div class="mock-server home">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                    </svg>
+                </div>
+                <div class="mock-divider"></div>
+                <div class="mock-server active">DS</div>
+                <div class="mock-server">ML</div>
+                <div class="mock-server">🎨</div>
+                <div class="mock-server">⚡</div>
+            </div>
+            
+            <!-- Channel sidebar -->
+            <div class="mockup-channels">
+                <div class="channel-header">
+                    Design Studio
+                </div>
+                
+                <div class="channel-cat">Text</div>
+                <div class="channel-item active">
+                    <span class="hash">#</span> general
+                </div>
+                <div class="channel-item">
+                    <span class="hash">#</span> feedback
+                </div>
+                <div class="channel-item">
+                    <span class="hash">#</span> showcase
+                </div>
+                <div class="channel-item">
+                    <span class="hash">#</span> resources
+                </div>
+                
+                <div class="channel-cat">Voice</div>
+                <div class="channel-item">
+                    <span class="voice-icon">🔊</span> The Fireside
+                </div>
+                <div class="channel-item">
+                    <span class="voice-icon">🔊</span> Coworking
+                </div>
+                
+                <div class="channel-cat">Members Only</div>
+                <div class="channel-item">
+                    <span class="hash">#</span> ✨ pro-lounge
+                </div>
+                <div class="channel-item">
+                    <span class="hash">#</span> 🎓 workshop
+                </div>
+            </div>
+            
+            <!-- Chat area -->
+            <div class="mockup-chat">
+                <div class="chat-header">
+                    <span class="hash" style="color: var(--mid-gray); font-weight: 600;">#</span>
+                    general
+                </div>
+                
+                <div class="chat-messages">
+                    <div class="msg">
+                        <div class="msg-avatar" style="background: linear-gradient(135deg, #FF6B35, #FFB547);"></div>
+                        <div class="msg-content">
+                            <div class="msg-author">Maya Chen <span class="msg-time">Today at 2:14 PM</span></div>
+                            <div class="msg-text">Just published my new course on the <span class="ember">Members Only</span> channel — typography fundamentals for product designers. Feedback welcome 🔥</div>
+                        </div>
+                    </div>
+                    <div class="msg">
+                        <div class="msg-avatar" style="background: linear-gradient(135deg, #5865F2, #00D9FF);"></div>
+                        <div class="msg-content">
+                            <div class="msg-author">Alex Rivera <span class="msg-time">Today at 2:16 PM</span></div>
+                            <div class="msg-text">This is incredible — been waiting for someone to break down variable fonts like this. Instant subscribe.</div>
+                        </div>
+                    </div>
+                    <div class="msg">
+                        <div class="msg-avatar" style="background: linear-gradient(135deg, #28CA41, #00D9FF);"></div>
+                        <div class="msg-content">
+                            <div class="msg-author">Jordan K <span class="msg-time">Today at 2:18 PM</span></div>
+                            <div class="msg-text">The fact that creators can actually get paid for this stuff here is what makes Flint different. No more link-in-bio gymnastics.</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chat-input">Message #general</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="footer">
+    FLINT — Brand Identity Concept v2.0 — February 2026
+</div>
+
+</body>
+</html>

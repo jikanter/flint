@@ -1,0 +1,2186 @@
+<Layouts.chat_layout flash={@flash}>
+  <div id="idle-detect" phx-hook="IdleDetect" class="hidden" />
+  <div id="browser-notify" phx-hook="BrowserNotify" class="hidden" />
+  <%!-- Sidebar backdrop (mobile only) --%>
+  <div
+    :if={@mobile_sidebar_open}
+    phx-click="close_mobile_sidebar"
+    class="fixed inset-0 bg-black/50 z-30 md:hidden"
+  >
+  </div>
+  <%!-- Sidebar drawer --%>
+  <div
+    id="sidebar-drawer"
+    class={[
+      "flex shrink-0 z-40",
+      "fixed inset-y-0 left-0 md:relative md:inset-auto",
+      "transition-transform duration-300 ease-in-out",
+      "md:translate-x-0",
+      if(@mobile_sidebar_open, do: "translate-x-0", else: "-translate-x-full md:translate-x-0")
+    ]}
+  >
+    <%!-- Server sidebar (72px) --%>
+    <div class="w-[72px] min-w-[72px] bg-flint-server flex flex-col items-center py-3 gap-2 overflow-y-auto">
+      <%!-- Flint home / DM button --%>
+      <.link
+        navigate={~p"/dm"}
+        class="flex items-center justify-center w-12 h-12 rounded-2xl bg-flint-ember hover:rounded-[16px] hover:shadow-[0_0_16px_rgba(232,97,60,0.4)] transition-all duration-200"
+        title="Direct Messages"
+      >
+        <span class="inline-block w-7 h-7 bg-white/90 rounded-[50%_50%_50%_4px]"></span>
+      </.link>
+
+      <div class="w-8 h-0.5 bg-flint-input rounded-full"></div>
+
+      <%!-- Server icons --%>
+      <%= for server <- @servers do %>
+        <.link
+          navigate={~p"/chat/servers/#{server.id}"}
+          class={"flex items-center justify-center w-12 h-12 rounded-full text-white font-bold text-lg transition-all duration-200 " <>
+          if(@server && @server.id == server.id,
+            do: "bg-flint-ember rounded-2xl",
+            else: "bg-flint-input hover:bg-flint-ember hover:rounded-2xl"
+          )}
+          title={server.name}
+        >
+          {server_initial(server.name)}
+        </.link>
+      <% end %>
+
+      <%!-- Separator --%>
+      <div class="w-8 h-0.5 bg-flint-input rounded-full"></div>
+
+      <%!-- Create server button --%>
+      <button
+        phx-click={JS.show(to: "#create-server-modal")}
+        class="flex items-center justify-center w-12 h-12 rounded-full bg-flint-input text-flint-green hover:bg-flint-green hover:text-white hover:rounded-2xl transition-all duration-200"
+        title="Add a Server"
+      >
+        <.icon name="hero-plus" class="size-6" />
+      </button>
+    </div>
+
+    <%!-- Channel sidebar (240px) --%>
+    <div class="w-60 min-w-60 bg-flint-channel flex flex-col">
+      <%= if @server do %>
+        <%!-- Server name header --%>
+        <div class="h-12 px-4 flex items-center font-semibold text-white shadow-md border-b border-black/20 shrink-0">
+          <span class="flex-1 truncate">{@server.name}</span>
+          <button
+            :if={@membership && @membership.role.name == "owner"}
+            phx-click={JS.show(to: "#server-settings-modal") |> JS.push("open_settings")}
+            class="text-flint-muted hover:text-flint-text"
+            title="Server Settings"
+          >
+            <.icon name="hero-cog-6-tooth" class="size-5" />
+          </button>
+        </div>
+
+        <%!-- Channel list --%>
+        <div class="flex-1 overflow-y-auto px-2 py-3">
+          <%!-- Text channels --%>
+          <div class="mb-2">
+            <div class="flex items-center justify-between px-1 mb-1">
+              <span class="text-xs font-semibold uppercase text-flint-muted">
+                Text Channels
+              </span>
+              <button
+                :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                phx-click={JS.show(to: "#create-channel-modal")}
+                class="text-flint-muted hover:text-flint-text"
+                title="Create Channel"
+              >
+                <.icon name="hero-plus" class="size-4" />
+              </button>
+            </div>
+            <%= for channel <- @channels do %>
+              <div :if={channel.type == "text"} class="group/ch flex items-center rounded text-sm">
+                <%= if @editing_channel_id == channel.id do %>
+                  <.form
+                    for={@edit_channel_form}
+                    phx-submit="save_edit_channel"
+                    class="flex-1 px-1 py-0.5"
+                  >
+                    <.input
+                      field={@edit_channel_form[:name]}
+                      type="text"
+                      autocomplete="off"
+                      class="!bg-flint-input !border-flint-input !text-flint-text !py-0.5 !text-sm !px-1"
+                      phx-debounce="0"
+                      phx-mounted={JS.focus()}
+                    />
+                    <div class="flex gap-1 mt-0.5 text-xs text-flint-muted">
+                      <button type="submit" class="text-flint-ember hover:underline">
+                        save
+                      </button>
+                      <button
+                        type="button"
+                        phx-click="cancel_edit_channel"
+                        class="hover:underline"
+                      >
+                        cancel
+                      </button>
+                    </div>
+                  </.form>
+                <% else %>
+                  <.link
+                    navigate={~p"/chat/servers/#{@server.id}/channels/#{channel.id}"}
+                    class={"flex-1 flex items-center gap-1.5 px-2 py-1 " <>
+                    if(@channel && @channel.id == channel.id,
+                      do: "bg-flint-hover text-white",
+                      else:
+                        if(Map.get(@unread_counts, channel.id, 0) > 0,
+                          do: "text-white font-semibold hover:bg-flint-hover/50",
+                          else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
+                        )
+                    )}
+                  >
+                    <span class="text-flint-muted">#</span>
+                    <span class="flex-1 truncate">{channel.name}</span>
+                    <span
+                      :if={Map.get(@mention_counts, channel.id, 0) > 0}
+                      class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
+                    >
+                      {Map.get(@mention_counts, channel.id, 0)}
+                    </span>
+                    <span
+                      :if={
+                        Map.get(@mention_counts, channel.id, 0) == 0 &&
+                          Map.get(@unread_counts, channel.id, 0) > 0
+                      }
+                      class="ml-auto w-2 h-2 rounded-full bg-white"
+                    >
+                    </span>
+                  </.link>
+                  <div
+                    :if={
+                      has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())
+                    }
+                    class="hidden group-hover/ch:flex items-center pr-1 gap-0.5"
+                  >
+                    <button
+                      phx-click="move_channel"
+                      phx-value-id={channel.id}
+                      phx-value-direction="up"
+                      class="text-flint-muted hover:text-flint-text p-0.5"
+                      title="Move Up"
+                    >
+                      <.icon name="hero-chevron-up" class="size-3" />
+                    </button>
+                    <button
+                      phx-click="move_channel"
+                      phx-value-id={channel.id}
+                      phx-value-direction="down"
+                      class="text-flint-muted hover:text-flint-text p-0.5"
+                      title="Move Down"
+                    >
+                      <.icon name="hero-chevron-down" class="size-3" />
+                    </button>
+                    <button
+                      phx-click="edit_channel"
+                      phx-value-id={channel.id}
+                      class="text-flint-muted hover:text-flint-text p-0.5"
+                      title="Edit"
+                    >
+                      <.icon name="hero-pencil-square" class="size-3" />
+                    </button>
+                    <button
+                      phx-click="delete_channel"
+                      phx-value-id={channel.id}
+                      data-confirm={"Delete ##{channel.name}?"}
+                      class="text-flint-muted hover:text-red-400 p-0.5"
+                      title="Delete"
+                    >
+                      <.icon name="hero-trash" class="size-3" />
+                    </button>
+                  </div>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+
+          <%!-- Voice channels --%>
+          <div class="mb-2">
+            <div class="flex items-center justify-between px-1 mb-1">
+              <span class="text-xs font-semibold uppercase text-flint-muted">
+                Voice Channels
+              </span>
+              <button
+                :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                phx-click={JS.show(to: "#create-channel-modal")}
+                class="text-flint-muted hover:text-flint-text"
+                title="Create Channel"
+              >
+                <.icon name="hero-plus" class="size-4" />
+              </button>
+            </div>
+            <%= for channel <- @channels do %>
+              <div :if={channel.type == "voice"}>
+                <button
+                  phx-click={
+                    if(@voice_channel_id == channel.id,
+                      do: JS.navigate(~p"/chat/servers/#{@server.id}/channels/#{channel.id}"),
+                      else: JS.push("join_voice", value: %{"channel-id" => channel.id})
+                    )
+                  }
+                  class={"flex items-center gap-1.5 px-2 py-1 rounded text-sm w-full text-left " <>
+                    if(@voice_channel_id == channel.id,
+                      do: "bg-flint-hover text-white",
+                      else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
+                    )}
+                >
+                  <.icon name="hero-speaker-wave" class="size-4" />
+                  <span class="flex-1 truncate">{channel.name}</span>
+                  <span
+                    :if={@voice_channel_id == channel.id}
+                    class="w-2 h-2 rounded-full bg-flint-green"
+                  >
+                  </span>
+                </button>
+                <%!-- Connected users in this voice channel --%>
+                <% vc_users = Map.get(@voice_users, channel.id, []) %>
+                <%= if vc_users != [] do %>
+                  <div class="ml-6 mt-0.5 mb-1 space-y-0.5">
+                    <%= for vu <- vc_users do %>
+                      <div class="flex items-center gap-1.5 px-1 py-0.5 rounded text-xs text-flint-muted group/vu">
+                        <div class={"w-5 h-5 rounded-full bg-flint-ember flex items-center justify-center text-white text-[8px] font-bold shrink-0 overflow-hidden " <>
+                          if(vu[:speaking], do: "ring-2 ring-flint-green voice-speaking-pulse", else: "")}>
+                          <%= if vu[:avatar_url] do %>
+                            <img src={vu.avatar_url} class="w-full h-full object-cover" />
+                          <% else %>
+                            {server_initial(vu.username || "?")}
+                          <% end %>
+                        </div>
+                        <span class="truncate flex-1">{vu.username}</span>
+                        <.icon
+                          :if={vu[:muted]}
+                          name="hero-microphone"
+                          class="size-3 text-red-400"
+                        />
+                        <.icon
+                          :if={vu[:deafened]}
+                          name="hero-speaker-x-mark"
+                          class="size-3 text-red-400"
+                        />
+                      </div>
+                    <% end %>
+                  </div>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+
+        <%!-- Voice controls bar --%>
+        <div
+          :if={@voice_channel_id}
+          class="px-2 py-2 bg-flint-server/60 border-t border-black/20 shrink-0"
+        >
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class={"w-2 h-2 rounded-full shrink-0 " <>
+              case @voice_connection_state do
+                :connected -> "bg-flint-green"
+                :connecting -> "bg-yellow-400 animate-pulse"
+                _ -> "bg-red-400"
+              end} />
+            <% vc_name = Enum.find(@channels, fn c -> c.id == @voice_channel_id end) %>
+            <span class="text-xs text-flint-green font-medium truncate flex-1">
+              {if(vc_name, do: vc_name.name, else: "Voice")}
+            </span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button
+              phx-click="leave_voice"
+              class="flex items-center justify-center w-8 h-8 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/40"
+              title="Disconnect"
+            >
+              <.icon name="hero-phone-x-mark" class="size-4" />
+            </button>
+            <button
+              phx-click="toggle_mute"
+              class={"flex items-center justify-center w-8 h-8 rounded-full " <>
+                if(@voice_state.muted,
+                  do: "bg-red-500/20 text-red-400",
+                  else: "bg-flint-input text-flint-muted hover:text-flint-text"
+                )}
+              title={if(@voice_state.muted, do: "Unmute", else: "Mute")}
+            >
+              <.icon
+                name={if(@voice_state.muted, do: "hero-microphone", else: "hero-microphone")}
+                class={"size-4 " <> if(@voice_state.muted, do: "line-through", else: "")}
+              />
+            </button>
+            <button
+              phx-click="toggle_deafen"
+              class={"flex items-center justify-center w-8 h-8 rounded-full " <>
+                if(@voice_state.deafened,
+                  do: "bg-red-500/20 text-red-400",
+                  else: "bg-flint-input text-flint-muted hover:text-flint-text"
+                )}
+              title={if(@voice_state.deafened, do: "Undeafen", else: "Deafen")}
+            >
+              <.icon
+                name={
+                  if(@voice_state.deafened, do: "hero-speaker-x-mark", else: "hero-speaker-wave")
+                }
+                class="size-4"
+              />
+            </button>
+          </div>
+        </div>
+
+        <%!-- User info bar --%>
+        <div class="h-13 px-2 py-2 bg-flint-server/80 flex items-center gap-2 shrink-0">
+          <.link navigate={~p"/profile"} class="shrink-0">
+            <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold overflow-hidden hover:opacity-80">
+              <%= if @current_scope.user.avatar_url do %>
+                <img src={@current_scope.user.avatar_url} class="w-full h-full object-cover" />
+              <% else %>
+                {server_initial(@current_scope.user.username || @current_scope.user.email)}
+              <% end %>
+            </div>
+          </.link>
+          <.link navigate={~p"/profile"} class="flex-1 min-w-0 hover:underline">
+            <div class="text-sm font-medium text-white truncate">
+              {@current_scope.user.username || "User"}
+            </div>
+            <div class="text-xs text-flint-muted truncate">Online</div>
+          </.link>
+          <.link
+            href={~p"/users/settings"}
+            class="text-flint-muted hover:text-flint-text p-1"
+            title="User Settings"
+          >
+            <.icon name="hero-cog-6-tooth" class="size-4" />
+          </.link>
+          <.link
+            href={~p"/users/log-out"}
+            method="delete"
+            class="text-flint-muted hover:text-red-400 p-1"
+            title="Log Out"
+          >
+            <.icon name="hero-arrow-right-start-on-rectangle" class="size-4" />
+          </.link>
+        </div>
+      <% else %>
+        <div class="flex items-center justify-center h-full text-flint-muted text-sm">
+          Select a server
+        </div>
+      <% end %>
+    </div>
+  </div>
+  <%!-- /Sidebar drawer --%>
+
+  <%!-- Main chat area --%>
+  <div id="chat-main" phx-hook="SwipeNav" class="flex-1 bg-flint-chat flex flex-col min-w-0">
+    <%= if @channel do %>
+      <%!-- Channel header --%>
+      <div class="h-12 px-4 flex items-center gap-2 shadow-md border-b border-black/20 shrink-0">
+        <button
+          phx-click="toggle_mobile_sidebar"
+          class="text-flint-muted hover:text-flint-text md:hidden p-1"
+        >
+          <.icon name="hero-bars-3" class="size-5" />
+        </button>
+        <%= if @channel.type == "voice" do %>
+          <.icon name="hero-speaker-wave" class="size-5 text-flint-muted" />
+        <% else %>
+          <span class="text-flint-muted font-bold text-xl">#</span>
+        <% end %>
+        <span class="text-white font-semibold truncate">{@channel.name}</span>
+
+        <%!-- Server actions --%>
+        <div class="ml-auto flex items-center gap-3">
+          <%!-- Members toggle (mobile/tablet) --%>
+          <button
+            phx-click="toggle_mobile_members"
+            class="text-flint-muted hover:text-flint-text lg:hidden"
+            title="Members"
+          >
+            <.icon name="hero-users" class="size-5" />
+          </button>
+          <%!-- Pinned messages --%>
+          <button
+            :if={@channel.type == "text"}
+            phx-click="open_pins"
+            class="text-flint-muted hover:text-flint-text"
+            title="Pinned Messages"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              class="size-5"
+            >
+              <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2z" />
+            </svg>
+          </button>
+          <%!-- Search --%>
+          <button
+            phx-click="open_search"
+            class="text-flint-muted hover:text-flint-text"
+            title="Search"
+          >
+            <.icon name="hero-magnifying-glass" class="size-5" />
+          </button>
+          <%!-- Invite code (owners/admins) --%>
+          <%= if has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_members()) do %>
+            <div class="flex items-center gap-1 text-xs text-flint-muted">
+              <span class="font-mono bg-flint-input px-2 py-1 rounded">
+                {@server.invite_code}
+              </span>
+            </div>
+          <% end %>
+
+          <button
+            :if={@server}
+            phx-click="leave_server"
+            data-confirm="Are you sure you want to leave this server?"
+            class="text-flint-muted hover:text-red-400 text-xs"
+          >
+            Leave
+          </button>
+        </div>
+      </div>
+
+      <%!-- Chat + Member list row --%>
+      <div class="flex-1 flex min-h-0">
+        <%!-- Messages / Voice column --%>
+        <div class="flex-1 flex flex-col min-w-0">
+          <%= if @channel.type == "voice" do %>
+            <%!-- Voice channel view --%>
+            <div class="flex-1 flex flex-col items-center justify-center px-4 py-8">
+              <div id="voice-chat-hook" phx-hook="VoiceChat" class="hidden" />
+              <.icon name="hero-speaker-wave" class="size-12 text-flint-muted mb-4" />
+              <h2 class="text-xl font-semibold text-white mb-2">{@channel.name}</h2>
+              <p class="text-flint-muted text-sm mb-6">
+                <%= if @voice_channel_id == @channel.id do %>
+                  You are connected to voice
+                <% else %>
+                  Click below to join the voice channel
+                <% end %>
+              </p>
+
+              <%!-- Connected users grid --%>
+              <% vc_users_main = Map.get(@voice_users, @channel.id, []) %>
+              <%= if vc_users_main != [] do %>
+                <div class="flex flex-wrap justify-center gap-6 mb-8">
+                  <%= for vu <- vc_users_main do %>
+                    <div class="flex flex-col items-center gap-2">
+                      <div class={"w-16 h-16 rounded-full bg-flint-ember flex items-center justify-center text-white text-xl font-bold overflow-hidden transition-all " <>
+                        if(vu[:speaking], do: "ring-3 ring-flint-green voice-speaking-pulse", else: "")}>
+                        <%= if vu[:avatar_url] do %>
+                          <img src={vu.avatar_url} class="w-full h-full object-cover" />
+                        <% else %>
+                          {server_initial(vu.username || "?")}
+                        <% end %>
+                      </div>
+                      <div class="flex items-center gap-1 text-sm text-flint-text">
+                        <span>{vu.username}</span>
+                        <.icon
+                          :if={vu[:muted]}
+                          name="hero-microphone"
+                          class="size-3.5 text-red-400"
+                        />
+                        <.icon
+                          :if={vu[:deafened]}
+                          name="hero-speaker-x-mark"
+                          class="size-3.5 text-red-400"
+                        />
+                      </div>
+                      <%!-- Volume slider for other users --%>
+                      <%= if @voice_channel_id == @channel.id && vu.user_id != @current_scope.user.id do %>
+                        <div
+                          id={"vol-#{vu.user_id}"}
+                          phx-hook="VoiceVolume"
+                          data-user-id={vu.user_id}
+                          class="w-24"
+                        >
+                          <input
+                            type="range"
+                            min="0"
+                            max="200"
+                            value="100"
+                            class="w-full h-1 bg-flint-input rounded-lg appearance-none cursor-pointer accent-flint-ember"
+                          />
+                        </div>
+                      <% end %>
+                    </div>
+                  <% end %>
+                </div>
+              <% end %>
+
+              <%!-- Join / Disconnect button --%>
+              <%= if @voice_channel_id == @channel.id do %>
+                <button
+                  phx-click="leave_voice"
+                  class="px-6 py-2.5 bg-red-500 text-white rounded-full font-medium hover:bg-red-600 transition-colors"
+                >
+                  Disconnect
+                </button>
+              <% else %>
+                <button
+                  phx-click="join_voice"
+                  phx-value-channel-id={@channel.id}
+                  class="px-6 py-2.5 bg-flint-green text-white rounded-full font-medium hover:bg-flint-green/80 transition-colors"
+                >
+                  Join Voice
+                </button>
+              <% end %>
+            </div>
+          <% else %>
+            <div
+              id="messages"
+              phx-update="stream"
+              phx-hook="ScrollBottom"
+              class="flex-1 overflow-y-auto px-4 py-2 space-y-1"
+            >
+              <%!-- Channel welcome header (always visible at top) --%>
+              <div id="messages--channel-welcome" class="px-2 pt-4 pb-2">
+                <div class="flex items-center justify-center w-16 h-16 rounded-full bg-flint-input mb-3">
+                  <span class="text-3xl text-flint-muted font-bold">#</span>
+                </div>
+                <h3 class="text-2xl font-bold text-white mb-1">
+                  Welcome to #{@channel.name}!
+                </h3>
+                <p class="text-flint-muted text-sm">
+                  This is the start of the #{@channel.name} channel.
+                </p>
+                <div class="border-b border-flint-input mt-4"></div>
+              </div>
+              <div
+                :for={{dom_id, message} <- @streams.messages}
+                id={dom_id}
+                tabindex="0"
+                class="flex items-start gap-3 py-1 hover:bg-flint-hover/30 focus:bg-flint-hover/30 focus:outline-none px-2 rounded group"
+              >
+                <button
+                  phx-click="show_user_popover"
+                  phx-value-user-id={message.user_id}
+                  class="w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold shrink-0 mt-0.5 hover:opacity-80 cursor-pointer overflow-hidden"
+                >
+                  <%= if message.user.avatar_url do %>
+                    <img src={message.user.avatar_url} class="w-full h-full object-cover" />
+                  <% else %>
+                    {server_initial(message.user.username || message.user.email)}
+                  <% end %>
+                </button>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-baseline gap-2">
+                    <%!-- Role-colored username --%>
+                    <% member_for_msg =
+                      Enum.find(@members, fn m -> m.user_id == message.user_id end) %>
+                    <button
+                      phx-click="show_user_popover"
+                      phx-value-user-id={message.user_id}
+                      class="font-medium hover:underline cursor-pointer"
+                      style={"color: #{if(member_for_msg && member_for_msg.role, do: member_for_msg.role.color, else: "#dcddde")}"}
+                    >
+                      {message.user.username || message.user.email}
+                    </button>
+                    <span class="text-xs text-flint-muted">
+                      {Calendar.strftime(message.inserted_at, "%m/%d/%Y %I:%M %p")}
+                    </span>
+                    <span :if={message.edited_at} class="text-xs text-flint-muted italic">
+                      (edited)
+                    </span>
+                    <span :if={message.pinned_at} class="text-yellow-500" title="Pinned">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        class="size-3.5 inline"
+                      >
+                        <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2z" />
+                      </svg>
+                    </span>
+                    <%!-- Action buttons (visible on hover) --%>
+                    <div class="ml-auto hidden group-hover:flex group-focus-within:flex items-center gap-1">
+                      <button
+                        :if={@membership}
+                        phx-click="reply_to"
+                        phx-value-id={message.id}
+                        class="text-flint-muted hover:text-flint-text p-2 md:p-1"
+                        title="Reply"
+                      >
+                        <.icon name="hero-arrow-uturn-left" class="size-4" />
+                      </button>
+                      <button
+                        :if={@membership}
+                        phx-click="open_emoji_picker"
+                        phx-value-message-id={message.id}
+                        class="text-flint-muted hover:text-flint-text p-2 md:p-1"
+                        title="Add Reaction"
+                      >
+                        <.icon name="hero-face-smile" class="size-4" />
+                      </button>
+                      <%= if can_modify_message?(message, @current_scope.user, @membership) do %>
+                        <%= if message.pinned_at do %>
+                          <button
+                            phx-click="unpin_message"
+                            phx-value-id={message.id}
+                            class="text-yellow-500 hover:text-yellow-400 p-2 md:p-1"
+                            title="Unpin Message"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              class="size-4"
+                            >
+                              <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2z" />
+                            </svg>
+                          </button>
+                        <% else %>
+                          <button
+                            phx-click="pin_message"
+                            phx-value-id={message.id}
+                            class="text-flint-muted hover:text-flint-text p-2 md:p-1"
+                            title="Pin Message"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              class="size-4"
+                            >
+                              <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2z" />
+                            </svg>
+                          </button>
+                        <% end %>
+                      <% end %>
+                      <button
+                        :if={message.user_id == @current_scope.user.id}
+                        phx-click="edit_message"
+                        phx-value-id={message.id}
+                        class="text-flint-muted hover:text-flint-text p-2 md:p-1"
+                        title="Edit"
+                      >
+                        <.icon name="hero-pencil-square" class="size-4" />
+                      </button>
+                      <button
+                        :if={can_modify_message?(message, @current_scope.user, @membership)}
+                        phx-click="delete_message"
+                        phx-value-id={message.id}
+                        data-confirm="Delete this message?"
+                        class="text-flint-muted hover:text-red-400 p-2 md:p-1"
+                        title="Delete"
+                      >
+                        <.icon name="hero-trash" class="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <%!-- Reply context (quoted original) --%>
+                  <%= if message.reply_to && message.reply_to.user do %>
+                    <div class="flex items-center gap-1.5 text-xs text-flint-muted mb-0.5">
+                      <.icon name="hero-arrow-uturn-left" class="size-3" />
+                      <span class="font-medium text-flint-text">
+                        {message.reply_to.user.username || message.reply_to.user.email}
+                      </span>
+                      <span class="truncate max-w-xs opacity-70">
+                        {message.reply_to.content || "attachment"}
+                      </span>
+                    </div>
+                  <% end %>
+                  <%!-- Inline edit form or message content --%>
+                  <%= if @editing_message_id == message.id do %>
+                    <.form for={@edit_form} phx-submit="save_edit" class="mt-1">
+                      <.input
+                        field={@edit_form[:content]}
+                        type="text"
+                        autocomplete="off"
+                        class="!bg-flint-input !border-flint-input !text-flint-text !py-1 !text-sm"
+                        phx-debounce="0"
+                        phx-mounted={JS.focus()}
+                      />
+                      <div class="flex gap-2 mt-1 text-xs">
+                        <span class="text-flint-muted">
+                          escape to
+                          <button
+                            type="button"
+                            phx-click="cancel_edit"
+                            class="text-flint-ember hover:underline"
+                          >
+                            cancel
+                          </button>
+                          &bull; enter to
+                          <button type="submit" class="text-flint-ember hover:underline">
+                            save
+                          </button>
+                        </span>
+                      </div>
+                    </.form>
+                  <% else %>
+                    <p
+                      :if={message.content && message.content != ""}
+                      class="text-flint-text break-words"
+                    >
+                      {highlight_mentions(message.content)}
+                    </p>
+                    <%!-- Attachment display --%>
+                    <%= if message.attachment_url do %>
+                      <%= if Message.image?(message) do %>
+                        <div class="mt-1">
+                          <img
+                            src={message.attachment_url}
+                            alt={message.attachment_filename}
+                            class="max-w-full md:max-w-md max-h-80 rounded-lg cursor-pointer hover:opacity-90"
+                            phx-click={JS.toggle(to: "#lightbox-#{message.id}")}
+                          />
+                        </div>
+                        <%!-- Lightbox --%>
+                        <div
+                          id={"lightbox-#{message.id}"}
+                          class="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+                          style="display: none;"
+                          phx-click={JS.hide(to: "#lightbox-#{message.id}")}
+                        >
+                          <img
+                            src={message.attachment_url}
+                            alt={message.attachment_filename}
+                            class="max-w-[90vw] max-h-[90vh] rounded-lg"
+                          />
+                        </div>
+                      <% else %>
+                        <a
+                          href={message.attachment_url}
+                          download={message.attachment_filename}
+                          class="mt-1 inline-flex items-center gap-2 bg-flint-input hover:bg-flint-hover px-3 py-2 rounded text-sm text-flint-ember hover:underline"
+                        >
+                          <.icon name="hero-document-arrow-down" class="size-5" />
+                          {message.attachment_filename}
+                        </a>
+                      <% end %>
+                    <% end %>
+                    <%!-- Reactions display --%>
+                    <% groups = grouped_reactions(message.reactions) %>
+                    <div :if={groups != []} class="flex flex-wrap gap-1 mt-1">
+                      <%= for group <- groups do %>
+                        <button
+                          phx-click="toggle_reaction"
+                          phx-value-message-id={message.id}
+                          phx-value-emoji={group.emoji}
+                          class={"inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition-colors " <>
+                          if(Enum.member?(group.user_ids, @current_scope.user.id),
+                            do: "bg-flint-ember/20 border-flint-ember text-flint-text",
+                            else: "bg-flint-input border-flint-input text-flint-muted hover:border-flint-muted"
+                          )}
+                        >
+                          <span>{group.emoji}</span>
+                          <span>{group.count}</span>
+                        </button>
+                      <% end %>
+                      <button
+                        :if={@membership}
+                        phx-click="open_emoji_picker"
+                        phx-value-message-id={message.id}
+                        class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-flint-input border border-flint-input text-flint-muted hover:border-flint-muted hover:text-flint-text text-xs transition-colors"
+                        title="Add Reaction"
+                      >
+                        +
+                      </button>
+                      <%!-- Reply count / thread link --%>
+                      <% reply_count = Map.get(@reply_counts, message.id, 0) %>
+                      <button
+                        :if={reply_count > 0}
+                        phx-click="open_thread"
+                        phx-value-id={message.id}
+                        class="flex items-center gap-1 text-xs text-flint-ember hover:underline mt-1"
+                      >
+                        <.icon name="hero-chat-bubble-left" class="size-3.5" />
+                        <span>
+                          {reply_count} {if reply_count == 1, do: "reply", else: "replies"}
+                        </span>
+                      </button>
+                    </div>
+                  <% end %>
+                </div>
+              </div>
+            </div>
+
+            <%!-- Message input --%>
+            <div
+              id="message-input"
+              class="px-4 pb-4 shrink-0"
+              phx-drop-target={@uploads.attachment.ref}
+            >
+              <%!-- Upload preview --%>
+              <%= for entry <- @uploads.attachment.entries do %>
+                <div class="flex items-center gap-2 mb-2 bg-flint-input rounded-lg px-4 py-2">
+                  <%= if String.starts_with?(entry.client_type, "image/") do %>
+                    <.live_img_preview entry={entry} class="w-16 h-16 rounded object-cover" />
+                  <% else %>
+                    <.icon name="hero-document" class="size-8 text-flint-muted" />
+                  <% end %>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm text-flint-text truncate">{entry.client_name}</p>
+                    <div class="w-full bg-flint-server rounded-full h-1.5 mt-1">
+                      <div
+                        class="bg-flint-ember h-1.5 rounded-full"
+                        style={"width: #{entry.progress}%"}
+                      >
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    phx-click="cancel_upload"
+                    phx-value-ref={entry.ref}
+                    class="text-flint-muted hover:text-red-400"
+                  >
+                    <.icon name="hero-x-mark" class="size-5" />
+                  </button>
+                </div>
+                <%!-- Upload errors --%>
+                <%= for err <- upload_errors(@uploads.attachment, entry) do %>
+                  <p class="text-red-400 text-xs mb-1">{upload_error_to_string(err)}</p>
+                <% end %>
+              <% end %>
+
+              <%!-- Reply preview bar --%>
+              <%= if @replying_to do %>
+                <div class="flex items-center gap-2 bg-flint-input/50 rounded-t-lg px-4 py-2 border-b border-flint-input">
+                  <.icon
+                    name="hero-arrow-uturn-left"
+                    class="size-4 text-flint-ember shrink-0"
+                  />
+                  <span class="text-xs text-flint-muted">Replying to</span>
+                  <span class="text-xs font-medium text-white">
+                    {@replying_to.user.username || @replying_to.user.email}
+                  </span>
+                  <span class="text-xs text-flint-muted truncate flex-1">
+                    &mdash; {@replying_to.content || "attachment"}
+                  </span>
+                  <button
+                    phx-click="cancel_reply"
+                    class="text-flint-muted hover:text-flint-text shrink-0"
+                  >
+                    <.icon name="hero-x-mark" class="size-4" />
+                  </button>
+                </div>
+              <% end %>
+
+              <.form
+                for={@message_form}
+                phx-submit="send_message"
+                class="flex items-center bg-flint-input rounded-lg px-4"
+              >
+                <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
+                  <.live_file_input upload={@uploads.attachment} class="hidden" />
+                  <.icon name="hero-paper-clip" class="size-5" />
+                </label>
+                <.input
+                  field={@message_form[:content]}
+                  type="text"
+                  placeholder={"Message ##{@channel.name}"}
+                  autocomplete="off"
+                  class="!bg-transparent !border-0 !ring-0 !shadow-none flex-1 py-3 text-flint-text placeholder-flint-muted focus:!ring-0 focus:!border-0"
+                  phx-debounce="0"
+                  phx-keydown="typing"
+                  phx-throttle="2000"
+                />
+                <button type="submit" class="text-flint-muted hover:text-flint-text ml-2">
+                  <.icon name="hero-paper-airplane" class="size-5" />
+                </button>
+              </.form>
+              <%!-- Typing indicator --%>
+              <div class="h-5 px-4">
+                <% typing_text = typing_indicator_text(@typing_users) %>
+                <p :if={typing_text} class="text-xs text-flint-muted animate-pulse">
+                  <span class="inline-flex gap-0.5 mr-1">
+                    <span class="w-1 h-1 bg-flint-muted rounded-full animate-bounce [animation-delay:0ms]">
+                    </span>
+                    <span class="w-1 h-1 bg-flint-muted rounded-full animate-bounce [animation-delay:150ms]">
+                    </span>
+                    <span class="w-1 h-1 bg-flint-muted rounded-full animate-bounce [animation-delay:300ms]">
+                    </span>
+                  </span>
+                  {typing_text}...
+                </p>
+              </div>
+            </div>
+          <% end %>
+        </div>
+
+        <%!-- Member list backdrop (mobile/tablet) --%>
+        <div
+          :if={@mobile_members_open}
+          phx-click="close_mobile_members"
+          class="fixed inset-0 bg-black/50 z-30 lg:hidden"
+        >
+        </div>
+        <%!-- Member list sidebar --%>
+        <div class={[
+          "w-60 min-w-60 bg-flint-channel border-l border-black/20 overflow-y-auto p-3 z-40",
+          "fixed inset-y-0 right-0 lg:relative lg:inset-auto",
+          "transition-transform duration-300 ease-in-out",
+          "lg:translate-x-0",
+          if(@mobile_members_open, do: "translate-x-0", else: "translate-x-full lg:translate-x-0")
+        ]}>
+          <% online_members =
+            Enum.filter(@members, fn m -> MapSet.member?(@online_user_ids, m.user_id) end) %>
+          <% offline_members =
+            Enum.reject(@members, fn m -> MapSet.member?(@online_user_ids, m.user_id) end) %>
+
+          <%!-- Group members by role for display --%>
+          <% role_groups =
+            @members
+            |> Enum.group_by(fn m -> m.role end)
+            |> Enum.sort_by(fn {role, _} -> role.position end) %>
+
+          <%!-- Online section --%>
+          <div :if={online_members != []} class="mb-4">
+            <h3 class="text-xs font-semibold uppercase text-flint-muted px-1 mb-2">
+              Online &mdash; {length(online_members)}
+            </h3>
+            <%= for {role, role_members} <- role_groups do %>
+              <% online_in_role =
+                Enum.filter(role_members, fn m ->
+                  MapSet.member?(@online_user_ids, m.user_id)
+                end) %>
+              <%= for member <- online_in_role do %>
+                <div class="flex items-center gap-2 px-1 py-1 rounded hover:bg-flint-hover/50 group/member">
+                  <button
+                    phx-click="show_user_popover"
+                    phx-value-user-id={member.user_id}
+                    class="relative cursor-pointer"
+                  >
+                    <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold overflow-hidden">
+                      <%= if member.user.avatar_url do %>
+                        <img src={member.user.avatar_url} class="w-full h-full object-cover" />
+                      <% else %>
+                        {server_initial(member.user.username || member.user.email)}
+                      <% end %>
+                    </div>
+                    <div class={"absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-flint-channel " <>
+                      if(Map.get(@user_statuses, member.user_id) == "idle", do: "bg-yellow-500", else: "bg-flint-green")}>
+                    </div>
+                  </button>
+                  <div class="flex-1 min-w-0">
+                    <button
+                      phx-click="show_user_popover"
+                      phx-value-user-id={member.user_id}
+                      class="text-sm truncate block hover:underline cursor-pointer"
+                      style={"color: #{role.color}"}
+                    >
+                      {member.user.username || member.user.email}
+                    </button>
+                    <span :if={role.name != "member"} class="text-[10px] text-flint-muted">
+                      {role.name}
+                    </span>
+                  </div>
+                  <%!-- Role management controls --%>
+                  <div
+                    :if={
+                      has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_members()) &&
+                        member.user_id != @current_scope.user.id
+                    }
+                    class="hidden group-hover/member:flex items-center gap-1"
+                  >
+                    <select
+                      name="role-id"
+                      phx-change="assign_role"
+                      phx-value-membership-id={member.id}
+                      class="text-[10px] bg-flint-input text-flint-text border-0 rounded px-1 py-0 cursor-pointer"
+                    >
+                      <%= for r <- @roles do %>
+                        <option value={r.id} selected={r.id == member.role_id}>
+                          {r.name}
+                        </option>
+                      <% end %>
+                    </select>
+                    <button
+                      :if={member.role.name != "owner"}
+                      phx-click="ban_member"
+                      phx-value-membership-id={member.id}
+                      data-confirm={"Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin."}
+                      class="text-flint-muted hover:text-red-400 p-0.5"
+                      title="Ban"
+                    >
+                      <.icon name="hero-no-symbol" class="size-3" />
+                    </button>
+                    <button
+                      :if={member.role.name != "owner"}
+                      phx-click="kick_member"
+                      phx-value-membership-id={member.id}
+                      data-confirm={"Kick #{member.user.username || member.user.email}?"}
+                      class="text-flint-muted hover:text-red-400 p-0.5"
+                      title="Kick"
+                    >
+                      <.icon name="hero-x-mark" class="size-3" />
+                    </button>
+                  </div>
+                </div>
+              <% end %>
+            <% end %>
+          </div>
+
+          <%!-- Offline section --%>
+          <div :if={offline_members != []} class="mb-4">
+            <h3 class="text-xs font-semibold uppercase text-flint-muted px-1 mb-2">
+              Offline &mdash; {length(offline_members)}
+            </h3>
+            <%= for {role, role_members} <- role_groups do %>
+              <% offline_in_role =
+                Enum.reject(role_members, fn m ->
+                  MapSet.member?(@online_user_ids, m.user_id)
+                end) %>
+              <%= for member <- offline_in_role do %>
+                <div class="flex items-center gap-2 px-1 py-1 rounded hover:bg-flint-hover/50 opacity-50 group/member">
+                  <button
+                    phx-click="show_user_popover"
+                    phx-value-user-id={member.user_id}
+                    class="relative cursor-pointer"
+                  >
+                    <div class="w-8 h-8 rounded-full bg-flint-input flex items-center justify-center text-white text-xs font-bold overflow-hidden">
+                      <%= if member.user.avatar_url do %>
+                        <img src={member.user.avatar_url} class="w-full h-full object-cover" />
+                      <% else %>
+                        {server_initial(member.user.username || member.user.email)}
+                      <% end %>
+                    </div>
+                    <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-flint-muted border-2 border-flint-channel">
+                    </div>
+                  </button>
+                  <div class="flex-1 min-w-0">
+                    <button
+                      phx-click="show_user_popover"
+                      phx-value-user-id={member.user_id}
+                      class="text-sm truncate block hover:underline cursor-pointer"
+                      style={"color: #{role.color}"}
+                    >
+                      {member.user.username || member.user.email}
+                    </button>
+                    <span :if={role.name != "member"} class="text-[10px] text-flint-muted">
+                      {role.name}
+                    </span>
+                  </div>
+                  <%!-- Role management controls for offline members too --%>
+                  <div
+                    :if={
+                      has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_members()) &&
+                        member.user_id != @current_scope.user.id
+                    }
+                    class="hidden group-hover/member:flex items-center gap-1"
+                  >
+                    <select
+                      name="role-id"
+                      phx-change="assign_role"
+                      phx-value-membership-id={member.id}
+                      class="text-[10px] bg-flint-input text-flint-text border-0 rounded px-1 py-0 cursor-pointer"
+                    >
+                      <%= for r <- @roles do %>
+                        <option value={r.id} selected={r.id == member.role_id}>
+                          {r.name}
+                        </option>
+                      <% end %>
+                    </select>
+                    <button
+                      :if={member.role.name != "owner"}
+                      phx-click="ban_member"
+                      phx-value-membership-id={member.id}
+                      data-confirm={"Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin."}
+                      class="text-flint-muted hover:text-red-400 p-0.5"
+                      title="Ban"
+                    >
+                      <.icon name="hero-no-symbol" class="size-3" />
+                    </button>
+                    <button
+                      :if={member.role.name != "owner"}
+                      phx-click="kick_member"
+                      phx-value-membership-id={member.id}
+                      data-confirm={"Kick #{member.user.username || member.user.email}?"}
+                      class="text-flint-muted hover:text-red-400 p-0.5"
+                      title="Kick"
+                    >
+                      <.icon name="hero-x-mark" class="size-3" />
+                    </button>
+                  </div>
+                </div>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+
+        <%!-- Thread sidebar --%>
+        <%= if @thread_parent do %>
+          <%!-- Thread backdrop (mobile/tablet) --%>
+          <div
+            phx-click="close_thread"
+            class="fixed inset-0 bg-black/50 z-30 lg:hidden"
+          >
+          </div>
+          <div class="fixed inset-0 z-40 lg:relative lg:inset-auto lg:w-80 lg:min-w-80 bg-flint-channel border-l border-black/20 flex flex-col">
+            <%!-- Thread header --%>
+            <div class="h-12 px-4 flex items-center gap-2 shadow-md border-b border-black/20 shrink-0">
+              <.icon name="hero-chat-bubble-left" class="size-5 text-flint-muted" />
+              <span class="text-white font-semibold text-sm flex-1">Thread</span>
+              <button
+                phx-click="close_thread"
+                class="text-flint-muted hover:text-flint-text"
+              >
+                <.icon name="hero-x-mark" class="size-5" />
+              </button>
+            </div>
+
+            <%!-- Parent message --%>
+            <div class="px-4 py-3 border-b border-flint-input">
+              <div class="flex items-start gap-2">
+                <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold shrink-0 overflow-hidden">
+                  <%= if @thread_parent.user.avatar_url do %>
+                    <img src={@thread_parent.user.avatar_url} class="w-full h-full object-cover" />
+                  <% else %>
+                    {server_initial(@thread_parent.user.username || @thread_parent.user.email)}
+                  <% end %>
+                </div>
+                <div class="min-w-0">
+                  <span class="text-sm font-medium text-white">
+                    {@thread_parent.user.username || @thread_parent.user.email}
+                  </span>
+                  <p class="text-sm text-flint-text break-words">{@thread_parent.content}</p>
+                </div>
+              </div>
+            </div>
+
+            <%!-- Thread replies --%>
+            <div class="flex-1 overflow-y-auto px-4 py-2 space-y-2">
+              <p :if={@thread_messages == []} class="text-flint-muted text-xs text-center py-4">
+                No replies yet
+              </p>
+              <%= for reply <- @thread_messages do %>
+                <div class="flex items-start gap-2">
+                  <div class="w-6 h-6 rounded-full bg-flint-ember flex items-center justify-center text-white text-[10px] font-bold shrink-0 mt-0.5 overflow-hidden">
+                    <%= if reply.user.avatar_url do %>
+                      <img src={reply.user.avatar_url} class="w-full h-full object-cover" />
+                    <% else %>
+                      {server_initial(reply.user.username || reply.user.email)}
+                    <% end %>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-baseline gap-1">
+                      <span class="text-xs font-medium text-white">
+                        {reply.user.username || reply.user.email}
+                      </span>
+                      <span class="text-[10px] text-flint-muted">
+                        {Calendar.strftime(reply.inserted_at, "%I:%M %p")}
+                      </span>
+                    </div>
+                    <p class="text-sm text-flint-text break-words">{reply.content}</p>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="flex-1 flex flex-col text-flint-muted">
+        <div class="h-12 px-4 flex items-center shadow-md border-b border-black/20 shrink-0 md:hidden">
+          <button
+            phx-click="toggle_mobile_sidebar"
+            class="text-flint-muted hover:text-flint-text p-1"
+          >
+            <.icon name="hero-bars-3" class="size-5" />
+          </button>
+        </div>
+        <div class="flex-1 flex items-center justify-center">
+          <%= if @server do %>
+            <div class="text-center px-6">
+              <.icon name="hero-hashtag" class="size-12 text-flint-muted mx-auto mb-3" />
+              <p class="text-xl text-white font-semibold mb-1">No channels yet</p>
+              <p class="text-flint-muted text-sm mb-4">
+                Create a text or voice channel to get started.
+              </p>
+              <button
+                :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                phx-click={JS.show(to: "#create-channel-modal")}
+                class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80 text-sm"
+              >
+                Create Channel
+              </button>
+            </div>
+          <% else %>
+            <div class="text-center px-6">
+              <.icon
+                name="hero-chat-bubble-left-right"
+                class="size-16 text-flint-ember mx-auto mb-4"
+              />
+              <p class="text-2xl mb-2 text-white font-semibold">Welcome to ChatApp</p>
+              <p class="text-flint-muted mb-6">
+                Select a server from the sidebar or create a new one to get started.
+              </p>
+              <button
+                phx-click={JS.show(to: "#create-server-modal")}
+                class="px-5 py-2.5 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
+              >
+                Create a Server
+              </button>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</Layouts.chat_layout>
+
+<%!-- Create Server Modal --%>
+<div
+  id="create-server-modal"
+  class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
+  style="display: none;"
+  phx-click-away={JS.hide(to: "#create-server-modal")}
+>
+  <div
+    class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
+    phx-click-away={JS.hide(to: "#create-server-modal")}
+  >
+    <h2 class="text-xl font-bold text-white mb-4">Create a Server</h2>
+    <.form for={@server_form} phx-submit="create_server" class="space-y-4">
+      <.input
+        field={@server_form[:name]}
+        type="text"
+        label="Server Name"
+        placeholder="My Awesome Server"
+        required
+        class="!bg-flint-input !border-flint-input !text-flint-text"
+      />
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          phx-click={JS.hide(to: "#create-server-modal")}
+          class="px-4 py-2 text-flint-text hover:underline"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
+        >
+          Create
+        </button>
+      </div>
+    </.form>
+  </div>
+</div>
+
+<%!-- Create Channel Modal --%>
+<div
+  id="create-channel-modal"
+  class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
+  style="display: none;"
+  phx-click-away={JS.hide(to: "#create-channel-modal")}
+>
+  <div
+    class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
+    phx-click-away={JS.hide(to: "#create-channel-modal")}
+  >
+    <h2 class="text-xl font-bold text-white mb-4">Create a Channel</h2>
+    <.form for={@channel_form} phx-submit="create_channel" class="space-y-4">
+      <.input
+        field={@channel_form[:name]}
+        type="text"
+        label="Channel Name"
+        placeholder="general"
+        required
+        class="!bg-flint-input !border-flint-input !text-flint-text"
+      />
+      <.input
+        field={@channel_form[:type]}
+        type="select"
+        label="Channel Type"
+        options={[{"Text", "text"}, {"Voice", "voice"}]}
+        class="!bg-flint-input !border-flint-input !text-flint-text"
+      />
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          phx-click={JS.hide(to: "#create-channel-modal")}
+          class="px-4 py-2 text-flint-text hover:underline"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
+        >
+          Create
+        </button>
+      </div>
+    </.form>
+  </div>
+</div>
+
+<%!-- Server Settings Modal --%>
+<div
+  id="server-settings-modal"
+  class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
+  style="display: none;"
+>
+  <div
+    class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-lg shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
+    phx-click-away={JS.hide(to: "#server-settings-modal")}
+  >
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-xl font-bold text-white">Server Settings</h2>
+      <button
+        phx-click={JS.hide(to: "#server-settings-modal")}
+        class="text-flint-muted hover:text-flint-text"
+      >
+        <.icon name="hero-x-mark" class="size-6" />
+      </button>
+    </div>
+
+    <%= if @server && @settings_server_form do %>
+      <%!-- Server Name --%>
+      <div class="mb-6">
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Server Name</h3>
+        <.form for={@settings_server_form} phx-submit="update_server" class="flex gap-2">
+          <.input
+            field={@settings_server_form[:name]}
+            type="text"
+            class="!bg-flint-input !border-flint-input !text-flint-text flex-1"
+            phx-debounce="0"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+          >
+            Save
+          </button>
+        </.form>
+      </div>
+
+      <%!-- Invite Code --%>
+      <div class="mb-6">
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Invite Link</h3>
+        <div class="flex items-center gap-2">
+          <code class="flex-1 bg-flint-input text-flint-text px-3 py-2 rounded text-sm font-mono">
+            /invite/{@server.invite_code}
+          </code>
+          <button
+            phx-click="regenerate_invite"
+            data-confirm="Regenerate invite code? The old link will stop working."
+            class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-text rounded text-sm"
+          >
+            Regenerate
+          </button>
+        </div>
+      </div>
+
+      <%!-- Transfer Ownership --%>
+      <div class="mb-6">
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+          Transfer Ownership
+        </h3>
+        <% non_owner_members = Enum.reject(@members, fn m -> m.role.name == "owner" end) %>
+        <%= if non_owner_members != [] do %>
+          <form phx-submit="transfer_ownership" class="flex items-center gap-2">
+            <select
+              name="new-owner-id"
+              class="flex-1 bg-flint-input text-flint-text border-0 rounded px-3 py-2 text-sm"
+            >
+              <%= for member <- non_owner_members do %>
+                <option value={member.id}>
+                  {member.user.username || member.user.email} ({member.role.name})
+                </option>
+              <% end %>
+            </select>
+            <button
+              type="submit"
+              data-confirm="Transfer server ownership? You will lose owner permissions."
+              class="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
+            >
+              Transfer
+            </button>
+          </form>
+        <% else %>
+          <p class="text-flint-muted text-sm">No other members to transfer to.</p>
+        <% end %>
+      </div>
+
+      <%!-- Banned Users --%>
+      <div class="mb-6">
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+          Banned Users ({length(@bans)})
+        </h3>
+        <%= if @bans == [] do %>
+          <p class="text-flint-muted text-sm">No banned users.</p>
+        <% else %>
+          <div class="space-y-1">
+            <%= for ban <- @bans do %>
+              <div class="flex items-center justify-between bg-flint-input rounded px-3 py-2">
+                <div>
+                  <span class="text-flint-text text-sm">
+                    {ban.user.username || ban.user.email}
+                  </span>
+                  <span :if={ban.reason} class="text-flint-muted text-xs ml-2">
+                    — {ban.reason}
+                  </span>
+                </div>
+                <button
+                  phx-click="unban_member"
+                  phx-value-user-id={ban.user_id}
+                  class="text-xs text-flint-ember hover:underline"
+                >
+                  Unban
+                </button>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+
+      <%!-- Delete Server --%>
+      <div class="pt-4 border-t border-flint-input">
+        <h3 class="text-sm font-semibold uppercase text-red-400 mb-2">Danger Zone</h3>
+        <button
+          phx-click="delete_server"
+          data-confirm={"Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed."}
+          class="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
+        >
+          Delete Server
+        </button>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<%!-- User Profile Popover --%>
+<%= if @popover_user do %>
+  <div
+    id="user-profile-popover"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+    phx-click="close_user_popover"
+  >
+    <div
+      class="bg-flint-channel rounded-lg w-full md:w-80 shadow-xl overflow-hidden"
+      phx-click-away="close_user_popover"
+    >
+      <%!-- Banner --%>
+      <div class="h-16 bg-flint-ember"></div>
+
+      <div class="px-4 pb-4">
+        <%!-- Avatar --%>
+        <div class="-mt-10 mb-3">
+          <%= if @popover_user.user.avatar_url do %>
+            <img
+              src={@popover_user.user.avatar_url}
+              alt={@popover_user.user.username}
+              class="w-20 h-20 rounded-full border-4 border-flint-channel object-cover"
+            />
+          <% else %>
+            <div class="w-20 h-20 rounded-full border-4 border-flint-channel bg-flint-ember flex items-center justify-center text-white text-2xl font-bold">
+              {server_initial(@popover_user.user.username || @popover_user.user.email)}
+            </div>
+          <% end %>
+        </div>
+
+        <%!-- User info --%>
+        <div class="bg-flint-input rounded-lg p-3 space-y-2">
+          <div>
+            <h3
+              class="text-lg font-bold"
+              style={"color: #{if(@popover_user.member && @popover_user.member.role, do: @popover_user.member.role.color, else: "#dcddde")}"}
+            >
+              {@popover_user.user.username || @popover_user.user.email}
+            </h3>
+            <span
+              :if={@popover_user.member && @popover_user.member.role.name != "member"}
+              class="inline-block text-[10px] px-1.5 py-0.5 rounded mt-0.5"
+              style={"background-color: #{@popover_user.member.role.color}20; color: #{@popover_user.member.role.color}"}
+            >
+              {@popover_user.member.role.name}
+            </span>
+          </div>
+
+          <%= if @popover_user.user.about_me && @popover_user.user.about_me != "" do %>
+            <div>
+              <h4 class="text-xs font-semibold uppercase text-flint-muted mb-1">About Me</h4>
+              <p class="text-flint-text text-sm whitespace-pre-wrap">
+                {@popover_user.user.about_me}
+              </p>
+            </div>
+          <% end %>
+
+          <div>
+            <h4 class="text-xs font-semibold uppercase text-flint-muted mb-1">Member Since</h4>
+            <p class="text-flint-text text-sm">
+              {Calendar.strftime(@popover_user.user.inserted_at, "%B %d, %Y")}
+            </p>
+          </div>
+        </div>
+
+        <%!-- View Profile link --%>
+        <div class="mt-3 text-center">
+          <.link
+            navigate={~p"/profile/#{@popover_user.user.id}"}
+            class="text-flint-ember hover:underline text-sm"
+          >
+            View Full Profile
+          </.link>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Emoji Picker Popover --%>
+<%= if @emoji_picker_message_id do %>
+  <div
+    id="emoji-picker-backdrop"
+    class="fixed inset-0 z-40"
+    phx-click="close_emoji_picker"
+  >
+    <div
+      class="fixed bottom-0 left-0 right-0 md:absolute md:bottom-24 md:left-1/2 md:right-auto md:-translate-x-1/2 bg-flint-channel rounded-t-2xl md:rounded-lg shadow-xl border border-flint-input p-3 w-full md:w-80"
+      phx-click-away="close_emoji_picker"
+    >
+      <h3 class="text-xs font-semibold uppercase text-flint-muted mb-2">Pick a Reaction</h3>
+      <div class="grid grid-cols-7 md:grid-cols-8 gap-1">
+        <%= for emoji <- ~w(👍 👎 😄 😂 🥰 😍 🤔 😢 😮 😡 🎉 🔥 ❤️ 💯 👏 🙌 🤣 😎 🥳 💀 👀 🫡 ✅ ❌ ⭐ 💜 🚀 💡) do %>
+          <button
+            phx-click="toggle_reaction"
+            phx-value-message-id={@emoji_picker_message_id}
+            phx-value-emoji={emoji}
+            class="w-9 h-9 flex items-center justify-center text-xl rounded hover:bg-flint-hover transition-colors"
+            title={emoji}
+          >
+            {emoji}
+          </button>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Search Modal --%>
+<%= if @search_open && @server do %>
+  <div
+    id="search-modal"
+    class="fixed inset-0 z-50 flex items-end md:items-start md:justify-center md:pt-20 bg-black/60"
+    phx-click="close_search"
+  >
+    <div
+      class="bg-flint-channel rounded-t-2xl md:rounded-lg shadow-xl w-full md:max-w-2xl max-h-[90vh] md:max-h-[70vh] flex flex-col"
+      phx-click-away="close_search"
+    >
+      <%!-- Search header --%>
+      <div class="p-4 border-b border-flint-input shrink-0">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-bold text-white">Search in {@server.name}</h2>
+          <button phx-click="close_search" class="text-flint-muted hover:text-flint-text">
+            <.icon name="hero-x-mark" class="size-5" />
+          </button>
+        </div>
+        <form phx-change="search_messages" phx-submit="search_messages" class="space-y-2">
+          <div class="flex items-center gap-2 bg-flint-input rounded-lg px-3">
+            <.icon name="hero-magnifying-glass" class="size-5 text-flint-muted shrink-0" />
+            <input
+              type="text"
+              name="query"
+              value={@search_query}
+              placeholder="Search messages..."
+              autocomplete="off"
+              phx-debounce="300"
+              class="flex-1 bg-transparent border-0 text-flint-text placeholder-flint-muted py-2.5 focus:ring-0 text-sm"
+            />
+          </div>
+          <div class="flex gap-2">
+            <select
+              name="channel_id"
+              class="text-xs bg-flint-input text-flint-text border-0 rounded px-2 py-1.5 cursor-pointer"
+            >
+              <option value="">All channels</option>
+              <%= for ch <- @channels do %>
+                <option value={ch.id} selected={@search_channel_id && @search_channel_id == ch.id}>
+                  #{ch.name}
+                </option>
+              <% end %>
+            </select>
+            <select
+              name="user_id"
+              class="text-xs bg-flint-input text-flint-text border-0 rounded px-2 py-1.5 cursor-pointer"
+            >
+              <option value="">All users</option>
+              <%= for m <- @members do %>
+                <option
+                  value={m.user_id}
+                  selected={@search_user_id && @search_user_id == m.user_id}
+                >
+                  {m.user.username || m.user.email}
+                </option>
+              <% end %>
+            </select>
+          </div>
+        </form>
+      </div>
+
+      <%!-- Search results --%>
+      <div class="flex-1 overflow-y-auto p-4">
+        <%= if @search_query != "" && String.length(String.trim(@search_query)) >= 2 do %>
+          <%= if @search_results == [] do %>
+            <p class="text-flint-muted text-sm text-center py-8">No results found.</p>
+          <% else %>
+            <p class="text-xs text-flint-muted mb-3">{length(@search_results)} result(s)</p>
+            <div class="space-y-2">
+              <%= for result <- @search_results do %>
+                <.link
+                  navigate={~p"/chat/servers/#{@server.id}/channels/#{result.channel_id}"}
+                  phx-click="close_search"
+                  class="block bg-flint-input hover:bg-flint-hover rounded-lg p-3 transition-colors"
+                >
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="text-flint-muted text-xs">#</span>
+                    <span class="text-flint-muted text-xs">{result.channel.name}</span>
+                    <span class="text-xs font-medium text-flint-text">
+                      {result.user.username || result.user.email}
+                    </span>
+                    <span class="text-xs text-flint-muted">
+                      {Calendar.strftime(result.inserted_at, "%m/%d/%Y %I:%M %p")}
+                    </span>
+                  </div>
+                  <p class="text-sm text-flint-text break-words">{result.content}</p>
+                </.link>
+              <% end %>
+            </div>
+          <% end %>
+        <% else %>
+          <p class="text-flint-muted text-sm text-center py-8">
+            Type at least 2 characters to search.
+          </p>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Pinned Messages Panel --%>
+<%= if @pins_open && @channel do %>
+  <div
+    id="pins-modal"
+    class="fixed inset-0 z-50 flex items-end md:items-start md:justify-center md:pt-20 bg-black/60"
+    phx-click="close_pins"
+  >
+    <div
+      class="bg-flint-channel rounded-t-2xl md:rounded-lg shadow-xl w-full md:max-w-lg max-h-[90vh] md:max-h-[70vh] flex flex-col"
+      phx-click-away="close_pins"
+    >
+      <div class="p-4 border-b border-flint-input shrink-0 flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Pinned Messages</h2>
+        <button phx-click="close_pins" class="text-flint-muted hover:text-flint-text">
+          <.icon name="hero-x-mark" class="size-5" />
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4">
+        <%= if @pinned_messages == [] do %>
+          <div class="text-center py-8">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              class="size-10 text-flint-muted mx-auto mb-3"
+            >
+              <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2z" />
+            </svg>
+            <p class="text-flint-muted text-sm">
+              No pinned messages in this channel yet.
+            </p>
+          </div>
+        <% else %>
+          <div class="space-y-3">
+            <%= for pin <- @pinned_messages do %>
+              <div class="bg-flint-input rounded-lg p-3">
+                <div class="flex items-start gap-2">
+                  <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold shrink-0 overflow-hidden">
+                    <%= if pin.user.avatar_url do %>
+                      <img src={pin.user.avatar_url} class="w-full h-full object-cover" />
+                    <% else %>
+                      {server_initial(pin.user.username || pin.user.email)}
+                    <% end %>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-baseline gap-2">
+                      <span class="text-sm font-medium text-white">
+                        {pin.user.username || pin.user.email}
+                      </span>
+                      <span class="text-xs text-flint-muted">
+                        {Calendar.strftime(pin.inserted_at, "%m/%d/%Y %I:%M %p")}
+                      </span>
+                    </div>
+                    <p
+                      :if={pin.content && pin.content != ""}
+                      class="text-sm text-flint-text break-words mt-0.5"
+                    >
+                      {pin.content}
+                    </p>
+                    <%= if pin.attachment_url do %>
+                      <%= if Message.image?(pin) do %>
+                        <img
+                          src={pin.attachment_url}
+                          alt={pin.attachment_filename}
+                          class="max-w-full max-h-32 rounded mt-1"
+                        />
+                      <% else %>
+                        <span class="text-xs text-flint-ember mt-1 inline-block">
+                          {pin.attachment_filename}
+                        </span>
+                      <% end %>
+                    <% end %>
+                  </div>
+                  <button
+                    :if={can_modify_message?(pin, @current_scope.user, @membership)}
+                    phx-click="unpin_message"
+                    phx-value-id={pin.id}
+                    class="text-flint-muted hover:text-red-400 shrink-0 p-1"
+                    title="Unpin"
+                  >
+                    <.icon name="hero-x-mark" class="size-4" />
+                  </button>
+                </div>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+<% end %>
+
+<script type="text/javascript">
+  /**
+   * @type {import("phoenix_live_view").ViewHook}
+   */
+  export const ScrollBottom = {
+    mounted() {
+      this.el.scrollTop = this.el.scrollHeight;
+      this.observer = new MutationObserver(() => {
+        this.el.scrollTop = this.el.scrollHeight;
+      });
+      this.observer.observe(this.el, { childList: true, subtree: true });
+    },
+    updated() {
+      this.el.scrollTop = this.el.scrollHeight;
+    },
+    destroyed() {
+      if (this.observer) this.observer.disconnect();
+    }
+  };
+
+  export const SwipeNav = {
+    mounted() {
+      let startX = 0, startY = 0;
+      this.el.addEventListener("touchstart", (e) => {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+      this.el.addEventListener("touchend", (e) => {
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          if (dx > 0) this.pushEvent("toggle_mobile_sidebar");
+          else this.pushEvent("toggle_mobile_members");
+        }
+      }, { passive: true });
+    }
+  };
+
+  /**
+   * VoiceChat hook - manages WebRTC peer connections, getUserMedia,
+   * speaking detection, and signaling relay via LiveView events.
+   */
+  export const VoiceChat = {
+    mounted() {
+      this.peers = {};
+      this.localStream = null;
+      this.audioContext = null;
+      this.analyser = null;
+      this.speakingInterval = null;
+      this.volumes = {};
+      this.gainNodes = {};
+
+      const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+
+      // --- Event handlers from server ---
+
+      this.handleEvent("voice_start", ({ channel_id, peers }) => {
+        this.channelId = channel_id;
+        this.startVoice(peers);
+      });
+
+      this.handleEvent("voice_stop", () => {
+        this.stopVoice();
+      });
+
+      this.handleEvent("voice_mute", ({ muted }) => {
+        this.setMuted(muted);
+      });
+
+      this.handleEvent("voice_deafen", ({ deafened, muted }) => {
+        this.setMuted(muted);
+        this.setDeafened(deafened);
+      });
+
+      this.handleEvent("webrtc_signal", ({ from, type, data }) => {
+        this.handleSignal(from, type, data);
+      });
+
+      this.handleEvent("voice_peer_joined", ({ user_id, username }) => {
+        // New peer joined - we are the initiator
+        if (!this.peers[user_id] && this.localStream) {
+          this.createPeerConnection(user_id, true);
+        }
+      });
+
+      this.handleEvent("voice_peer_left", ({ user_id }) => {
+        this.removePeer(user_id);
+      });
+
+      // Volume control from VoiceVolume hooks
+      window.addEventListener("voice-volume-change", (e) => {
+        const { userId, volume } = e.detail;
+        this.setUserVolume(userId, volume);
+      });
+
+      // Cleanup on page unload
+      this._beforeUnload = () => this.stopVoice();
+      window.addEventListener("beforeunload", this._beforeUnload);
+
+      // --- Core methods ---
+
+      this.startVoice = async (peers) => {
+        try {
+          this.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              sampleRate: 48000
+            }
+          });
+
+          // Set up AnalyserNode for speaking detection
+          this.audioContext = new AudioContext();
+          const source = this.audioContext.createMediaStreamSource(this.localStream);
+          this.analyser = this.audioContext.createAnalyser();
+          this.analyser.fftSize = 256;
+          source.connect(this.analyser);
+
+          let wasSpeaking = false;
+          this.speakingInterval = setInterval(() => {
+            const data = new Uint8Array(this.analyser.frequencyBinCount);
+            this.analyser.getByteFrequencyData(data);
+            const avg = data.reduce((a, b) => a + b, 0) / data.length;
+            const isSpeaking = avg > 15;
+            if (isSpeaking !== wasSpeaking) {
+              wasSpeaking = isSpeaking;
+              this.pushEvent("voice_speaking", { speaking: isSpeaking });
+            }
+          }, 100);
+
+          // Create peer connections for existing peers
+          for (const peer of peers) {
+            this.createPeerConnection(peer.user_id, true);
+          }
+
+          this.pushEvent("voice_connection_state", { state: "connected" });
+        } catch (err) {
+          console.error("Failed to get microphone:", err);
+          this.pushEvent("voice_connection_state", { state: "failed" });
+        }
+      };
+
+      this.createPeerConnection = (peerId, isInitiator) => {
+        if (this.peers[peerId]) {
+          this.peers[peerId].close();
+        }
+
+        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+        this.peers[peerId] = pc;
+
+        // Add local tracks
+        if (this.localStream) {
+          this.localStream.getTracks().forEach(track => {
+            pc.addTrack(track, this.localStream);
+          });
+        }
+
+        // Handle remote tracks
+        pc.ontrack = (event) => {
+          const remoteStream = event.streams[0];
+          if (!remoteStream) return;
+
+          // Create per-user gain node for volume control
+          if (!this.audioContext) this.audioContext = new AudioContext();
+          const source = this.audioContext.createMediaStreamSource(remoteStream);
+          const gainNode = this.audioContext.createGain();
+          this.gainNodes[peerId] = gainNode;
+
+          // Load saved volume
+          const savedVol = localStorage.getItem(`voice-vol-${peerId}`);
+          if (savedVol !== null) {
+            gainNode.gain.value = parseFloat(savedVol) / 100;
+          }
+
+          // Connect through gain to destination
+          source.connect(gainNode);
+          gainNode.connect(this.audioContext.destination);
+        };
+
+        // ICE candidate relay
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            this.pushEvent("webrtc_signal", {
+              to: String(peerId),
+              type: "ice",
+              data: JSON.stringify(event.candidate)
+            });
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+            this.removePeer(peerId);
+          }
+        };
+
+        // If initiator, create and send offer
+        if (isInitiator) {
+          pc.createOffer().then(offer => {
+            return pc.setLocalDescription(offer);
+          }).then(() => {
+            this.pushEvent("webrtc_signal", {
+              to: String(peerId),
+              type: "offer",
+              data: JSON.stringify(pc.localDescription)
+            });
+          }).catch(err => console.error("Offer error:", err));
+        }
+      };
+
+      this.handleSignal = (fromId, type, data) => {
+        const parsed = JSON.parse(data);
+
+        if (type === "offer") {
+          // Create peer connection as responder
+          this.createPeerConnection(fromId, false);
+          const pc = this.peers[fromId];
+          pc.setRemoteDescription(new RTCSessionDescription(parsed))
+            .then(() => pc.createAnswer())
+            .then(answer => pc.setLocalDescription(answer))
+            .then(() => {
+              this.pushEvent("webrtc_signal", {
+                to: String(fromId),
+                type: "answer",
+                data: JSON.stringify(pc.localDescription)
+              });
+            })
+            .catch(err => console.error("Answer error:", err));
+        } else if (type === "answer") {
+          const pc = this.peers[fromId];
+          if (pc) {
+            pc.setRemoteDescription(new RTCSessionDescription(parsed))
+              .catch(err => console.error("Set answer error:", err));
+          }
+        } else if (type === "ice") {
+          const pc = this.peers[fromId];
+          if (pc) {
+            pc.addIceCandidate(new RTCIceCandidate(parsed))
+              .catch(err => console.error("ICE error:", err));
+          }
+        }
+      };
+
+      this.removePeer = (peerId) => {
+        if (this.peers[peerId]) {
+          this.peers[peerId].close();
+          delete this.peers[peerId];
+        }
+        if (this.gainNodes[peerId]) {
+          delete this.gainNodes[peerId];
+        }
+      };
+
+      this.setMuted = (muted) => {
+        if (this.localStream) {
+          this.localStream.getAudioTracks().forEach(track => {
+            track.enabled = !muted;
+          });
+        }
+      };
+
+      // Expose for desktop bridge push-to-talk
+      window.__flintVoice = {
+        setMuted: (muted) => this.setMuted(muted),
+        isMuted: () => {
+          if (this.localStream) {
+            const track = this.localStream.getAudioTracks()[0];
+            return track ? !track.enabled : true;
+          }
+          return true;
+        },
+      };
+
+      this.setDeafened = (deafened) => {
+        // Mute all remote audio by setting gain to 0
+        Object.values(this.gainNodes).forEach(node => {
+          node.gain.value = deafened ? 0 : 1;
+        });
+      };
+
+      this.setUserVolume = (peerId, volume) => {
+        const node = this.gainNodes[peerId];
+        if (node) {
+          node.gain.value = volume / 100;
+        }
+        localStorage.setItem(`voice-vol-${peerId}`, volume);
+      };
+
+      this.stopVoice = () => {
+        // Close all peer connections
+        Object.keys(this.peers).forEach(id => this.removePeer(id));
+        this.peers = {};
+        this.gainNodes = {};
+
+        // Stop speaking detection
+        if (this.speakingInterval) {
+          clearInterval(this.speakingInterval);
+          this.speakingInterval = null;
+        }
+
+        // Stop local media tracks
+        if (this.localStream) {
+          this.localStream.getTracks().forEach(track => track.stop());
+          this.localStream = null;
+        }
+
+        // Close audio context
+        if (this.audioContext) {
+          this.audioContext.close().catch(() => {});
+          this.audioContext = null;
+          this.analyser = null;
+        }
+      };
+    },
+
+    destroyed() {
+      this.stopVoice();
+      delete window.__flintVoice;
+      window.removeEventListener("beforeunload", this._beforeUnload);
+    }
+  };
+
+  /**
+   * VoiceVolume hook - per-user volume slider that dispatches to VoiceChat
+   */
+  export const VoiceVolume = {
+    mounted() {
+      const userId = this.el.dataset.userId;
+      const slider = this.el.querySelector("input[type=range]");
+      if (!slider) return;
+
+      // Load saved volume
+      const saved = localStorage.getItem(`voice-vol-${userId}`);
+      if (saved !== null) slider.value = saved;
+
+      slider.addEventListener("input", () => {
+        window.dispatchEvent(new CustomEvent("voice-volume-change", {
+          detail: { userId: parseInt(userId), volume: parseInt(slider.value) }
+        }));
+      });
+    }
+  };
+
+  /**
+   * IdleDetect hook - detects user inactivity after 5 minutes
+   * and pushes idle/active events to the server.
+   */
+  export const IdleDetect = {
+    mounted() {
+      this.idle = false;
+      this.timeout = null;
+      const IDLE_MS = 5 * 60 * 1000; // 5 minutes
+
+      const resetTimer = () => {
+        if (this.idle) {
+          this.idle = false;
+          this.pushEvent("user_active", {});
+        }
+        clearTimeout(this.timeout);
+        this.timeout = setTimeout(() => {
+          this.idle = true;
+          this.pushEvent("user_idle", {});
+        }, IDLE_MS);
+      };
+
+      this._handlers = { mousemove: resetTimer, keydown: resetTimer, mousedown: resetTimer, touchstart: resetTimer };
+      for (const [evt, fn] of Object.entries(this._handlers)) {
+        document.addEventListener(evt, fn, { passive: true });
+      }
+
+      // Also go idle when tab is hidden
+      this._visChange = () => {
+        if (document.hidden) {
+          clearTimeout(this.timeout);
+          this.timeout = setTimeout(() => {
+            this.idle = true;
+            this.pushEvent("user_idle", {});
+          }, IDLE_MS);
+        } else {
+          resetTimer();
+        }
+      };
+      document.addEventListener("visibilitychange", this._visChange);
+
+      resetTimer();
+    },
+
+    destroyed() {
+      clearTimeout(this.timeout);
+      for (const [evt, fn] of Object.entries(this._handlers)) {
+        document.removeEventListener(evt, fn);
+      }
+      document.removeEventListener("visibilitychange", this._visChange);
+    }
+  };
+
+  /**
+   * BrowserNotify hook - requests Notification API permission and
+   * shows desktop notifications when tab is unfocused.
+   */
+  export const BrowserNotify = {
+    mounted() {
+      // Request permission on first interaction
+      this._requestOnce = () => {
+        if ("Notification" in window && Notification.permission === "default") {
+          Notification.requestPermission();
+        }
+        document.removeEventListener("click", this._requestOnce);
+      };
+      document.addEventListener("click", this._requestOnce, { once: true });
+
+      this.handleEvent("browser_notify", ({ title, body, is_mention }) => {
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        // Only show when tab is hidden or for mentions
+        if (!document.hidden && !is_mention) return;
+
+        const n = new Notification(title, {
+          body: body,
+          icon: "/favicon.ico",
+          tag: title, // dedupe per channel
+          silent: false
+        });
+
+        n.onclick = () => {
+          window.focus();
+          n.close();
+        };
+
+        setTimeout(() => n.close(), 5000);
+      });
+    },
+
+    destroyed() {
+      document.removeEventListener("click", this._requestOnce);
+    }
+  };
+</script>

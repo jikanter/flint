@@ -1,0 +1,43 @@
+<Layouts.app flash={@flash} current_scope={@current_scope}>
+  <div class="mx-auto max-w-sm">
+    <div class="text-center">
+      <.link href={~p"/"} class="inline-flex items-center gap-2 mb-4">
+        <span class="inline-block w-8 h-8 bg-flint-ember rounded-[50%_50%_50%_8px]"></span>
+        <span class="font-display text-2xl text-flint-text tracking-tight">Flint</span>
+      </.link>
+      <.header>
+        Create your account
+        <:subtitle>
+          Already registered?
+          <.link navigate={~p"/users/log-in"} class="font-semibold text-brand hover:underline">
+            Log in
+          </.link>
+          to your account now.
+        </:subtitle>
+      </.header>
+    </div>
+
+    <.form :let={f} for={@changeset} action={~p"/users/register"}>
+      <.input
+        field={f[:email]}
+        type="email"
+        label="Email"
+        autocomplete="email"
+        required
+        phx-mounted={JS.focus()}
+      />
+
+      <.input
+        field={f[:username]}
+        type="text"
+        label="Username"
+        autocomplete="username"
+        required
+      />
+
+      <.button phx-disable-with="Creating account..." class="btn btn-primary w-full">
+        Create an account
+      </.button>
+    </.form>
+  </div>
+</Layouts.app>
