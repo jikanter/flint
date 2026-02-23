@@ -5,6 +5,19 @@ defmodule ChatAppWeb.ChatLive do
   alias ChatApp.Chat.{Server, Channel, Message, Permissions}
   alias ChatAppWeb.Presence
 
+  @welcome_messages [
+    "Strike up something new.",
+    "Pull up a seat by the fire.",
+    "Ready to spark a conversation?",
+    "The fire's lit. Come say hey.",
+    "Good kindling starts here.",
+    "Stories start with a spark.",
+    "Warm hands, warm company.",
+    "Another log on the fire.",
+    "What are we building tonight?",
+    "The embers are glowing."
+  ]
+
   @impl true
   def mount(_params, _session, socket) do
     user = socket.assigns.current_scope.user
@@ -58,6 +71,13 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:emoji_name, "")
       |> assign(:edit_history_message_id, nil)
       |> assign(:edit_history_versions, [])
+      |> assign(:welcome_message, Enum.random(@welcome_messages))
+      |> assign(:channel_loading, false)
+      |> assign(:confirm_title, "Are you sure?")
+      |> assign(:confirm_message, "")
+      |> assign(:confirm_event, nil)
+      |> assign(:confirm_params, %{})
+      |> assign(:confirm_danger, false)
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -118,7 +138,11 @@ defmodule ChatAppWeb.ChatLive do
     socket =
       case params do
         %{"server_id" => server_id, "channel_id" => channel_id} ->
-          load_server_and_channel(socket, user, server_id, channel_id)
+          send(self(), {:load_channel_data, server_id, channel_id})
+
+          socket
+          |> assign(:channel_loading, true)
+          |> stream(:messages, [], reset: true)
 
         %{"server_id" => server_id} ->
           load_server_auto_channel(socket, user, server_id)
@@ -243,7 +267,8 @@ defmodule ChatAppWeb.ChatLive do
       first_text = Enum.find(channels, fn c -> c.type == "text" end)
 
       if first_text do
-        push_navigate(socket, to: ~p"/chat/servers/#{server.id}/channels/#{first_text.id}")
+        # Load the channel directly instead of push_navigate to avoid double navigation flash
+        load_server_and_channel(socket, user, server_id, first_text.id)
       else
         members = Chat.list_members(server.id)
         roles = Chat.list_roles(server.id)
@@ -505,6 +530,13 @@ defmodule ChatAppWeb.ChatLive do
 
   ## Emoji Reactions
 
+  def handle_event("toggle_reaction", %{"message-id" => "input", "emoji" => emoji}, socket) do
+    {:noreply,
+     socket
+     |> push_event("insert_emoji", %{emoji: emoji})
+     |> assign(:emoji_picker_message_id, nil)}
+  end
+
   def handle_event("toggle_reaction", %{"message-id" => message_id, "emoji" => emoji}, socket) do
     user = socket.assigns.current_scope.user
 
@@ -527,8 +559,24 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :emoji_picker_message_id, String.to_integer(message_id))}
   end
 
+  def handle_event("open_input_emoji_picker", _, socket) do
+    {:noreply, assign(socket, :emoji_picker_message_id, :input)}
+  end
+
   def handle_event("close_emoji_picker", _, socket) do
     {:noreply, assign(socket, :emoji_picker_message_id, nil)}
+  end
+
+  ## Confirmation Modal
+
+  def handle_event("request_confirm", params, socket) do
+    {:noreply,
+     socket
+     |> assign(:confirm_title, params["title"] || "Are you sure?")
+     |> assign(:confirm_message, params["message"] || "")
+     |> assign(:confirm_event, params["event"])
+     |> assign(:confirm_params, params["params"] || %{})
+     |> assign(:confirm_danger, params["danger"] == "true")}
   end
 
   ## Message Pinning
@@ -835,7 +883,7 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
-  def handle_event("kick_member", %{"membership-id" => membership_id}, socket) do
+  def handle_event("kick_member", %{"membership_id" => membership_id}, socket) do
     membership = socket.assigns.membership
 
     if has_permission?(membership, Permissions.manage_members()) do
@@ -968,7 +1016,7 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
-  def handle_event("ban_member", %{"membership-id" => membership_id}, socket) do
+  def handle_event("ban_member", %{"membership_id" => membership_id}, socket) do
     membership = socket.assigns.membership
     server = socket.assigns.server
 
@@ -1184,6 +1232,20 @@ defmodule ChatAppWeb.ChatLive do
 
   def handle_event("close_user_popover", _, socket) do
     {:noreply, assign(socket, :popover_user, nil)}
+  end
+
+  ## Deferred Channel Loading (skeleton screens)
+
+  @impl true
+  def handle_info({:load_channel_data, server_id, channel_id}, socket) do
+    user = socket.assigns.current_scope.user
+
+    socket =
+      socket
+      |> load_server_and_channel(user, server_id, channel_id)
+      |> assign(:channel_loading, false)
+
+    {:noreply, socket}
   end
 
   ## PubSub / Presence

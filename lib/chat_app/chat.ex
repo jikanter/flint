@@ -48,7 +48,7 @@ defmodule ChatApp.Chat do
     |> Ecto.Multi.insert(:owner_role, fn %{server: server} ->
       %Role{
         name: "owner",
-        color: "#f47fff",
+        color: "#E8613C",
         permissions: Permissions.defaults(:owner),
         position: 0,
         server_id: server.id
@@ -57,7 +57,7 @@ defmodule ChatApp.Chat do
     |> Ecto.Multi.insert(:admin_role, fn %{server: server} ->
       %Role{
         name: "admin",
-        color: "#5865f2",
+        color: "#D4A574",
         permissions: Permissions.defaults(:admin),
         position: 1,
         server_id: server.id
@@ -66,7 +66,7 @@ defmodule ChatApp.Chat do
     |> Ecto.Multi.insert(:member_role, fn %{server: server} ->
       %Role{
         name: "member",
-        color: "#dcddde",
+        color: "#F5EDE6",
         permissions: Permissions.defaults(:member),
         position: 2,
         server_id: server.id

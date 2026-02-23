@@ -52,7 +52,7 @@
 
       <%!-- Create server button --%>
       <button
-        phx-click={JS.show(to: "#create-server-modal")}
+        phx-click={show("#create-server-modal") |> JS.focus(to: "#server_name")}
         class="flex items-center justify-center w-12 h-12 rounded-full bg-flint-input text-flint-green hover:bg-flint-green hover:text-white hover:rounded-2xl transition-all duration-200"
         title="Add a Server"
       >
@@ -68,7 +68,7 @@
           <span class="flex-1 truncate">{@server.name}</span>
           <button
             :if={@membership && @membership.role.name == "owner"}
-            phx-click={JS.show(to: "#server-settings-modal") |> JS.push("open_settings")}
+            phx-click={show("#server-settings-modal") |> JS.push("open_settings")}
             class="text-flint-muted hover:text-flint-text"
             title="Server Settings"
           >
@@ -86,7 +86,7 @@
               </span>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={JS.show(to: "#create-channel-modal")}
+                phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                 class="text-flint-muted hover:text-flint-text"
                 title="Create Channel"
               >
@@ -185,9 +185,7 @@
                       <.icon name="hero-pencil-square" class="size-3" />
                     </button>
                     <button
-                      phx-click="delete_channel"
-                      phx-value-id={channel.id}
-                      data-confirm={"Delete ##{channel.name}?"}
+                      phx-click={JS.push("request_confirm", value: %{title: "Delete Channel", message: "Delete ##{channel.name}? This cannot be undone.", event: "delete_channel", params: %{id: channel.id}, danger: "true"}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Delete"
                     >
@@ -207,7 +205,7 @@
               </span>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={JS.show(to: "#create-channel-modal")}
+                phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                 class="text-flint-muted hover:text-flint-text"
                 title="Create Channel"
               >
@@ -429,13 +427,21 @@
               <span class="font-mono bg-flint-input px-2 py-1 rounded">
                 {@server.invite_code}
               </span>
+              <button
+                id="copy-invite-header"
+                phx-hook="CopyToClipboard"
+                data-copy-text={url(~p"/invite/#{@server.invite_code}")}
+                class="text-flint-muted hover:text-flint-ember transition-colors cursor-pointer"
+                title="Copy invite link"
+              >
+                <.icon name="hero-clipboard-document" class="size-4" />
+              </button>
             </div>
           <% end %>
 
           <button
             :if={@server}
-            phx-click="leave_server"
-            data-confirm="Are you sure you want to leave this server?"
+            phx-click={JS.push("request_confirm", value: %{title: "Leave Server", message: "Are you sure you want to leave this server?", event: "leave_server"}) |> show("#confirm-modal")}
             class="text-flint-muted hover:text-red-400 text-xs"
           >
             Leave
@@ -447,6 +453,23 @@
       <div class="flex-1 flex min-h-0">
         <%!-- Messages / Voice column --%>
         <div class="flex-1 flex flex-col min-w-0">
+          <%= if @channel_loading do %>
+            <%!-- Skeleton loading screen --%>
+            <div class="flex-1 overflow-y-auto p-4 space-y-4">
+              <%= for i <- 1..6 do %>
+                <div class="flex items-start gap-3 animate-pulse">
+                  <div class="skeleton w-10 h-10 rounded-full shrink-0"></div>
+                  <div class="flex-1 space-y-2">
+                    <div class="flex gap-2">
+                      <div class={"skeleton h-4 rounded #{if rem(i, 2) == 0, do: "w-24", else: "w-32"}"}></div>
+                      <div class="skeleton h-3 w-16 rounded"></div>
+                    </div>
+                    <div class={"skeleton h-4 rounded #{if rem(i, 3) == 0, do: "w-3/4", else: "w-1/2"}"}></div>
+                  </div>
+                </div>
+              <% end %>
+            </div>
+          <% else %>
           <%= if @channel.type == "voice" do %>
             <%!-- Voice channel view --%>
             <div class="flex-1 flex flex-col items-center justify-center px-4 py-8">
@@ -563,6 +586,7 @@
                 :for={{dom_id, message} <- @streams.messages}
                 id={dom_id}
                 tabindex="0"
+                phx-mounted={JS.transition({"opacity-0 translate-y-1", "opacity-100 translate-y-0"}, time: 150)}
                 class="flex items-start gap-3 py-1 hover:bg-flint-hover/30 focus:bg-flint-hover/30 focus:outline-none px-2 rounded group"
               >
                 <button
@@ -611,7 +635,7 @@
                       </svg>
                     </span>
                     <%!-- Action buttons (visible on hover) --%>
-                    <div class="ml-auto hidden group-hover:flex group-focus-within:flex items-center gap-1">
+                    <div class="ml-auto flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto items-center gap-1">
                       <button
                         :if={@membership}
                         phx-click="reply_to"
@@ -676,9 +700,7 @@
                       </button>
                       <button
                         :if={can_modify_message?(message, @current_scope.user, @membership)}
-                        phx-click="delete_message"
-                        phx-value-id={message.id}
-                        data-confirm="Delete this message?"
+                        phx-click={JS.push("request_confirm", value: %{title: "Delete Message", message: "Are you sure? This cannot be undone.", event: "delete_message", params: %{id: message.id}, danger: "true"}) |> show("#confirm-modal")}
                         class="text-flint-muted hover:text-red-400 p-2 md:p-1"
                         title="Delete"
                       >
@@ -803,6 +825,7 @@
                           <img
                             src={message.attachment_url}
                             alt={message.attachment_filename}
+                            loading="lazy"
                             class="max-w-full md:max-w-md max-h-80 rounded-lg cursor-pointer hover:opacity-90"
                             phx-click={JS.toggle(to: "#lightbox-#{message.id}")}
                           />
@@ -941,7 +964,9 @@
 
               <.form
                 for={@message_form}
+                id="message-form"
                 phx-submit="send_message"
+                phx-hook="InsertEmoji"
                 class="flex items-center bg-flint-input rounded-lg px-4"
               >
                 <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
@@ -958,6 +983,14 @@
                   phx-keydown="typing"
                   phx-throttle="2000"
                 />
+                <button
+                  type="button"
+                  phx-click="open_input_emoji_picker"
+                  class="text-flint-muted hover:text-flint-text ml-1 cursor-pointer"
+                  title="Insert emoji"
+                >
+                  <.icon name="hero-face-smile" class="size-5" />
+                </button>
                 <button type="submit" class="text-flint-muted hover:text-flint-text ml-2">
                   <.icon name="hero-paper-airplane" class="size-5" />
                 </button>
@@ -978,6 +1011,7 @@
                 </p>
               </div>
             </div>
+          <% end %>
           <% end %>
         </div>
 
@@ -1026,7 +1060,7 @@
                   >
                     <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold overflow-hidden">
                       <%= if member.user.avatar_url do %>
-                        <img src={member.user.avatar_url} class="w-full h-full object-cover" />
+                        <img src={member.user.avatar_url} loading="lazy" class="w-full h-full object-cover" />
                       <% else %>
                         {server_initial(member.user.username || member.user.email)}
                       <% end %>
@@ -1070,9 +1104,7 @@
                     </select>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="ban_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin."}
+                      phx-click={JS.push("request_confirm", value: %{title: "Ban Member", message: "Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin.", event: "ban_member", params: %{membership_id: member.id}, danger: "true"}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Ban"
                     >
@@ -1080,9 +1112,7 @@
                     </button>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="kick_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Kick #{member.user.username || member.user.email}?"}
+                      phx-click={JS.push("request_confirm", value: %{title: "Kick Member", message: "Kick #{member.user.username || member.user.email}?", event: "kick_member", params: %{membership_id: member.id}}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Kick"
                     >
@@ -1113,7 +1143,7 @@
                   >
                     <div class="w-8 h-8 rounded-full bg-flint-input flex items-center justify-center text-white text-xs font-bold overflow-hidden">
                       <%= if member.user.avatar_url do %>
-                        <img src={member.user.avatar_url} class="w-full h-full object-cover" />
+                        <img src={member.user.avatar_url} loading="lazy" class="w-full h-full object-cover" />
                       <% else %>
                         {server_initial(member.user.username || member.user.email)}
                       <% end %>
@@ -1156,9 +1186,7 @@
                     </select>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="ban_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin."}
+                      phx-click={JS.push("request_confirm", value: %{title: "Ban Member", message: "Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin.", event: "ban_member", params: %{membership_id: member.id}, danger: "true"}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Ban"
                     >
@@ -1166,9 +1194,7 @@
                     </button>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="kick_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Kick #{member.user.username || member.user.email}?"}
+                      phx-click={JS.push("request_confirm", value: %{title: "Kick Member", message: "Kick #{member.user.username || member.user.email}?", event: "kick_member", params: %{membership_id: member.id}}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Kick"
                     >
@@ -1289,7 +1315,7 @@
               </p>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={JS.show(to: "#create-channel-modal")}
+                phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                 class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80 text-sm"
               >
                 Create Channel
@@ -1301,12 +1327,12 @@
                 name="hero-chat-bubble-left-right"
                 class="size-16 text-flint-ember mx-auto mb-4"
               />
-              <p class="text-2xl mb-2 text-flint-text font-semibold">Welcome to ChatApp</p>
+              <p class="text-2xl mb-2 text-flint-text font-semibold font-display">{@welcome_message}</p>
               <p class="text-flint-muted mb-6">
                 Select a server from the sidebar or create a new one to get started.
               </p>
               <button
-                phx-click={JS.show(to: "#create-server-modal")}
+                phx-click={show("#create-server-modal") |> JS.focus(to: "#server_name")}
                 class="px-5 py-2.5 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
               >
                 Create a Server
@@ -1324,11 +1350,11 @@
   id="create-server-modal"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
-  phx-click-away={JS.hide(to: "#create-server-modal")}
+  phx-click-away={hide("#create-server-modal")}
 >
   <div
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
-    phx-click-away={JS.hide(to: "#create-server-modal")}
+    phx-click-away={hide("#create-server-modal")}
   >
     <h2 class="font-display text-xl font-bold text-flint-text mb-4">Create a Server</h2>
     <.form for={@server_form} phx-submit="create_server" class="space-y-4">
@@ -1343,13 +1369,14 @@
       <div class="flex justify-end gap-3">
         <button
           type="button"
-          phx-click={JS.hide(to: "#create-server-modal")}
+          phx-click={hide("#create-server-modal")}
           class="px-4 py-2 text-flint-text hover:underline"
         >
           Cancel
         </button>
         <button
           type="submit"
+          phx-disable-with="Creating..."
           class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
         >
           Create
@@ -1364,11 +1391,11 @@
   id="create-channel-modal"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
-  phx-click-away={JS.hide(to: "#create-channel-modal")}
+  phx-click-away={hide("#create-channel-modal")}
 >
   <div
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
-    phx-click-away={JS.hide(to: "#create-channel-modal")}
+    phx-click-away={hide("#create-channel-modal")}
   >
     <h2 class="font-display text-xl font-bold text-flint-text mb-4">Create a Channel</h2>
     <.form for={@channel_form} phx-submit="create_channel" class="space-y-4">
@@ -1390,13 +1417,14 @@
       <div class="flex justify-end gap-3">
         <button
           type="button"
-          phx-click={JS.hide(to: "#create-channel-modal")}
+          phx-click={hide("#create-channel-modal")}
           class="px-4 py-2 text-flint-text hover:underline"
         >
           Cancel
         </button>
         <button
           type="submit"
+          phx-disable-with="Creating..."
           class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
         >
           Create
@@ -1414,12 +1442,12 @@
 >
   <div
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-lg shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
-    phx-click-away={JS.hide(to: "#server-settings-modal")}
+    phx-click-away={hide("#server-settings-modal")}
   >
     <div class="flex items-center justify-between mb-6">
       <h2 class="font-display text-xl font-bold text-flint-text">Server Settings</h2>
       <button
-        phx-click={JS.hide(to: "#server-settings-modal")}
+        phx-click={hide("#server-settings-modal")}
         class="text-flint-muted hover:text-flint-text"
       >
         <.icon name="hero-x-mark" class="size-6" />
@@ -1439,6 +1467,7 @@
           />
           <button
             type="submit"
+            phx-disable-with="Saving..."
             class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
           >
             Save
@@ -1454,8 +1483,16 @@
             /invite/{@server.invite_code}
           </code>
           <button
-            phx-click="regenerate_invite"
-            data-confirm="Regenerate invite code? The old link will stop working."
+            id="copy-invite-settings"
+            phx-hook="CopyToClipboard"
+            data-copy-text={url(~p"/invite/#{@server.invite_code}")}
+            class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-ember rounded text-sm transition-colors cursor-pointer"
+            title="Copy invite link"
+          >
+            <.icon name="hero-clipboard-document" class="size-4 inline" /> Copy
+          </button>
+          <button
+            phx-click={JS.push("request_confirm", value: %{title: "Regenerate Invite", message: "Regenerate invite code? The old link will stop working.", event: "regenerate_invite"}) |> show("#confirm-modal")}
             class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-text rounded text-sm"
           >
             Regenerate
@@ -1483,7 +1520,7 @@
             </select>
             <button
               type="submit"
-              data-confirm="Transfer server ownership? You will lose owner permissions."
+              phx-disable-with="Transferring..."
               class="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
             >
               Transfer
@@ -1580,8 +1617,7 @@
       <div class="pt-4 border-t border-flint-input">
         <h3 class="text-sm font-semibold uppercase text-red-400 mb-2">Danger Zone</h3>
         <button
-          phx-click="delete_server"
-          data-confirm={"Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed."}
+          phx-click={JS.push("request_confirm", value: %{title: "Delete Server", message: "Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed.", event: "delete_server", danger: "true"}) |> show("#confirm-modal")}
           class="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
         >
           Delete Server
@@ -1590,6 +1626,16 @@
     <% end %>
   </div>
 </div>
+
+<%!-- Shared Confirmation Modal --%>
+<.confirm_modal
+  id="confirm-modal"
+  title={@confirm_title}
+  message={@confirm_message}
+  confirm_event={@confirm_event}
+  confirm_params={@confirm_params}
+  danger={@confirm_danger}
+/>
 
 <%!-- User Profile Popover --%>
 <%= if @popover_user do %>
@@ -1909,6 +1955,48 @@
 <% end %>
 
 <script type="text/javascript">
+  /**
+   * InsertEmoji hook — listens for insert_emoji push events
+   * and appends emoji text to the message input.
+   */
+  export const InsertEmoji = {
+    mounted() {
+      this.handleEvent("insert_emoji", ({emoji}) => {
+        const input = this.el.querySelector("input[name='message[content]']");
+        if (input) {
+          const start = input.selectionStart || input.value.length;
+          const end = input.selectionEnd || input.value.length;
+          const before = input.value.substring(0, start);
+          const after = input.value.substring(end);
+          input.value = before + emoji + after;
+          input.focus();
+          const newPos = start + emoji.length;
+          input.setSelectionRange(newPos, newPos);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+    }
+  };
+
+  /**
+   * CopyToClipboard hook — copies data-copy-text to clipboard on click
+   * with "Copied!" feedback.
+   */
+  export const CopyToClipboard = {
+    mounted() {
+      this.el.addEventListener("click", () => {
+        const text = this.el.dataset.copyText;
+        if (text && navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => {
+            const original = this.el.innerHTML;
+            this.el.textContent = "Copied!";
+            setTimeout(() => { this.el.innerHTML = original; }, 2000);
+          });
+        }
+      });
+    }
+  };
+
   /**
    * @type {import("phoenix_live_view").ViewHook}
    */

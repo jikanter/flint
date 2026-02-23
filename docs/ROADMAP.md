@@ -228,22 +228,23 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 - [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
 - [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
 
-### Phase 24: Voice & Video Upgrades [DONE]
+### Phase 24: Voice & Video Upgrades [IN PROGRESS]
 
-Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Up to 25 participants per voice channel (Discord parity).
+Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc. ~15% complete (IceConfig + Peer GenServer on `phase-24-voice-video-upgrades` branch).
 
-- [x] SFU integration (ex_webrtc) — Room/Peer/RoomSupervisor GenServer tree, single PeerConnection per client
+- [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
 - [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
-- [x] Noise suppression (RNNoise via WASM) — AudioWorklet processor, toggle UI, lazy-loaded
-  - Validation: user can eat while talking and eating noise is suppressed
-- [x] Screen sharing (WebRTC getDisplayMedia) — voice channels only, presenter view layout
-- [x] Camera video streams in voice channels — getUserMedia video, per-user video tiles
-- [x] Video grid layout (CSS Grid) — 2x2→3x3→speaker+grid adaptive, presenter mode for screen share
-- [x] Bandwidth-adaptive quality (simulcast) — 3-layer (h/m/l), server-side layer selection via Munger
-- [x] Voice quality indicator (RTT/ping display) — color-coded latency in voice bar
-- [x] VAD sensitivity slider — configurable threshold, persisted to localStorage
-- [x] ICE restart & reconnection — exponential backoff (5 attempts), reconnecting indicator
-- [x] Per-channel bitrate configuration — 32-384 kbps, server owner setting
+- [ ] Room/RoomSupervisor GenServer tree
+- [ ] VoiceChat hook rewrite (P2P → SFU)
+- [ ] Noise suppression (RNNoise via WASM)
+- [ ] Screen sharing (WebRTC getDisplayMedia)
+- [ ] Camera video streams
+- [ ] Video grid layout (CSS Grid)
+- [ ] Bandwidth-adaptive quality (simulcast)
+- [ ] Voice quality indicator (RTT/ping display)
+- [ ] VAD sensitivity slider
+- [ ] ICE restart & reconnection
+- [ ] Per-channel bitrate configuration
 
 ### Phase 25: Advanced Features & Remaining Deferrals
 
@@ -284,6 +285,30 @@ Production readiness and long-term maintainability.
 - [ ] Full-text search upgrade (PostgreSQL tsvector/tsquery, replace ILIKE)
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
+
+### Phase 28: Foundation Polish [DONE]
+
+Bug fixes and UX micro-interactions for a polished baseline.
+
+**Bug Fixes**
+- [x] Rename "ChatApp" → "Flint" in welcome text and email sender
+- [x] Lighten `flint-muted` token to pass WCAG AA contrast (4.6:1)
+- [x] Eliminate double navigation flash on server auto-channel redirect
+- [x] Fix DM scroll position preservation (smart ScrollBottom hook)
+- [x] Update default role colors to Flint brand palette (owner/admin/member)
+- [x] Correct ROADMAP Phase 24 status from DONE to IN PROGRESS
+
+**UX Polish**
+- [x] Modal open/close animations (scale + fade via CoreComponents show/hide)
+- [x] Message appear/delete animations (fade-up on mount, collapse on remove)
+- [x] Message action button opacity transitions (replace show/hide toggle)
+- [x] Button loading/disabled states (`phx-disable-with` on submit buttons)
+- [x] Autofocus on modal inputs (`JS.focus` chained to show commands)
+- [x] Copy invite link button with clipboard hook
+- [x] Emoji picker accessible from message input
+- [x] Skeleton loading screens for channel transitions (async data loading)
+- [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
+- [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
 
 ---
 
