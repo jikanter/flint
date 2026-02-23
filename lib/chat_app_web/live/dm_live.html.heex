@@ -428,13 +428,24 @@
   export const ScrollBottom = {
     mounted() {
       this.el.scrollTop = this.el.scrollHeight;
+      this._prevScrollHeight = this.el.scrollHeight;
       this.observer = new MutationObserver(() => {
-        this.el.scrollTop = this.el.scrollHeight;
+        const el = this.el;
+        const oldScrollHeight = this._prevScrollHeight;
+        const newScrollHeight = el.scrollHeight;
+        const wasNearBottom = (el.scrollTop + el.clientHeight) >= (oldScrollHeight - 50);
+        if (wasNearBottom) {
+          el.scrollTop = newScrollHeight;
+        } else {
+          el.scrollTop += (newScrollHeight - oldScrollHeight);
+        }
+        this._prevScrollHeight = newScrollHeight;
       });
       this.observer.observe(this.el, { childList: true, subtree: true });
     },
     updated() {
       this.el.scrollTop = this.el.scrollHeight;
+      this._prevScrollHeight = this.el.scrollHeight;
     },
     destroyed() {
       if (this.observer) this.observer.disconnect();
