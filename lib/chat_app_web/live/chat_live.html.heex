@@ -52,7 +52,7 @@
 
       <%!-- Create server button --%>
       <button
-        phx-click={JS.show(to: "#create-server-modal")}
+        phx-click={show("#create-server-modal")}
         class="flex items-center justify-center w-12 h-12 rounded-full bg-flint-input text-flint-green hover:bg-flint-green hover:text-white hover:rounded-2xl transition-all duration-200"
         title="Add a Server"
       >
@@ -68,7 +68,7 @@
           <span class="flex-1 truncate">{@server.name}</span>
           <button
             :if={@membership && @membership.role.name == "owner"}
-            phx-click={JS.show(to: "#server-settings-modal") |> JS.push("open_settings")}
+            phx-click={show("#server-settings-modal") |> JS.push("open_settings")}
             class="text-flint-muted hover:text-flint-text"
             title="Server Settings"
           >
@@ -86,7 +86,7 @@
               </span>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={JS.show(to: "#create-channel-modal")}
+                phx-click={show("#create-channel-modal")}
                 class="text-flint-muted hover:text-flint-text"
                 title="Create Channel"
               >
@@ -207,7 +207,7 @@
               </span>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={JS.show(to: "#create-channel-modal")}
+                phx-click={show("#create-channel-modal")}
                 class="text-flint-muted hover:text-flint-text"
                 title="Create Channel"
               >
@@ -563,6 +563,7 @@
                 :for={{dom_id, message} <- @streams.messages}
                 id={dom_id}
                 tabindex="0"
+                phx-mounted={JS.transition({"opacity-0 translate-y-1", "opacity-100 translate-y-0"}, time: 150)}
                 class="flex items-start gap-3 py-1 hover:bg-flint-hover/30 focus:bg-flint-hover/30 focus:outline-none px-2 rounded group"
               >
                 <button
@@ -611,7 +612,7 @@
                       </svg>
                     </span>
                     <%!-- Action buttons (visible on hover) --%>
-                    <div class="ml-auto hidden group-hover:flex group-focus-within:flex items-center gap-1">
+                    <div class="ml-auto flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-100 pointer-events-none group-hover:pointer-events-auto group-focus-within:pointer-events-auto items-center gap-1">
                       <button
                         :if={@membership}
                         phx-click="reply_to"
@@ -1289,7 +1290,7 @@
               </p>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={JS.show(to: "#create-channel-modal")}
+                phx-click={show("#create-channel-modal")}
                 class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80 text-sm"
               >
                 Create Channel
@@ -1306,7 +1307,7 @@
                 Select a server from the sidebar or create a new one to get started.
               </p>
               <button
-                phx-click={JS.show(to: "#create-server-modal")}
+                phx-click={show("#create-server-modal")}
                 class="px-5 py-2.5 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
               >
                 Create a Server
@@ -1324,11 +1325,11 @@
   id="create-server-modal"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
-  phx-click-away={JS.hide(to: "#create-server-modal")}
+  phx-click-away={hide("#create-server-modal")}
 >
   <div
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
-    phx-click-away={JS.hide(to: "#create-server-modal")}
+    phx-click-away={hide("#create-server-modal")}
   >
     <h2 class="font-display text-xl font-bold text-flint-text mb-4">Create a Server</h2>
     <.form for={@server_form} phx-submit="create_server" class="space-y-4">
@@ -1343,7 +1344,7 @@
       <div class="flex justify-end gap-3">
         <button
           type="button"
-          phx-click={JS.hide(to: "#create-server-modal")}
+          phx-click={hide("#create-server-modal")}
           class="px-4 py-2 text-flint-text hover:underline"
         >
           Cancel
@@ -1364,11 +1365,11 @@
   id="create-channel-modal"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
-  phx-click-away={JS.hide(to: "#create-channel-modal")}
+  phx-click-away={hide("#create-channel-modal")}
 >
   <div
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
-    phx-click-away={JS.hide(to: "#create-channel-modal")}
+    phx-click-away={hide("#create-channel-modal")}
   >
     <h2 class="font-display text-xl font-bold text-flint-text mb-4">Create a Channel</h2>
     <.form for={@channel_form} phx-submit="create_channel" class="space-y-4">
@@ -1390,7 +1391,7 @@
       <div class="flex justify-end gap-3">
         <button
           type="button"
-          phx-click={JS.hide(to: "#create-channel-modal")}
+          phx-click={hide("#create-channel-modal")}
           class="px-4 py-2 text-flint-text hover:underline"
         >
           Cancel
@@ -1414,12 +1415,12 @@
 >
   <div
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-lg shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
-    phx-click-away={JS.hide(to: "#server-settings-modal")}
+    phx-click-away={hide("#server-settings-modal")}
   >
     <div class="flex items-center justify-between mb-6">
       <h2 class="font-display text-xl font-bold text-flint-text">Server Settings</h2>
       <button
-        phx-click={JS.hide(to: "#server-settings-modal")}
+        phx-click={hide("#server-settings-modal")}
         class="text-flint-muted hover:text-flint-text"
       >
         <.icon name="hero-x-mark" class="size-6" />
