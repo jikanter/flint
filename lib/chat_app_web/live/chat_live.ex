@@ -72,6 +72,7 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:edit_history_message_id, nil)
       |> assign(:edit_history_versions, [])
       |> assign(:welcome_message, Enum.random(@welcome_messages))
+      |> assign(:channel_loading, false)
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -132,7 +133,11 @@ defmodule ChatAppWeb.ChatLive do
     socket =
       case params do
         %{"server_id" => server_id, "channel_id" => channel_id} ->
-          load_server_and_channel(socket, user, server_id, channel_id)
+          send(self(), {:load_channel_data, server_id, channel_id})
+
+          socket
+          |> assign(:channel_loading, true)
+          |> stream(:messages, [], reset: true)
 
         %{"server_id" => server_id} ->
           load_server_auto_channel(socket, user, server_id)
@@ -1210,6 +1215,20 @@ defmodule ChatAppWeb.ChatLive do
 
   def handle_event("close_user_popover", _, socket) do
     {:noreply, assign(socket, :popover_user, nil)}
+  end
+
+  ## Deferred Channel Loading (skeleton screens)
+
+  @impl true
+  def handle_info({:load_channel_data, server_id, channel_id}, socket) do
+    user = socket.assigns.current_scope.user
+
+    socket =
+      socket
+      |> load_server_and_channel(user, server_id, channel_id)
+      |> assign(:channel_loading, false)
+
+    {:noreply, socket}
   end
 
   ## PubSub / Presence
