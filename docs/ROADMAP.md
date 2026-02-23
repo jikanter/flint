@@ -2,7 +2,7 @@
 
 ## Discord Clone - Phoenix 1.8 / LiveView
 
-**Last updated:** 2026-02-22
+**Last updated:** 2026-02-23
 
 ---
 
@@ -285,6 +285,12 @@ Production readiness and long-term maintainability.
 - [ ] Full-text search upgrade (PostgreSQL tsvector/tsquery, replace ILIKE)
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
+- [ ] Fix user link branding (still blurple)
+- [ ] Fix chat box - text does not disappear after hitting enter or send.
+- [ ] Fix @mentions - not clickable
+- [ ] Fix image upload - not uploading
+- [ ] Write some tests to validate that voice data is getting through when a user tests it
+- [ ] Active "talking" indicator
 
 ### Phase 28: Foundation Polish [DONE]
 
