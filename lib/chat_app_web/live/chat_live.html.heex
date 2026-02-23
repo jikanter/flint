@@ -52,7 +52,7 @@
 
       <%!-- Create server button --%>
       <button
-        phx-click={show("#create-server-modal")}
+        phx-click={show("#create-server-modal") |> JS.focus(to: "#server_name")}
         class="flex items-center justify-center w-12 h-12 rounded-full bg-flint-input text-flint-green hover:bg-flint-green hover:text-white hover:rounded-2xl transition-all duration-200"
         title="Add a Server"
       >
@@ -86,7 +86,7 @@
               </span>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={show("#create-channel-modal")}
+                phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                 class="text-flint-muted hover:text-flint-text"
                 title="Create Channel"
               >
@@ -207,7 +207,7 @@
               </span>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={show("#create-channel-modal")}
+                phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                 class="text-flint-muted hover:text-flint-text"
                 title="Create Channel"
               >
@@ -429,6 +429,15 @@
               <span class="font-mono bg-flint-input px-2 py-1 rounded">
                 {@server.invite_code}
               </span>
+              <button
+                id="copy-invite-header"
+                phx-hook="CopyToClipboard"
+                data-copy-text={url(~p"/invite/#{@server.invite_code}")}
+                class="text-flint-muted hover:text-flint-ember transition-colors cursor-pointer"
+                title="Copy invite link"
+              >
+                <.icon name="hero-clipboard-document" class="size-4" />
+              </button>
             </div>
           <% end %>
 
@@ -1290,7 +1299,7 @@
               </p>
               <button
                 :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
-                phx-click={show("#create-channel-modal")}
+                phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                 class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80 text-sm"
               >
                 Create Channel
@@ -1307,7 +1316,7 @@
                 Select a server from the sidebar or create a new one to get started.
               </p>
               <button
-                phx-click={show("#create-server-modal")}
+                phx-click={show("#create-server-modal") |> JS.focus(to: "#server_name")}
                 class="px-5 py-2.5 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
               >
                 Create a Server
@@ -1351,6 +1360,7 @@
         </button>
         <button
           type="submit"
+          phx-disable-with="Creating..."
           class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
         >
           Create
@@ -1398,6 +1408,7 @@
         </button>
         <button
           type="submit"
+          phx-disable-with="Creating..."
           class="px-4 py-2 bg-flint-ember text-white rounded hover:bg-flint-ember/80"
         >
           Create
@@ -1440,6 +1451,7 @@
           />
           <button
             type="submit"
+            phx-disable-with="Saving..."
             class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
           >
             Save
@@ -1454,6 +1466,15 @@
           <code class="flex-1 bg-flint-input text-flint-text px-3 py-2 rounded text-sm font-mono">
             /invite/{@server.invite_code}
           </code>
+          <button
+            id="copy-invite-settings"
+            phx-hook="CopyToClipboard"
+            data-copy-text={url(~p"/invite/#{@server.invite_code}")}
+            class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-ember rounded text-sm transition-colors cursor-pointer"
+            title="Copy invite link"
+          >
+            <.icon name="hero-clipboard-document" class="size-4 inline" /> Copy
+          </button>
           <button
             phx-click="regenerate_invite"
             data-confirm="Regenerate invite code? The old link will stop working."
@@ -1485,6 +1506,7 @@
             <button
               type="submit"
               data-confirm="Transfer server ownership? You will lose owner permissions."
+              phx-disable-with="Transferring..."
               class="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
             >
               Transfer
@@ -1910,6 +1932,25 @@
 <% end %>
 
 <script type="text/javascript">
+  /**
+   * CopyToClipboard hook — copies data-copy-text to clipboard on click
+   * with "Copied!" feedback.
+   */
+  export const CopyToClipboard = {
+    mounted() {
+      this.el.addEventListener("click", () => {
+        const text = this.el.dataset.copyText;
+        if (text && navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => {
+            const original = this.el.innerHTML;
+            this.el.textContent = "Copied!";
+            setTimeout(() => { this.el.innerHTML = original; }, 2000);
+          });
+        }
+      });
+    }
+  };
+
   /**
    * @type {import("phoenix_live_view").ViewHook}
    */
