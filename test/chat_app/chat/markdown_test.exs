@@ -51,5 +51,85 @@ defmodule ChatApp.Chat.MarkdownTest do
     test "preserves plain text" do
       assert Markdown.render("hello world") =~ "hello world"
     end
+
+    test "renders lists" do
+      result = Markdown.render("- item one\n- item two")
+      assert result =~ "<ul>"
+      assert result =~ "<li>"
+      assert result =~ "item one"
+    end
+
+    test "allows br tags" do
+      result = Markdown.render("line one  \nline two")
+      assert result =~ "line one"
+      assert result =~ "line two"
+    end
+  end
+
+  describe "render_with_emojis/2" do
+    test "replaces :name: with emoji img tags" do
+      emojis = [%{name: "fire", image_path: "/uploads/emoji/fire.png"}]
+      result = Markdown.render_with_emojis("hello :fire: world", emojis)
+
+      assert result =~ ~s(<img src="/uploads/emoji/fire.png")
+      assert result =~ ~s(alt=":fire:")
+      assert result =~ "hello"
+      assert result =~ "world"
+    end
+
+    test "replaces multiple different emojis" do
+      emojis = [
+        %{name: "fire", image_path: "/uploads/emoji/fire.png"},
+        %{name: "wave", image_path: "/uploads/emoji/wave.png"}
+      ]
+
+      result = Markdown.render_with_emojis(":fire: and :wave:", emojis)
+      assert result =~ ~s(src="/uploads/emoji/fire.png")
+      assert result =~ ~s(src="/uploads/emoji/wave.png")
+    end
+
+    test "replaces same emoji used multiple times" do
+      emojis = [%{name: "star", image_path: "/uploads/emoji/star.png"}]
+      result = Markdown.render_with_emojis(":star: :star: :star:", emojis)
+
+      count =
+        result
+        |> String.split(~s(src="/uploads/emoji/star.png"))
+        |> length()
+        |> Kernel.-(1)
+
+      assert count == 3
+    end
+
+    test "does not replace unknown emoji names" do
+      emojis = [%{name: "fire", image_path: "/uploads/emoji/fire.png"}]
+      result = Markdown.render_with_emojis("hello :unknown: world", emojis)
+
+      refute result =~ "<img"
+      assert result =~ ":unknown:"
+    end
+
+    test "works with empty emoji list" do
+      result = Markdown.render_with_emojis("hello :fire: world", [])
+      assert result =~ ":fire:"
+      refute result =~ "<img"
+    end
+
+    test "combines markdown and emoji rendering" do
+      emojis = [%{name: "fire", image_path: "/uploads/emoji/fire.png"}]
+      result = Markdown.render_with_emojis("**bold** :fire:", emojis)
+
+      assert result =~ "<strong>bold</strong>"
+      assert result =~ ~s(<img src="/uploads/emoji/fire.png")
+    end
+
+    test "emoji img tags have proper css classes" do
+      emojis = [%{name: "test", image_path: "/img.png"}]
+      result = Markdown.render_with_emojis(":test:", emojis)
+
+      assert result =~ "inline-block"
+      assert result =~ "w-5"
+      assert result =~ "h-5"
+    end
   end
 end
