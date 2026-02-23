@@ -13,6 +13,8 @@ defmodule ChatApp.Application do
       {DNSCluster, query: Application.get_env(:chat_app, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: ChatApp.PubSub},
       ChatAppWeb.Presence,
+      {Registry, keys: :unique, name: ChatApp.Voice.RoomRegistry},
+      ChatApp.Voice.RoomSupervisor,
       # Start to serve requests, typically the last entry
       ChatAppWeb.Endpoint
     ]
