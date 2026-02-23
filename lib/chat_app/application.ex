@@ -14,6 +14,8 @@ defmodule ChatApp.Application do
       {Phoenix.PubSub, name: ChatApp.PubSub},
       {Task.Supervisor, name: ChatApp.TaskSupervisor},
       ChatAppWeb.Presence,
+      {Registry, keys: :unique, name: ChatApp.Voice.RoomRegistry},
+      ChatApp.Voice.RoomSupervisor,
       # Start to serve requests, typically the last entry
       ChatAppWeb.Endpoint
     ]

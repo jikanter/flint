@@ -286,7 +286,7 @@
               {if(vc_name, do: vc_name.name, else: "Voice")}
             </span>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex items-center gap-1 flex-wrap">
             <button
               phx-click="leave_voice"
               class="flex items-center justify-center w-8 h-8 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/40"
@@ -324,6 +324,56 @@
                 class="size-4"
               />
             </button>
+            <button
+              id="toggle-camera"
+              phx-click={JS.dispatch("voice-toggle-camera", to: "#voice-chat-hook")}
+              class={"flex items-center justify-center w-8 h-8 rounded-full " <>
+                if(@camera_enabled,
+                  do: "bg-flint-ember text-white",
+                  else: "bg-flint-input text-flint-muted hover:text-flint-text"
+                )}
+              title={if(@camera_enabled, do: "Stop camera", else: "Start camera")}
+            >
+              <.icon name="hero-video-camera" class="size-4" />
+            </button>
+            <button
+              id="toggle-screen-share"
+              phx-click={JS.dispatch("voice-toggle-screen", to: "#voice-chat-hook")}
+              class={"flex items-center justify-center w-8 h-8 rounded-full " <>
+                if(@screen_sharing,
+                  do: "bg-flint-ember text-white",
+                  else: "bg-flint-input text-flint-muted hover:text-flint-text"
+                )}
+              title={if(@screen_sharing, do: "Stop sharing", else: "Share screen")}
+            >
+              <.icon name="hero-computer-desktop" class="size-4" />
+            </button>
+            <button
+              id="toggle-noise-suppression"
+              phx-click={JS.dispatch("voice-toggle-ns", to: "#voice-chat-hook")}
+              class="flex items-center justify-center w-8 h-8 rounded-full bg-flint-input text-flint-muted hover:text-flint-text"
+              title="Toggle noise suppression"
+            >
+              <.icon name="hero-speaker-wave" class="size-4" />
+            </button>
+          </div>
+          <div class="flex items-center gap-2 mt-1">
+            <div :if={@voice_ping} class="flex items-center gap-1 text-xs">
+              <span class={"font-mono " <>
+                cond do
+                  @voice_ping < 80 -> "text-flint-green"
+                  @voice_ping < 150 -> "text-yellow-400"
+                  true -> "text-red-400"
+                end}>
+                {@voice_ping} ms
+              </span>
+            </div>
+            <div
+              :if={@voice_connection_state == "reconnecting"}
+              class="flex items-center gap-1 text-xs text-yellow-400 animate-pulse"
+            >
+              <.icon name="hero-arrow-path" class="size-3 animate-spin" /> Reconnecting...
+            </div>
           </div>
         </div>
 
@@ -472,7 +522,7 @@
           <% else %>
           <%= if @channel.type == "voice" do %>
             <%!-- Voice channel view --%>
-            <div class="flex-1 flex flex-col items-center justify-center px-4 py-8">
+            <div class="flex-1 flex flex-col px-4 py-4 min-h-0">
               <div id="voice-chat-hook" phx-hook="VoiceChat" class="hidden" />
               <.icon name="hero-speaker-wave" class="size-12 text-flint-muted mb-4" />
               <h2 class="font-display text-xl font-semibold text-flint-text mb-2">
@@ -486,72 +536,185 @@
                 <% end %>
               </p>
 
-              <%!-- Connected users grid --%>
+              <%!-- Header --%>
+              <div class="text-center mb-4 shrink-0">
+                <h2 class="text-xl font-semibold text-flint-text font-display">
+                  {@channel.name}
+                </h2>
+                <p class="text-flint-muted text-sm">
+                  <%= if @voice_channel_id == @channel.id do %>
+                    You are connected to voice
+                  <% else %>
+                    Click below to join the voice channel
+                  <% end %>
+                </p>
+              </div>
+
+              <%!-- Video grid / User tiles --%>
               <% vc_users_main = Map.get(@voice_users, @channel.id, []) %>
-              <%= if vc_users_main != [] do %>
-                <div class="flex flex-wrap justify-center gap-6 mb-8">
-                  <%= for vu <- vc_users_main do %>
-                    <div class="flex flex-col items-center gap-2">
-                      <div class={"w-16 h-16 rounded-full bg-flint-ember flex items-center justify-center text-white text-xl font-bold overflow-hidden transition-all " <>
-                        if(vu[:speaking], do: "ring-3 ring-flint-green voice-speaking-pulse", else: "")}>
-                        <%= if vu[:avatar_url] do %>
-                          <img src={vu.avatar_url} class="w-full h-full object-cover" />
-                        <% else %>
-                          {server_initial(vu.username || "?")}
-                        <% end %>
-                      </div>
-                      <div class="flex items-center gap-1 text-sm text-flint-text">
-                        <span>{vu.username}</span>
-                        <.icon
+              <% any_screen_sharing = Enum.any?(vc_users_main, fn u -> u[:screen_sharing] end) %>
+
+              <div class="flex-1 min-h-0 overflow-auto">
+                <%= if any_screen_sharing do %>
+                  <%!-- Presenter view: screen share + sidebar tiles --%>
+                  <div class="flex h-full gap-2">
+                    <div class="flex-1">
+                      <video
+                        id="screen-share-view"
+                        autoplay
+                        playsinline
+                        class="w-full h-full object-contain rounded-xl bg-black"
+                      />
+                    </div>
+                    <div class="w-48 flex flex-col gap-2 overflow-y-auto">
+                      <%= for vu <- vc_users_main do %>
+                        <div
+                          id={"presenter-tile-#{vu.user_id}"}
+                          class="bg-flint-server rounded-lg p-2 flex items-center gap-2"
+                        >
+                          <div class={"w-8 h-8 rounded-full bg-flint-channel flex items-center justify-center text-sm font-bold overflow-hidden " <>
+                            if(vu[:speaking], do: "ring-2 ring-flint-green", else: "")}>
+                            <%= if vu[:avatar_url] do %>
+                              <img
+                                src={vu.avatar_url}
+                                class="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            <% else %>
+                              {server_initial(vu.username || "?")}
+                            <% end %>
+                          </div>
+                          <span class="text-xs text-flint-muted truncate">{vu.username}</span>
+                        </div>
+                      <% end %>
+                    </div>
+                  </div>
+                <% else %>
+                  <%!-- Normal grid view --%>
+                  <div
+                    id="voice-video-grid"
+                    class="grid gap-3 p-2 h-full place-items-center"
+                    style={video_grid_style(length(vc_users_main))}
+                  >
+                    <%= for vu <- vc_users_main do %>
+                      <div
+                        id={"video-tile-#{vu.user_id}"}
+                        class="relative bg-flint-server rounded-xl overflow-hidden flex items-center justify-center w-full aspect-video max-w-xs"
+                      >
+                        <%!-- Video element (hidden when no video) --%>
+                        <video
+                          id={"video-#{vu.user_id}"}
+                          autoplay
+                          playsinline
+                          muted
+                          class="w-full h-full object-cover hidden"
+                        />
+                        <%!-- Avatar fallback (shown when no video) --%>
+                        <div class="flex flex-col items-center gap-2 p-4">
+                          <div class={"w-16 h-16 rounded-full bg-flint-channel flex items-center justify-center text-2xl font-bold overflow-hidden " <>
+                            if(vu[:speaking], do: "ring-3 ring-flint-green voice-speaking-pulse", else: "")}>
+                            <%= if vu[:avatar_url] do %>
+                              <img
+                                src={vu.avatar_url}
+                                class="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            <% else %>
+                              {server_initial(vu.username || "?")}
+                            <% end %>
+                          </div>
+                          <span class="text-sm text-flint-muted">{vu.username}</span>
+                        </div>
+                        <%!-- Mute indicator overlay --%>
+                        <div
                           :if={vu[:muted]}
-                          name="hero-microphone"
-                          class="size-3.5 text-red-400"
-                        />
-                        <.icon
-                          :if={vu[:deafened]}
-                          name="hero-speaker-x-mark"
-                          class="size-3.5 text-red-400"
-                        />
+                          class="absolute bottom-2 right-2 bg-red-500/80 rounded-full p-1"
+                        >
+                          <.icon name="hero-microphone" class="size-3.5 text-white" />
+                        </div>
                       </div>
-                      <%!-- Volume slider for other users --%>
-                      <%= if @voice_channel_id == @channel.id && vu.user_id != @current_scope.user.id do %>
+                    <% end %>
+                  </div>
+
+                  <%!-- Volume sliders (when connected) --%>
+                  <%= if @voice_channel_id == @channel.id do %>
+                    <div class="flex flex-wrap justify-center gap-4 mt-4">
+                      <%= for vu <- vc_users_main, vu.user_id != @current_scope.user.id do %>
                         <div
                           id={"vol-#{vu.user_id}"}
                           phx-hook="VoiceVolume"
                           data-user-id={vu.user_id}
-                          class="w-24"
+                          class="flex items-center gap-2"
                         >
+                          <span class="text-xs text-flint-muted">{vu.username}</span>
                           <input
                             type="range"
                             min="0"
                             max="200"
                             value="100"
-                            class="w-full h-1 bg-flint-input rounded-lg appearance-none cursor-pointer accent-flint-ember"
+                            class="w-20 h-1 bg-flint-input rounded-lg appearance-none cursor-pointer accent-flint-ember"
                           />
                         </div>
                       <% end %>
                     </div>
+
+                    <%!-- VAD sensitivity slider --%>
+                    <div class="flex items-center justify-center gap-2 mt-3">
+                      <span class="text-xs text-flint-muted">Mic Sensitivity</span>
+                      <input
+                        type="range"
+                        id="vad-sensitivity"
+                        min="5"
+                        max="50"
+                        value="15"
+                        class="w-24 h-1 bg-flint-input rounded-lg appearance-none cursor-pointer accent-flint-ember"
+                        phx-hook="VadSensitivity"
+                      />
+                    </div>
+
+                    <%!-- Bitrate config (admin/owner only) --%>
+                    <div
+                      :if={
+                        has_permission_for?(
+                          @membership,
+                          ChatApp.Chat.Permissions.manage_channels()
+                        )
+                      }
+                      class="flex items-center justify-center gap-2 mt-3"
+                    >
+                      <span class="text-xs text-flint-muted">Bitrate</span>
+                      <select
+                        phx-change="update_channel_bitrate"
+                        class="bg-flint-input text-flint-text text-xs rounded px-2 py-1 border-none focus:ring-1 focus:ring-flint-ember"
+                      >
+                        <%= for br <- [32, 64, 96, 128, 192, 256, 384] do %>
+                          <option value={br} selected={@channel.bitrate == br}>{br} kbps</option>
+                        <% end %>
+                      </select>
+                    </div>
                   <% end %>
-                </div>
-              <% end %>
+                <% end %>
+              </div>
 
               <%!-- Join / Disconnect button --%>
-              <%= if @voice_channel_id == @channel.id do %>
-                <button
-                  phx-click="leave_voice"
-                  class="px-6 py-2.5 bg-red-500 text-white rounded-full font-medium hover:bg-red-600 transition-colors"
-                >
-                  Disconnect
-                </button>
-              <% else %>
-                <button
-                  phx-click="join_voice"
-                  phx-value-channel-id={@channel.id}
-                  class="px-6 py-2.5 bg-flint-green text-white rounded-full font-medium hover:bg-flint-green/80 transition-colors"
-                >
-                  Join Voice
-                </button>
-              <% end %>
+              <div class="text-center mt-4 shrink-0">
+                <%= if @voice_channel_id == @channel.id do %>
+                  <button
+                    phx-click="leave_voice"
+                    class="px-6 py-2.5 bg-red-500 text-white rounded-full font-medium hover:bg-red-600 transition-colors"
+                  >
+                    Disconnect
+                  </button>
+                <% else %>
+                  <button
+                    phx-click="join_voice"
+                    phx-value-channel-id={@channel.id}
+                    class="px-6 py-2.5 bg-flint-green text-white rounded-full font-medium hover:bg-flint-green/80 transition-colors"
+                  >
+                    Join Voice
+                  </button>
+                <% end %>
+              </div>
             </div>
           <% else %>
             <div
@@ -2066,30 +2229,50 @@
   };
 
   /**
-   * VoiceChat hook - manages WebRTC peer connections, getUserMedia,
-   * speaking detection, and signaling relay via LiveView events.
+   * VoiceChat hook — single-PeerConnection SFU client.
+   * Connects to the server-side SFU via one RTCPeerConnection.
+   * Handles audio, camera video, screen share, noise suppression,
+   * speaking detection (FFT), per-user volume, and reconnection.
    */
   export const VoiceChat = {
     mounted() {
-      this.peers = {};
+      this.pc = null;
       this.localStream = null;
       this.audioContext = null;
       this.analyser = null;
       this.speakingInterval = null;
-      this.volumes = {};
+      this.pingInterval = null;
       this.gainNodes = {};
+      this.remoteAudios = [];
+      this.cameraStream = null;
+      this.screenStream = null;
+      this.cameraEnabled = false;
+      this.screenEnabled = false;
+      this.noiseSuppressionEnabled = false;
+      this.rnnoiseNode = null;
+      this.reconnectAttempts = 0;
+      this.vadThreshold = parseInt(localStorage.getItem("vad-threshold") || "15");
 
-      const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+      // --- SFU signaling events from server ---
 
-      // --- Event handlers from server ---
-
-      this.handleEvent("voice_start", ({ channel_id, peers }) => {
-        this.channelId = channel_id;
-        this.startVoice(peers);
+      this.handleEvent("voice_joined", ({ ice_servers }) => {
+        this.startVoice(ice_servers);
       });
 
       this.handleEvent("voice_stop", () => {
         this.stopVoice();
+      });
+
+      this.handleEvent("sdp_offer", ({ sdp }) => {
+        this.handleOffer(sdp);
+      });
+
+      this.handleEvent("ice_candidate", ({ candidate }) => {
+        if (this.pc && candidate) {
+          this.pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(e =>
+            console.warn("ICE candidate error:", e)
+          );
+        }
       });
 
       this.handleEvent("voice_mute", ({ muted }) => {
@@ -2101,26 +2284,22 @@
         this.setDeafened(deafened);
       });
 
-      this.handleEvent("webrtc_signal", ({ from, type, data }) => {
-        this.handleSignal(from, type, data);
-      });
-
-      this.handleEvent("voice_peer_joined", ({ user_id, username }) => {
-        // New peer joined - we are the initiator
-        if (!this.peers[user_id] && this.localStream) {
-          this.createPeerConnection(user_id, true);
-        }
-      });
-
-      this.handleEvent("voice_peer_left", ({ user_id }) => {
-        this.removePeer(user_id);
-      });
-
       // Volume control from VoiceVolume hooks
       window.addEventListener("voice-volume-change", (e) => {
         const { userId, volume } = e.detail;
         this.setUserVolume(userId, volume);
       });
+
+      // VAD sensitivity from slider
+      window.addEventListener("vad-threshold-change", (e) => {
+        this.vadThreshold = e.detail.value;
+        localStorage.setItem("vad-threshold", e.detail.value);
+      });
+
+      // Voice control dispatches from UI buttons
+      window.addEventListener("voice-toggle-camera", () => this.toggleCamera());
+      window.addEventListener("voice-toggle-screen", () => this.toggleScreenShare());
+      window.addEventListener("voice-toggle-ns", () => this.toggleNoiseSuppression());
 
       // Cleanup on page unload
       this._beforeUnload = () => this.stopVoice();
@@ -2128,7 +2307,7 @@
 
       // --- Core methods ---
 
-      this.startVoice = async (peers) => {
+      this.startVoice = async (iceServers) => {
         try {
           this.localStream = await navigator.mediaDevices.getUserMedia({
             audio: {
@@ -2139,8 +2318,8 @@
             }
           });
 
-          // Set up AnalyserNode for speaking detection
-          this.audioContext = new AudioContext();
+          // Set up speaking detection (FFT-based)
+          this.audioContext = new AudioContext({ sampleRate: 48000 });
           const source = this.audioContext.createMediaStreamSource(this.localStream);
           this.analyser = this.audioContext.createAnalyser();
           this.analyser.fftSize = 256;
@@ -2151,133 +2330,108 @@
             const data = new Uint8Array(this.analyser.frequencyBinCount);
             this.analyser.getByteFrequencyData(data);
             const avg = data.reduce((a, b) => a + b, 0) / data.length;
-            const isSpeaking = avg > 15;
+            const isSpeaking = avg > this.vadThreshold;
             if (isSpeaking !== wasSpeaking) {
               wasSpeaking = isSpeaking;
               this.pushEvent("voice_speaking", { speaking: isSpeaking });
             }
           }, 100);
 
-          // Create peer connections for existing peers
-          for (const peer of peers) {
-            this.createPeerConnection(peer.user_id, true);
-          }
+          // Create single PeerConnection to SFU
+          this.pc = new RTCPeerConnection({
+            iceServers: iceServers || [{ urls: "stun:stun.l.google.com:19302" }]
+          });
 
-          this.pushEvent("voice_connection_state", { state: "connected" });
+          // Add local audio track
+          this.localStream.getAudioTracks().forEach(track => {
+            this.pc.addTrack(track, this.localStream);
+          });
+
+          // ICE candidates → server
+          this.pc.onicecandidate = (event) => {
+            if (event.candidate) {
+              this.pushEvent("ice_candidate", { candidate: event.candidate.toJSON() });
+            }
+          };
+
+          // Remote tracks from SFU
+          this.pc.ontrack = (event) => {
+            this.handleRemoteTrack(event);
+          };
+
+          this.pc.onconnectionstatechange = () => {
+            this.pushEvent("voice_connection_state", { state: this.pc.connectionState });
+            if (this.pc.connectionState === "connected") {
+              this.reconnectAttempts = 0;
+            }
+            if (this.pc.connectionState === "failed") {
+              console.error("Voice connection failed");
+              this.attemptReconnect();
+            }
+          };
+
+          this.pc.oniceconnectionstatechange = () => {
+            if (this.pc.iceConnectionState === "connected" || this.pc.iceConnectionState === "completed") {
+              this.reconnectAttempts = 0;
+              this.pushEvent("voice_reconnected", {});
+            }
+          };
+
+          // Start ping measurement
+          this.startPingInterval();
+
+          // SFU will send us an offer via sdp_offer event
+
         } catch (err) {
-          console.error("Failed to get microphone:", err);
+          console.error("Failed to start voice:", err);
           this.pushEvent("voice_connection_state", { state: "failed" });
         }
       };
 
-      this.createPeerConnection = (peerId, isInitiator) => {
-        if (this.peers[peerId]) {
-          this.peers[peerId].close();
-        }
-
-        const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-        this.peers[peerId] = pc;
-
-        // Add local tracks
-        if (this.localStream) {
-          this.localStream.getTracks().forEach(track => {
-            pc.addTrack(track, this.localStream);
-          });
-        }
-
-        // Handle remote tracks
-        pc.ontrack = (event) => {
-          const remoteStream = event.streams[0];
-          if (!remoteStream) return;
-
-          // Create per-user gain node for volume control
-          if (!this.audioContext) this.audioContext = new AudioContext();
-          const source = this.audioContext.createMediaStreamSource(remoteStream);
-          const gainNode = this.audioContext.createGain();
-          this.gainNodes[peerId] = gainNode;
-
-          // Load saved volume
-          const savedVol = localStorage.getItem(`voice-vol-${peerId}`);
-          if (savedVol !== null) {
-            gainNode.gain.value = parseFloat(savedVol) / 100;
-          }
-
-          // Connect through gain to destination
-          source.connect(gainNode);
-          gainNode.connect(this.audioContext.destination);
-        };
-
-        // ICE candidate relay
-        pc.onicecandidate = (event) => {
-          if (event.candidate) {
-            this.pushEvent("webrtc_signal", {
-              to: String(peerId),
-              type: "ice",
-              data: JSON.stringify(event.candidate)
-            });
-          }
-        };
-
-        pc.onconnectionstatechange = () => {
-          if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-            this.removePeer(peerId);
-          }
-        };
-
-        // If initiator, create and send offer
-        if (isInitiator) {
-          pc.createOffer().then(offer => {
-            return pc.setLocalDescription(offer);
-          }).then(() => {
-            this.pushEvent("webrtc_signal", {
-              to: String(peerId),
-              type: "offer",
-              data: JSON.stringify(pc.localDescription)
-            });
-          }).catch(err => console.error("Offer error:", err));
+      this.handleOffer = async (sdpString) => {
+        if (!this.pc) return;
+        try {
+          const offer = new RTCSessionDescription({ type: "offer", sdp: sdpString });
+          await this.pc.setRemoteDescription(offer);
+          const answer = await this.pc.createAnswer();
+          await this.pc.setLocalDescription(answer);
+          this.pushEvent("sdp_answer", { sdp: answer.sdp });
+        } catch (err) {
+          console.error("Error handling SDP offer:", err);
         }
       };
 
-      this.handleSignal = (fromId, type, data) => {
-        const parsed = JSON.parse(data);
+      this.handleRemoteTrack = (event) => {
+        const track = event.track;
+        const stream = event.streams[0] || new MediaStream([track]);
 
-        if (type === "offer") {
-          // Create peer connection as responder
-          this.createPeerConnection(fromId, false);
-          const pc = this.peers[fromId];
-          pc.setRemoteDescription(new RTCSessionDescription(parsed))
-            .then(() => pc.createAnswer())
-            .then(answer => pc.setLocalDescription(answer))
-            .then(() => {
-              this.pushEvent("webrtc_signal", {
-                to: String(fromId),
-                type: "answer",
-                data: JSON.stringify(pc.localDescription)
-              });
-            })
-            .catch(err => console.error("Answer error:", err));
-        } else if (type === "answer") {
-          const pc = this.peers[fromId];
-          if (pc) {
-            pc.setRemoteDescription(new RTCSessionDescription(parsed))
-              .catch(err => console.error("Set answer error:", err));
-          }
-        } else if (type === "ice") {
-          const pc = this.peers[fromId];
-          if (pc) {
-            pc.addIceCandidate(new RTCIceCandidate(parsed))
-              .catch(err => console.error("ICE error:", err));
-          }
-        }
-      };
+        if (track.kind === "audio") {
+          // Create audio element + route through GainNode for volume control
+          const audio = new Audio();
+          audio.srcObject = stream;
+          audio.autoplay = true;
 
-      this.removePeer = (peerId) => {
-        if (this.peers[peerId]) {
-          this.peers[peerId].close();
-          delete this.peers[peerId];
-        }
-        if (this.gainNodes[peerId]) {
-          delete this.gainNodes[peerId];
+          if (this.audioContext) {
+            const src = this.audioContext.createMediaStreamSource(stream);
+            const gainNode = this.audioContext.createGain();
+
+            const savedVol = localStorage.getItem(`voice-vol-${track.id}`);
+            if (savedVol) gainNode.gain.value = parseInt(savedVol) / 100;
+
+            src.connect(gainNode);
+            gainNode.connect(this.audioContext.destination);
+            this.gainNodes[track.id] = gainNode;
+
+            // Mute HTML audio since we route through WebAudio
+            audio.muted = true;
+          }
+
+          this.remoteAudios.push(audio);
+        } else if (track.kind === "video") {
+          // Dispatch event for video grid to pick up
+          window.dispatchEvent(new CustomEvent("voice-remote-video", {
+            detail: { track, stream, mid: event.transceiver?.mid }
+          }));
         }
       };
 
@@ -2302,44 +2456,233 @@
       };
 
       this.setDeafened = (deafened) => {
-        // Mute all remote audio by setting gain to 0
         Object.values(this.gainNodes).forEach(node => {
           node.gain.value = deafened ? 0 : 1;
         });
       };
 
-      this.setUserVolume = (peerId, volume) => {
-        const node = this.gainNodes[peerId];
+      this.setUserVolume = (userId, volume) => {
+        const node = this.gainNodes[userId];
         if (node) {
           node.gain.value = volume / 100;
         }
-        localStorage.setItem(`voice-vol-${peerId}`, volume);
+        localStorage.setItem(`voice-vol-${userId}`, volume);
       };
 
-      this.stopVoice = () => {
-        // Close all peer connections
-        Object.keys(this.peers).forEach(id => this.removePeer(id));
-        this.peers = {};
-        this.gainNodes = {};
+      // --- Camera ---
 
-        // Stop speaking detection
+      this.toggleCamera = async () => {
+        if (this.cameraEnabled) {
+          if (this.cameraStream) {
+            this.cameraStream.getTracks().forEach(t => t.stop());
+            this.cameraStream = null;
+          }
+          this.cameraEnabled = false;
+        } else {
+          try {
+            this.cameraStream = await navigator.mediaDevices.getUserMedia({
+              video: { width: 1280, height: 720 }
+            });
+            const videoTrack = this.cameraStream.getVideoTracks()[0];
+
+            const sender = this.pc.addTrack(videoTrack, this.cameraStream);
+            const params = sender.getParameters();
+            params.encodings = [
+              { rid: "h", maxBitrate: 1500000 },
+              { rid: "m", scaleResolutionDownBy: 2, maxBitrate: 600000 },
+              { rid: "l", scaleResolutionDownBy: 4, maxBitrate: 300000 }
+            ];
+            await sender.setParameters(params);
+
+            this.cameraEnabled = true;
+          } catch (err) {
+            console.error("Failed to start camera:", err);
+            return;
+          }
+        }
+        this.pushEvent("camera_toggled", { enabled: this.cameraEnabled });
+      };
+
+      // --- Screen share ---
+
+      this.toggleScreenShare = async () => {
+        if (this.screenEnabled) {
+          if (this.screenStream) {
+            this.screenStream.getTracks().forEach(t => t.stop());
+            this.screenStream = null;
+          }
+          this.screenEnabled = false;
+        } else {
+          try {
+            this.screenStream = await navigator.mediaDevices.getDisplayMedia({
+              video: true, audio: true
+            });
+            const videoTrack = this.screenStream.getVideoTracks()[0];
+            this.pc.addTrack(videoTrack, this.screenStream);
+
+            // Auto-stop when user clicks "Stop sharing" in browser UI
+            videoTrack.onended = () => {
+              this.screenEnabled = false;
+              this.pushEvent("screen_share_toggled", { enabled: false });
+            };
+
+            // System audio capture (Chrome)
+            const audioTracks = this.screenStream.getAudioTracks();
+            if (audioTracks.length > 0) {
+              this.pc.addTrack(audioTracks[0], this.screenStream);
+            }
+
+            this.screenEnabled = true;
+          } catch (err) {
+            console.error("Failed to start screen share:", err);
+            return;
+          }
+        }
+        this.pushEvent("screen_share_toggled", { enabled: this.screenEnabled });
+      };
+
+      // --- Noise suppression (RNNoise WASM) ---
+
+      this.enableNoiseSuppression = async () => {
+        if (this.rnnoiseNode || !this.audioContext || !this.localStream) return;
+        try {
+          await this.audioContext.audioWorklet.addModule("/assets/js/rnnoise-processor.js");
+          this.rnnoiseNode = new AudioWorkletNode(this.audioContext, "rnnoise-processor");
+
+          this.rnnoiseNode.port.postMessage({
+            type: "init",
+            wasmUrl: "/assets/rnnoise.wasm"
+          });
+
+          this.rnnoiseNode.port.onmessage = (event) => {
+            if (event.data.type === "vad") {
+              // Could augment FFT-based VAD with RNNoise VAD probability
+            }
+          };
+
+          // Rewire audio: mic → RNNoise → destination
+          const src = this.audioContext.createMediaStreamSource(this.localStream);
+          const dest = this.audioContext.createMediaStreamDestination();
+          src.connect(this.rnnoiseNode);
+          this.rnnoiseNode.connect(dest);
+
+          // Replace track on PeerConnection
+          const processedTrack = dest.stream.getAudioTracks()[0];
+          const sender = this.pc?.getSenders().find(s => s.track?.kind === "audio");
+          if (sender) {
+            await sender.replaceTrack(processedTrack);
+          }
+
+          this.noiseSuppressionEnabled = true;
+        } catch (err) {
+          console.error("Failed to enable noise suppression:", err);
+        }
+      };
+
+      this.disableNoiseSuppression = () => {
+        if (!this.rnnoiseNode) return;
+
+        const originalTrack = this.localStream?.getAudioTracks()[0];
+        const sender = this.pc?.getSenders().find(s => s.track?.kind === "audio");
+        if (sender && originalTrack) {
+          sender.replaceTrack(originalTrack);
+        }
+
+        this.rnnoiseNode.disconnect();
+        this.rnnoiseNode = null;
+        this.noiseSuppressionEnabled = false;
+      };
+
+      this.toggleNoiseSuppression = async () => {
+        if (this.noiseSuppressionEnabled) {
+          this.disableNoiseSuppression();
+        } else {
+          await this.enableNoiseSuppression();
+        }
+        this.pushEvent("noise_suppression_toggled", { enabled: this.noiseSuppressionEnabled });
+      };
+
+      // --- Reconnection ---
+
+      this.attemptReconnect = () => {
+        if (!this.pc || this.reconnectAttempts >= 5) {
+          this.pushEvent("voice_reconnect_failed", {});
+          return;
+        }
+
+        this.reconnectAttempts++;
+        this.pushEvent("voice_reconnecting", { attempt: this.reconnectAttempts });
+
+        // Exponential backoff: 1s, 2s, 4s, 8s, 16s
+        const delay = Math.pow(2, this.reconnectAttempts - 1) * 1000;
+        setTimeout(() => {
+          if (this.pc) this.pc.restartIce();
+        }, delay);
+      };
+
+      // --- Ping / quality indicator ---
+
+      this.startPingInterval = () => {
+        this.pingInterval = setInterval(async () => {
+          if (!this.pc) return;
+          try {
+            const stats = await this.pc.getStats();
+            let rtt = null;
+            stats.forEach(report => {
+              if (report.type === "candidate-pair" && report.state === "succeeded") {
+                rtt = report.currentRoundTripTime * 1000;
+              }
+            });
+            if (rtt !== null) {
+              this.pushEvent("voice_ping", { rtt: Math.round(rtt) });
+            }
+          } catch (_e) { /* stats may not be available yet */ }
+        }, 5000);
+      };
+
+      // --- Cleanup ---
+
+      this.stopVoice = () => {
         if (this.speakingInterval) {
           clearInterval(this.speakingInterval);
           this.speakingInterval = null;
         }
-
-        // Stop local media tracks
+        if (this.pingInterval) {
+          clearInterval(this.pingInterval);
+          this.pingInterval = null;
+        }
         if (this.localStream) {
-          this.localStream.getTracks().forEach(track => track.stop());
+          this.localStream.getTracks().forEach(t => t.stop());
           this.localStream = null;
         }
-
-        // Close audio context
+        if (this.cameraStream) {
+          this.cameraStream.getTracks().forEach(t => t.stop());
+          this.cameraStream = null;
+        }
+        if (this.screenStream) {
+          this.screenStream.getTracks().forEach(t => t.stop());
+          this.screenStream = null;
+        }
+        if (this.rnnoiseNode) {
+          this.rnnoiseNode.disconnect();
+          this.rnnoiseNode = null;
+        }
+        if (this.pc) {
+          this.pc.close();
+          this.pc = null;
+        }
         if (this.audioContext) {
           this.audioContext.close().catch(() => {});
           this.audioContext = null;
           this.analyser = null;
         }
+        this.remoteAudios.forEach(a => { a.srcObject = null; });
+        this.remoteAudios = [];
+        this.gainNodes = {};
+        this.cameraEnabled = false;
+        this.screenEnabled = false;
+        this.noiseSuppressionEnabled = false;
+        this.reconnectAttempts = 0;
       };
     },
 
@@ -2367,6 +2710,21 @@
         window.dispatchEvent(new CustomEvent("voice-volume-change", {
           detail: { userId: parseInt(userId), volume: parseInt(slider.value) }
         }));
+      });
+    }
+  };
+
+  /**
+   * VadSensitivity hook - dispatches threshold changes to VoiceChat hook.
+   */
+  export const VadSensitivity = {
+    mounted() {
+      const saved = localStorage.getItem("vad-threshold");
+      if (saved) this.el.value = saved;
+
+      this.el.addEventListener("input", () => {
+        const value = parseInt(this.el.value);
+        window.dispatchEvent(new CustomEvent("vad-threshold-change", { detail: { value } }));
       });
     }
   };
