@@ -9,7 +9,7 @@ defmodule ChatApp.Accounts.UserNotifier do
     email =
       new()
       |> to(recipient)
-      |> from({"ChatApp", "contact@example.com"})
+      |> from({"Flint", "noreply@flint.chat"})
       |> subject(subject)
       |> text_body(body)
 

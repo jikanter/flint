@@ -65,7 +65,7 @@
             navigate={~p"/dm/#{conv_data.conversation.id}"}
             class={"flex items-center gap-2 px-2 py-2 rounded " <>
             if(@conversation && @conversation.id == conv_data.conversation.id,
-              do: "bg-flint-hover text-white",
+              do: "bg-flint-hover text-flint-text",
               else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
             )}
           >
@@ -110,7 +110,7 @@
           </div>
         </.link>
         <.link navigate={~p"/profile"} class="flex-1 min-w-0 hover:underline">
-          <div class="text-sm font-medium text-white truncate">
+          <div class="text-sm font-medium text-flint-text truncate">
             {@current_scope.user.username || "User"}
           </div>
           <div class="text-xs text-flint-muted truncate">Online</div>
@@ -147,7 +147,7 @@
           <.icon name="hero-bars-3" class="size-5" />
         </button>
         <span class="text-flint-muted font-bold text-xl">@</span>
-        <span class="text-white font-semibold truncate">
+        <span class="text-flint-text font-semibold truncate">
           {@other_user.username || @other_user.email}
         </span>
         <span class={"w-2.5 h-2.5 rounded-full shrink-0 " <>
@@ -175,19 +175,42 @@
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline gap-2">
-              <span class="font-medium text-white">
+              <span class="font-medium text-flint-text">
                 {message.user.username || message.user.email}
               </span>
               <span class="text-xs text-flint-muted">
                 {Calendar.strftime(message.inserted_at, "%m/%d/%Y %I:%M %p")}
               </span>
             </div>
-            <p
+            <div
               :if={message.content && message.content != ""}
-              class="text-flint-text break-words"
+              class="text-flint-text break-words message-content"
             >
-              {message.content}
-            </p>
+              {raw(ChatApp.Chat.Markdown.render(message.content))}
+            </div>
+            <%!-- Link preview cards --%>
+            <%= for preview <- (message.link_previews || []) do %>
+              <a
+                href={preview.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-preview-card block hover:brightness-110 transition-all"
+              >
+                <img
+                  :if={preview.image_url}
+                  src={preview.image_url}
+                  class="w-full mb-2"
+                  loading="lazy"
+                />
+                <p :if={preview.title} class="text-flint-text text-sm font-semibold">
+                  {preview.title}
+                </p>
+                <p :if={preview.description} class="text-flint-muted text-xs mt-1 line-clamp-2">
+                  {preview.description}
+                </p>
+                <p class="text-flint-muted text-xs mt-1">{URI.parse(preview.url).host}</p>
+              </a>
+            <% end %>
             <%!-- Attachment display --%>
             <%= if message.attachment_url do %>
               <%= if Message.image?(message) do %>
@@ -195,6 +218,7 @@
                   <img
                     src={message.attachment_url}
                     alt={message.attachment_filename}
+                    loading="lazy"
                     class="max-w-full md:max-w-md max-h-80 rounded-lg cursor-pointer hover:opacity-90"
                     phx-click={JS.toggle(to: "#lightbox-#{message.id}")}
                   />
@@ -208,6 +232,7 @@
                   <img
                     src={message.attachment_url}
                     alt={message.attachment_filename}
+                    loading="lazy"
                     class="max-w-[90vw] max-h-[90vh] rounded-lg"
                   />
                 </div>
@@ -315,7 +340,9 @@
               name="hero-chat-bubble-left-right"
               class="size-16 mx-auto mb-4 text-flint-muted/50"
             />
-            <p class="text-2xl mb-2 text-white font-semibold">Your Direct Messages</p>
+            <p class="font-display text-2xl mb-2 text-flint-text font-semibold">
+              Your Direct Messages
+            </p>
             <p class="text-flint-muted mb-4">Select a conversation or start a new one</p>
             <button
               phx-click={JS.show(to: "#new-dm-modal")}
@@ -341,7 +368,7 @@
     phx-click-away={JS.hide(to: "#new-dm-modal")}
   >
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-xl font-bold text-white">New Direct Message</h2>
+      <h2 class="font-display text-xl font-bold text-flint-text">New Direct Message</h2>
       <button
         phx-click={JS.hide(to: "#new-dm-modal")}
         class="text-flint-muted hover:text-flint-text"
@@ -377,7 +404,7 @@
             <% end %>
           </div>
           <div>
-            <div class="text-sm font-medium text-white">{user.username || user.email}</div>
+            <div class="text-sm font-medium text-flint-text">{user.username || user.email}</div>
             <div :if={user.username} class="text-xs text-flint-muted">{user.email}</div>
           </div>
         </button>
@@ -403,13 +430,24 @@
   export const ScrollBottom = {
     mounted() {
       this.el.scrollTop = this.el.scrollHeight;
+      this._prevScrollHeight = this.el.scrollHeight;
       this.observer = new MutationObserver(() => {
-        this.el.scrollTop = this.el.scrollHeight;
+        const el = this.el;
+        const oldScrollHeight = this._prevScrollHeight;
+        const newScrollHeight = el.scrollHeight;
+        const wasNearBottom = (el.scrollTop + el.clientHeight) >= (oldScrollHeight - 50);
+        if (wasNearBottom) {
+          el.scrollTop = newScrollHeight;
+        } else {
+          el.scrollTop += (newScrollHeight - oldScrollHeight);
+        }
+        this._prevScrollHeight = newScrollHeight;
       });
       this.observer.observe(this.el, { childList: true, subtree: true });
     },
     updated() {
       this.el.scrollTop = this.el.scrollHeight;
+      this._prevScrollHeight = this.el.scrollHeight;
     },
     destroyed() {
       if (this.observer) this.observer.disconnect();

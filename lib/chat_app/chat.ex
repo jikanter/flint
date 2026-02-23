@@ -11,11 +11,14 @@ defmodule ChatApp.Chat do
     Membership,
     Channel,
     Message,
+    MessageVersion,
     Role,
     Permissions,
     Ban,
     Reaction,
-    ChannelRead
+    ChannelRead,
+    LinkPreview,
+    CustomEmoji
   }
 
   ## Servers
@@ -45,7 +48,7 @@ defmodule ChatApp.Chat do
     |> Ecto.Multi.insert(:owner_role, fn %{server: server} ->
       %Role{
         name: "owner",
-        color: "#f47fff",
+        color: "#E8613C",
         permissions: Permissions.defaults(:owner),
         position: 0,
         server_id: server.id
@@ -54,7 +57,7 @@ defmodule ChatApp.Chat do
     |> Ecto.Multi.insert(:admin_role, fn %{server: server} ->
       %Role{
         name: "admin",
-        color: "#5865f2",
+        color: "#D4A574",
         permissions: Permissions.defaults(:admin),
         position: 1,
         server_id: server.id
@@ -63,7 +66,7 @@ defmodule ChatApp.Chat do
     |> Ecto.Multi.insert(:member_role, fn %{server: server} ->
       %Role{
         name: "member",
-        color: "#dcddde",
+        color: "#F5EDE6",
         permissions: Permissions.defaults(:member),
         position: 2,
         server_id: server.id
@@ -286,16 +289,30 @@ defmodule ChatApp.Chat do
 
   ## Messages
 
-  @message_preloads [:user, :reactions, reply_to: :user]
+  @message_preloads [:user, :reactions, :link_previews, reply_to: :user]
 
-  def list_messages(channel_id, limit \\ 50) do
-    from(m in Message,
-      where: m.channel_id == ^channel_id,
-      order_by: [asc: m.inserted_at],
-      limit: ^limit,
-      preload: ^@message_preloads
-    )
+  def list_messages(channel_id, opts \\ []) do
+    limit = Keyword.get(opts, :limit, 50)
+    before_id = Keyword.get(opts, :before_id, nil)
+
+    query =
+      from(m in Message,
+        where: m.channel_id == ^channel_id,
+        order_by: [desc: m.inserted_at, desc: m.id],
+        limit: ^limit,
+        preload: ^@message_preloads
+      )
+
+    query =
+      if before_id do
+        from(m in query, where: m.id < ^before_id)
+      else
+        query
+      end
+
+    query
     |> Repo.all()
+    |> Enum.reverse()
   end
 
   def create_message(attrs, channel, user) do
@@ -313,6 +330,17 @@ defmodule ChatApp.Chat do
   def get_message!(id), do: Repo.get!(Message, id) |> Repo.preload(@message_preloads)
 
   def update_message(%Message{} = message, attrs) do
+    # Save current content as a version before editing
+    if message.content && message.content != "" do
+      %MessageVersion{}
+      |> MessageVersion.changeset(%{
+        content: message.content,
+        edited_at: message.edited_at || message.inserted_at,
+        message_id: message.id
+      })
+      |> Repo.insert()
+    end
+
     message
     |> Message.changeset(attrs)
     |> Ecto.Changeset.put_change(:edited_at, DateTime.utc_now(:second))
@@ -325,6 +353,14 @@ defmodule ChatApp.Chat do
 
   def delete_message(%Message{} = message) do
     Repo.delete(message)
+  end
+
+  def list_message_versions(message_id) do
+    from(v in MessageVersion,
+      where: v.message_id == ^message_id,
+      order_by: [desc: v.edited_at]
+    )
+    |> Repo.all()
   end
 
   def pin_message(%Message{} = message, user_id) do
@@ -373,6 +409,32 @@ defmodule ChatApp.Chat do
     )
     |> Repo.all()
     |> Map.new()
+  end
+
+  ## Link Previews
+
+  def create_link_preview(message_id, url, metadata) do
+    %LinkPreview{}
+    |> LinkPreview.changeset(%{
+      message_id: message_id,
+      url: url,
+      title: metadata[:title],
+      description: metadata[:description],
+      image_url: metadata[:image_url]
+    })
+    |> Repo.insert(on_conflict: :nothing)
+  end
+
+  def get_link_previews(message_id) do
+    from(lp in LinkPreview, where: lp.message_id == ^message_id)
+    |> Repo.all()
+  end
+
+  def get_message(id) do
+    case Repo.get(Message, id) do
+      nil -> nil
+      message -> Repo.preload(message, @message_preloads)
+    end
   end
 
   ## Search
@@ -487,4 +549,26 @@ defmodule ChatApp.Chat do
     |> Repo.all()
     |> Map.new()
   end
+
+  ## Custom Emoji
+
+  def list_custom_emojis(server_id) do
+    from(e in CustomEmoji,
+      where: e.server_id == ^server_id,
+      order_by: [asc: e.name]
+    )
+    |> Repo.all()
+  end
+
+  def create_custom_emoji(attrs) do
+    %CustomEmoji{}
+    |> CustomEmoji.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  def delete_custom_emoji(%CustomEmoji{} = emoji) do
+    Repo.delete(emoji)
+  end
+
+  def get_custom_emoji!(id), do: Repo.get!(CustomEmoji, id)
 end

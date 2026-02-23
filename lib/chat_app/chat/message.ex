@@ -17,6 +17,7 @@ defmodule ChatApp.Chat.Message do
     belongs_to :reply_to, ChatApp.Chat.Message
     has_many :replies, ChatApp.Chat.Message, foreign_key: :reply_to_id
     has_many :reactions, ChatApp.Chat.Reaction
+    has_many :link_previews, ChatApp.Chat.LinkPreview
 
     timestamps(type: :utc_datetime)
   end

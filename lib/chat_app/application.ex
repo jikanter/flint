@@ -12,6 +12,7 @@ defmodule ChatApp.Application do
       ChatApp.Repo,
       {DNSCluster, query: Application.get_env(:chat_app, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: ChatApp.PubSub},
+      {Task.Supervisor, name: ChatApp.TaskSupervisor},
       ChatAppWeb.Presence,
       {Registry, keys: :unique, name: ChatApp.Voice.RoomRegistry},
       ChatApp.Voice.RoomSupervisor,
