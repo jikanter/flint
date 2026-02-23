@@ -52,11 +52,22 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
       |> assign(:voice_users, %{})
       |> assign(:voice_connection_state, nil)
+      |> assign(:oldest_message_id, nil)
+      |> assign(:has_more_messages, false)
+      |> assign(:custom_emojis, [])
+      |> assign(:emoji_name, "")
+      |> assign(:edit_history_message_id, nil)
+      |> assign(:edit_history_versions, [])
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
         max_entries: 1,
         max_file_size: 8_000_000
+      )
+      |> allow_upload(:custom_emoji,
+        accept: ~w(.png .jpg .jpeg .gif .webp),
+        max_entries: 1,
+        max_file_size: 256_000
       )
 
     # Track global presence (for DM online status cross-view)
@@ -144,6 +155,7 @@ defmodule ChatAppWeb.ChatLive do
       channel = Chat.get_channel!(channel_id)
       members = Chat.list_members(server.id)
       roles = Chat.list_roles(server.id)
+      custom_emojis = Chat.list_custom_emojis(server.id)
 
       # Track presence
       presence_topic = "presence:server:#{server.id}"
@@ -172,7 +184,7 @@ defmodule ChatAppWeb.ChatLive do
       {messages, reply_counts, unread_counts, mention_counts} =
         if channel.type == "text" do
           Phoenix.PubSub.subscribe(ChatApp.PubSub, "channel:#{channel.id}")
-          msgs = Chat.list_messages(channel.id)
+          msgs = Chat.list_messages(channel.id, limit: 50)
           rc = Chat.count_replies(Enum.map(msgs, & &1.id))
           Chat.mark_channel_read(user.id, channel.id)
           uc = Chat.unread_counts_for_server(user.id, server.id)
@@ -184,6 +196,12 @@ defmodule ChatAppWeb.ChatLive do
         else
           {[], %{}, Chat.unread_counts_for_server(user.id, server.id),
            Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)}
+        end
+
+      oldest_id =
+        case messages do
+          [first | _] -> first.id
+          [] -> nil
         end
 
       socket
@@ -205,6 +223,9 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:mention_counts, mention_counts)
       |> assign(:voice_users, voice_users)
       |> assign(:typing_users, %{})
+      |> assign(:custom_emojis, custom_emojis)
+      |> assign(:oldest_message_id, oldest_id)
+      |> assign(:has_more_messages, length(messages) == 50)
       |> stream(:messages, messages, reset: true)
     else
       socket
@@ -226,6 +247,7 @@ defmodule ChatAppWeb.ChatLive do
       else
         members = Chat.list_members(server.id)
         roles = Chat.list_roles(server.id)
+        custom_emojis = Chat.list_custom_emojis(server.id)
 
         socket
         |> assign(:server, server)
@@ -235,6 +257,7 @@ defmodule ChatAppWeb.ChatLive do
         |> assign(:membership, membership)
         |> assign(:roles, roles)
         |> assign(:bans, [])
+        |> assign(:custom_emojis, custom_emojis)
         |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
         |> stream(:messages, [], reset: true)
       end
@@ -280,6 +303,38 @@ defmodule ChatAppWeb.ChatLive do
   def handle_event("user_active", _, socket) do
     update_presence_status(socket, "online")
     {:noreply, socket}
+  end
+
+  ## Pagination
+
+  def handle_event("load_more", _params, socket) do
+    channel = socket.assigns.channel
+
+    case socket.assigns do
+      %{oldest_message_id: nil} ->
+        {:noreply, socket}
+
+      %{oldest_message_id: oldest_id} ->
+        older_messages = Chat.list_messages(channel.id, before_id: oldest_id, limit: 50)
+
+        new_oldest =
+          case older_messages do
+            [first | _] -> first.id
+            [] -> nil
+          end
+
+        socket =
+          socket
+          |> assign(:oldest_message_id, new_oldest)
+          |> assign(:has_more_messages, length(older_messages) == 50)
+
+        socket =
+          Enum.reduce(older_messages, socket, fn msg, acc ->
+            stream_insert(acc, :messages, msg, at: 0)
+          end)
+
+        {:noreply, socket}
+    end
   end
 
   ## Events
@@ -428,6 +483,24 @@ defmodule ChatAppWeb.ChatLive do
     else
       {:noreply, put_flash(socket, :error, "You cannot delete this message.")}
     end
+  end
+
+  ## Edit History
+
+  def handle_event("show_edit_history", %{"message-id" => message_id}, socket) do
+    versions = Chat.list_message_versions(String.to_integer(message_id))
+
+    {:noreply,
+     socket
+     |> assign(:edit_history_message_id, String.to_integer(message_id))
+     |> assign(:edit_history_versions, versions)}
+  end
+
+  def handle_event("close_edit_history", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:edit_history_message_id, nil)
+     |> assign(:edit_history_versions, [])}
   end
 
   ## Emoji Reactions
@@ -945,6 +1018,58 @@ defmodule ChatAppWeb.ChatLive do
     else
       {:noreply, put_flash(socket, :error, "You don't have permission to unban members.")}
     end
+  end
+
+  ## Custom Emoji Events
+
+  def handle_event("validate_emoji_upload", %{"emoji_name" => name}, socket) do
+    {:noreply, assign(socket, :emoji_name, name)}
+  end
+
+  def handle_event("validate_emoji_upload", _params, socket) do
+    {:noreply, socket}
+  end
+
+  def handle_event("upload_custom_emoji", %{"emoji_name" => name}, socket) do
+    server = socket.assigns.server
+
+    uploaded_files =
+      consume_uploaded_entries(socket, :custom_emoji, fn %{path: path}, entry ->
+        dest =
+          Path.join(["priv/static/uploads/emoji", "#{server.id}_#{name}_#{entry.client_name}"])
+
+        File.mkdir_p!(Path.dirname(dest))
+        File.cp!(path, dest)
+        {:ok, "/uploads/emoji/#{server.id}_#{name}_#{entry.client_name}"}
+      end)
+
+    case uploaded_files do
+      [image_path | _] ->
+        case Chat.create_custom_emoji(%{
+               name: name,
+               image_path: image_path,
+               server_id: server.id,
+               uploaded_by: socket.assigns.current_scope.user.id
+             }) do
+          {:ok, _emoji} ->
+            custom_emojis = Chat.list_custom_emojis(server.id)
+
+            {:noreply, socket |> assign(:custom_emojis, custom_emojis) |> assign(:emoji_name, "")}
+
+          {:error, _changeset} ->
+            {:noreply, put_flash(socket, :error, "Failed to create emoji")}
+        end
+
+      [] ->
+        {:noreply, put_flash(socket, :error, "Please select an image")}
+    end
+  end
+
+  def handle_event("delete_custom_emoji", %{"id" => id}, socket) do
+    emoji = Chat.get_custom_emoji!(id)
+    Chat.delete_custom_emoji(emoji)
+    custom_emojis = Chat.list_custom_emojis(socket.assigns.server.id)
+    {:noreply, assign(socket, :custom_emojis, custom_emojis)}
   end
 
   ## Voice Chat Events

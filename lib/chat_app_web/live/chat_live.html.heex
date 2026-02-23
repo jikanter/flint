@@ -537,8 +537,8 @@
               phx-hook="ScrollBottom"
               class="flex-1 overflow-y-auto px-4 py-2 space-y-1"
             >
-              <%!-- Channel welcome header (always visible at top) --%>
-              <div id="messages--channel-welcome" class="px-2 pt-4 pb-2">
+              <%!-- Channel welcome header (only when no more older messages) --%>
+              <div :if={!@has_more_messages} id="messages--channel-welcome" class="px-2 pt-4 pb-2">
                 <div class="flex items-center justify-center w-16 h-16 rounded-full bg-flint-input mb-3">
                   <span class="text-3xl text-flint-muted font-bold">#</span>
                 </div>
@@ -549,6 +549,15 @@
                   This is the start of the #{@channel.name} channel.
                 </p>
                 <div class="border-b border-flint-input mt-4"></div>
+              </div>
+              <%!-- Pagination sentinel --%>
+              <div
+                :if={@has_more_messages}
+                id="load-more-sentinel"
+                phx-hook="LoadMore"
+                class="text-center py-2 text-flint-muted text-sm"
+              >
+                Loading older messages...
               </div>
               <div
                 :for={{dom_id, message} <- @streams.messages}
@@ -583,9 +592,14 @@
                     <span class="text-xs text-flint-muted">
                       {Calendar.strftime(message.inserted_at, "%m/%d/%Y %I:%M %p")}
                     </span>
-                    <span :if={message.edited_at} class="text-xs text-flint-muted italic">
+                    <button
+                      :if={message.edited_at}
+                      phx-click="show_edit_history"
+                      phx-value-message-id={message.id}
+                      class="text-xs text-flint-muted hover:text-flint-text hover:underline cursor-pointer italic"
+                    >
                       (edited)
-                    </span>
+                    </button>
                     <span :if={message.pinned_at} class="text-yellow-500" title="Pinned">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -717,8 +731,71 @@
                       :if={message.content && message.content != ""}
                       class="text-flint-text break-words message-content"
                     >
-                      {raw(highlight_mentions(ChatApp.Chat.Markdown.render(message.content)))}
+                      {raw(
+                        highlight_mentions(
+                          ChatApp.Chat.Markdown.render_with_emojis(
+                            message.content,
+                            @custom_emojis
+                          )
+                        )
+                      )}
                     </div>
+                    <%!-- Edit history popover --%>
+                    <div
+                      :if={@edit_history_message_id == message.id}
+                      class="bg-flint-channel rounded-lg shadow-xl border border-flint-input p-4 mt-2 max-w-md"
+                    >
+                      <h3 class="text-sm font-semibold text-flint-text font-display mb-3">
+                        Edit History
+                      </h3>
+                      <div class="space-y-3 max-h-64 overflow-y-auto">
+                        <div class="text-sm">
+                          <p class="text-flint-muted text-xs mb-1">Current version</p>
+                          <p class="text-flint-text">{message.content}</p>
+                        </div>
+                        <div
+                          :for={version <- @edit_history_versions}
+                          class="text-sm border-t border-flint-input pt-2"
+                        >
+                          <p class="text-flint-muted text-xs mb-1">
+                            {Calendar.strftime(version.edited_at, "%b %d, %Y %I:%M %p")}
+                          </p>
+                          <p class="text-flint-text">{version.content}</p>
+                        </div>
+                      </div>
+                      <button
+                        phx-click="close_edit_history"
+                        class="text-flint-muted text-xs mt-3 hover:text-flint-text"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <%!-- Link preview cards --%>
+                    <%= for preview <- (message.link_previews || []) do %>
+                      <a
+                        href={preview.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="link-preview-card block hover:brightness-110 transition-all"
+                      >
+                        <img
+                          :if={preview.image_url}
+                          src={preview.image_url}
+                          class="w-full mb-2"
+                          loading="lazy"
+                        />
+                        <p :if={preview.title} class="text-flint-text text-sm font-semibold">
+                          {preview.title}
+                        </p>
+                        <p
+                          :if={preview.description}
+                          class="text-flint-muted text-xs mt-1 line-clamp-2"
+                        >
+                          {preview.description}
+                        </p>
+                        <p class="text-flint-muted text-xs mt-1">{URI.parse(preview.url).host}</p>
+                      </a>
+                    <% end %>
                     <%!-- Attachment display --%>
                     <%= if message.attachment_url do %>
                       <%= if Message.image?(message) do %>
@@ -1142,7 +1219,14 @@
                     {@thread_parent.user.username || @thread_parent.user.email}
                   </span>
                   <div class="text-sm text-flint-text break-words message-content">
-                    {raw(highlight_mentions(ChatApp.Chat.Markdown.render(@thread_parent.content)))}
+                    {raw(
+                      highlight_mentions(
+                        ChatApp.Chat.Markdown.render_with_emojis(
+                          @thread_parent.content,
+                          @custom_emojis
+                        )
+                      )
+                    )}
                   </div>
                 </div>
               </div>
@@ -1172,7 +1256,11 @@
                       </span>
                     </div>
                     <div class="text-sm text-flint-text break-words message-content">
-                      {raw(highlight_mentions(ChatApp.Chat.Markdown.render(reply.content)))}
+                      {raw(
+                        highlight_mentions(
+                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis)
+                        )
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1438,6 +1526,56 @@
         <% end %>
       </div>
 
+      <%!-- Custom Emoji --%>
+      <div
+        :if={@membership && @membership.role && @membership.role.name in ["owner", "admin"]}
+        class="mb-6"
+      >
+        <h3 class="text-sm font-semibold text-flint-text font-display mb-3">Custom Emoji</h3>
+        <div class="space-y-2 mb-3">
+          <div
+            :for={emoji <- @custom_emojis}
+            class="flex items-center justify-between bg-flint-input rounded px-3 py-2"
+          >
+            <div class="flex items-center gap-2">
+              <img src={emoji.image_path} class="w-6 h-6" />
+              <span class="text-flint-text text-sm">:{emoji.name}:</span>
+            </div>
+            <button
+              phx-click="delete_custom_emoji"
+              phx-value-id={emoji.id}
+              class="text-flint-muted hover:text-red-400 text-xs"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+        <form
+          phx-submit="upload_custom_emoji"
+          phx-change="validate_emoji_upload"
+          class="flex gap-2 items-end"
+        >
+          <div class="flex-1">
+            <input
+              type="text"
+              name="emoji_name"
+              placeholder="emoji_name"
+              value={@emoji_name}
+              class="w-full bg-flint-input text-flint-text placeholder-flint-muted text-sm rounded px-3 py-1.5 border-0"
+            />
+          </div>
+          <div>
+            <.live_file_input upload={@uploads.custom_emoji} class="text-sm text-flint-muted" />
+          </div>
+          <button
+            type="submit"
+            class="bg-flint-ember text-white rounded px-3 py-1.5 text-sm hover:brightness-110"
+          >
+            Add
+          </button>
+        </form>
+      </div>
+
       <%!-- Delete Server --%>
       <div class="pt-4 border-t border-flint-input">
         <h3 class="text-sm font-semibold uppercase text-red-400 mb-2">Danger Zone</h3>
@@ -1543,6 +1681,22 @@
       class="fixed bottom-0 left-0 right-0 md:absolute md:bottom-24 md:left-1/2 md:right-auto md:-translate-x-1/2 bg-flint-channel rounded-t-2xl md:rounded-lg shadow-xl border border-flint-input p-3 w-full md:w-80"
       phx-click-away="close_emoji_picker"
     >
+      <div :if={length(@custom_emojis) > 0} class="mb-3">
+        <h3 class="text-xs font-semibold uppercase text-flint-muted mb-2">Server Emoji</h3>
+        <div class="grid grid-cols-7 md:grid-cols-8 gap-1">
+          <%= for emoji <- @custom_emojis do %>
+            <button
+              phx-click="toggle_reaction"
+              phx-value-message-id={@emoji_picker_message_id}
+              phx-value-emoji={":#{emoji.name}:"}
+              class="w-9 h-9 flex items-center justify-center rounded hover:bg-flint-hover transition-colors"
+              title={":" <> emoji.name <> ":"}
+            >
+              <img src={emoji.image_path} class="w-6 h-6" />
+            </button>
+          <% end %>
+        </div>
+      </div>
       <h3 class="text-xs font-semibold uppercase text-flint-muted mb-2">Pick a Reaction</h3>
       <div class="grid grid-cols-7 md:grid-cols-8 gap-1">
         <%= for emoji <- ~w(👍 👎 😄 😂 🥰 😍 🤔 😢 😮 😡 🎉 🔥 ❤️ 💯 👏 🙌 🤣 😎 🥳 💀 👀 🫡 ✅ ❌ ⭐ 💜 🚀 💡) do %>
@@ -1761,13 +1915,44 @@
   export const ScrollBottom = {
     mounted() {
       this.el.scrollTop = this.el.scrollHeight;
+      this._prevScrollHeight = this.el.scrollHeight;
       this.observer = new MutationObserver(() => {
-        this.el.scrollTop = this.el.scrollHeight;
+        const el = this.el;
+        const oldScrollHeight = this._prevScrollHeight;
+        const newScrollHeight = el.scrollHeight;
+        // If user was near the bottom, auto-scroll to bottom (new messages)
+        // Otherwise preserve position (older messages prepended at top)
+        const wasNearBottom = (el.scrollTop + el.clientHeight) >= (oldScrollHeight - 50);
+        if (wasNearBottom) {
+          el.scrollTop = newScrollHeight;
+        } else {
+          // Preserve scroll position when items are prepended at top
+          el.scrollTop += (newScrollHeight - oldScrollHeight);
+        }
+        this._prevScrollHeight = newScrollHeight;
       });
       this.observer.observe(this.el, { childList: true, subtree: true });
     },
     updated() {
+      // Only scroll to bottom on full re-render (channel switch)
       this.el.scrollTop = this.el.scrollHeight;
+      this._prevScrollHeight = this.el.scrollHeight;
+    },
+    destroyed() {
+      if (this.observer) this.observer.disconnect();
+    }
+  };
+
+  export const LoadMore = {
+    mounted() {
+      this.observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            this.pushEvent("load_more", {});
+          }
+        });
+      }, { rootMargin: "200px" });
+      this.observer.observe(this.el);
     },
     destroyed() {
       if (this.observer) this.observer.disconnect();

@@ -258,7 +258,7 @@ Collected deferred items from earlier phases plus new functionality.
 - [ ] Search: highlight matched text in results
 - [ ] Presence count on server list (online member count badge on server icons)
 
-### Phase 26: Message Enhancements & UX Refresh [IN PROGRESS]
+### Phase 26: Message Enhancements & UX Refresh [DONE]
 
 UX/brand alignment + rich text and content embedding.
 
@@ -269,11 +269,10 @@ UX/brand alignment + rich text and content embedding.
 
 **Part B: Message Features**
 - [x] Markdown formatting (Earmark — bold, italic, strikethrough, code blocks, inline code, XSS-safe)
-- [x] Link preview backend (schema, async OG metadata fetcher, PubSub broadcast)
-- [ ] Link preview rendering (preview cards below messages)
-- [ ] Message history pagination (infinite scroll, load older messages on scroll-up)
-- [ ] Custom emoji uploads (per-server emoji, emoji management UI for admins)
-- [ ] Message edit history (view previous versions of edited messages)
+- [x] Link previews (schema, async OG fetcher, ember-accent preview cards below messages)
+- [x] Message history pagination (cursor-based, IntersectionObserver sentinel, scroll-position preservation)
+- [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
+- [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
 
 ### Phase 27: Infrastructure & Quality
 
