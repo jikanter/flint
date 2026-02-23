@@ -49,9 +49,13 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:pins_open, false)
       |> assign(:pinned_messages, [])
       |> assign(:voice_channel_id, nil)
+      |> assign(:voice_room_pid, nil)
       |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
       |> assign(:voice_users, %{})
       |> assign(:voice_connection_state, nil)
+      |> assign(:voice_ping, nil)
+      |> assign(:camera_enabled, false)
+      |> assign(:screen_sharing, false)
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -953,35 +957,40 @@ defmodule ChatAppWeb.ChatLive do
     # Leave current voice channel if any
     socket = maybe_leave_voice(socket)
 
-    voice_topic = "voice:#{channel_id}"
+    # Get or create the SFU room, then join
+    {:ok, room_pid} = ChatApp.Voice.RoomSupervisor.get_or_start_room(channel_id)
 
-    Presence.track(self(), voice_topic, to_string(user.id), %{
-      username: user.username || user.email,
-      avatar_url: user.avatar_url,
-      muted: false,
-      deafened: false,
-      speaking: false
-    })
+    case ChatApp.Voice.Room.join(room_pid, user.id, self()) do
+      :ok ->
+        # Track presence on the voice channel topic
+        Presence.track(self(), "voice:#{channel_id}", to_string(user.id), %{
+          username: user.username || user.email,
+          avatar_url: user.avatar_url,
+          muted: false,
+          deafened: false,
+          speaking: false
+        })
 
-    # Get existing peers (exclude self)
-    peers =
-      Presence.list(voice_topic)
-      |> Map.reject(fn {id, _} -> String.to_integer(id) == user.id end)
-      |> Enum.map(fn {id, %{metas: [meta | _]}} ->
-        %{user_id: String.to_integer(id), username: meta.username}
-      end)
+        # Subscribe to voice presence
+        ChatAppWeb.Endpoint.subscribe("voice:#{channel_id}")
 
-    voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
+        # Send client ICE servers
+        ice_servers = ChatApp.Voice.IceConfig.client_ice_servers()
 
-    socket =
-      socket
-      |> assign(:voice_channel_id, channel_id)
-      |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
-      |> assign(:voice_connection_state, :connecting)
-      |> assign(:voice_users, voice_users)
-      |> push_event("voice_start", %{channel_id: channel_id, peers: peers})
+        voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
 
-    {:noreply, socket}
+        {:noreply,
+         socket
+         |> assign(:voice_channel_id, channel_id)
+         |> assign(:voice_room_pid, room_pid)
+         |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
+         |> assign(:voice_connection_state, :connecting)
+         |> assign(:voice_users, voice_users)
+         |> push_event("voice_joined", %{ice_servers: ice_servers})}
+
+      {:error, :room_full} ->
+        {:noreply, put_flash(socket, :error, "Voice channel is full (max 25 users)")}
+    end
   end
 
   def handle_event("leave_voice", _, socket) do
@@ -1031,19 +1040,83 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :voice_connection_state, String.to_atom(state))}
   end
 
-  def handle_event("webrtc_signal", %{"to" => to_id, "type" => type, "data" => data}, socket) do
-    channel_id = socket.assigns.voice_channel_id
-    user = socket.assigns.current_scope.user
+  def handle_event("sdp_answer", %{"sdp" => sdp_json}, socket) do
+    if socket.assigns[:voice_room_pid] do
+      sdp = %ExWebRTC.SessionDescription{type: :answer, sdp: sdp_json}
 
-    if channel_id do
-      Phoenix.PubSub.broadcast(
-        ChatApp.PubSub,
-        "voice:#{channel_id}",
-        {:webrtc_signal, %{from: user.id, to: String.to_integer(to_id), type: type, data: data}}
+      ChatApp.Voice.Room.answer(
+        socket.assigns.voice_room_pid,
+        socket.assigns.current_scope.user.id,
+        sdp
       )
     end
 
     {:noreply, socket}
+  end
+
+  def handle_event("ice_candidate", %{"candidate" => candidate_json}, socket) do
+    if socket.assigns[:voice_room_pid] && candidate_json do
+      candidate = %ExWebRTC.ICECandidate{
+        candidate: candidate_json["candidate"],
+        sdp_mid: candidate_json["sdpMid"],
+        sdp_m_line_index: candidate_json["sdpMLineIndex"]
+      }
+
+      ChatApp.Voice.Room.ice_candidate(
+        socket.assigns.voice_room_pid,
+        socket.assigns.current_scope.user.id,
+        candidate
+      )
+    end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("camera_toggled", %{"enabled" => enabled}, socket) do
+    if socket.assigns[:voice_channel_id] do
+      channel_id = socket.assigns.voice_channel_id
+      user = socket.assigns.current_scope.user
+
+      Presence.update(self(), "voice:#{channel_id}", to_string(user.id), fn meta ->
+        Map.put(meta, :camera, enabled)
+      end)
+    end
+
+    {:noreply, assign(socket, :camera_enabled, enabled)}
+  end
+
+  def handle_event("screen_share_toggled", %{"enabled" => enabled}, socket) do
+    if socket.assigns[:voice_channel_id] do
+      channel_id = socket.assigns.voice_channel_id
+      user = socket.assigns.current_scope.user
+
+      Presence.update(self(), "voice:#{channel_id}", to_string(user.id), fn meta ->
+        Map.put(meta, :screen_sharing, enabled)
+      end)
+    end
+
+    {:noreply, assign(socket, :screen_sharing, enabled)}
+  end
+
+  def handle_event("noise_suppression_toggled", %{"enabled" => enabled}, socket) do
+    {:noreply, assign(socket, :noise_suppression_enabled, enabled)}
+  end
+
+  def handle_event("voice_ping", %{"rtt" => rtt}, socket) do
+    {:noreply, assign(socket, :voice_ping, rtt)}
+  end
+
+  def handle_event("voice_reconnecting", %{"attempt" => _attempt}, socket) do
+    {:noreply, assign(socket, :voice_connection_state, "reconnecting")}
+  end
+
+  def handle_event("voice_reconnected", _, socket) do
+    {:noreply, assign(socket, :voice_connection_state, "connected")}
+  end
+
+  def handle_event("voice_reconnect_failed", _, socket) do
+    socket = maybe_leave_voice(socket)
+    {:noreply, put_flash(socket, :error, "Voice connection lost. Please rejoin.")}
   end
 
   ## User Profile Popover
@@ -1179,19 +1252,31 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :typing_users, typing_users)}
   end
 
-  def handle_info({:webrtc_signal, %{to: to_id} = signal}, socket) do
-    current_user_id = socket.assigns.current_scope.user.id
+  # SFU offer (initial or renegotiation)
+  def handle_info({:voice_offer, %{user_id: _user_id, sdp: sdp}}, socket) do
+    {:noreply, push_event(socket, "sdp_offer", %{sdp: sdp.sdp})}
+  end
 
-    if to_id == current_user_id do
-      {:noreply,
-       push_event(socket, "webrtc_signal", %{
-         from: signal.from,
-         type: signal.type,
-         data: signal.data
-       })}
-    else
-      {:noreply, socket}
-    end
+  # SFU ICE candidate
+  def handle_info({:voice_ice_candidate, %{user_id: _user_id, candidate: candidate}}, socket) do
+    {:noreply,
+     push_event(socket, "ice_candidate", %{
+       candidate: %{
+         candidate: candidate.candidate,
+         sdpMid: candidate.sdp_mid,
+         sdpMLineIndex: candidate.sdp_m_line_index
+       }
+     })}
+  end
+
+  # Peer joined (Presence handles the UI indicators)
+  def handle_info({:voice_peer_joined, %{user_id: _user_id}}, socket) do
+    {:noreply, socket}
+  end
+
+  # Peer left
+  def handle_info({:voice_peer_left, %{user_id: _user_id}}, socket) do
+    {:noreply, socket}
   end
 
   def handle_info(
@@ -1306,15 +1391,30 @@ defmodule ChatAppWeb.ChatLive do
 
       channel_id ->
         user = socket.assigns.current_scope.user
+
+        # Leave the SFU room
+        if socket.assigns[:voice_room_pid] && Process.alive?(socket.assigns.voice_room_pid) do
+          ChatApp.Voice.Room.leave(socket.assigns.voice_room_pid, user.id)
+        end
+
+        # Untrack presence
         Presence.untrack(self(), "voice:#{channel_id}", to_string(user.id))
+
+        # Unsubscribe from voice topic
+        ChatAppWeb.Endpoint.unsubscribe("voice:#{channel_id}")
 
         voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
 
         socket
         |> assign(:voice_channel_id, nil)
+        |> assign(:voice_room_pid, nil)
         |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
         |> assign(:voice_connection_state, nil)
+        |> assign(:voice_ping, nil)
+        |> assign(:camera_enabled, false)
+        |> assign(:screen_sharing, false)
         |> assign(:voice_users, voice_users)
+        |> push_event("voice_stop", %{})
     end
   end
 
