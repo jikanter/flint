@@ -238,4 +238,20 @@
   font-family: ui-monospace, monospace;
 }
 
+/* ── Link preview cards ── */
+.link-preview-card {
+  background: var(--color-flint-channel);
+  border-left: 4px solid var(--color-flint-ember);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  max-width: 400px;
+}
+
+.link-preview-card img {
+  border-radius: 0.375rem;
+  max-height: 200px;
+  object-fit: cover;
+}
+
 /* This file is for your main application CSS */

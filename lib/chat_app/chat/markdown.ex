@@ -16,6 +16,18 @@ defmodule ChatApp.Chat.Markdown do
     |> strip_disallowed_tags()
   end
 
+  def render_with_emojis(content, custom_emojis) do
+    rendered = render(content)
+
+    Enum.reduce(custom_emojis, rendered, fn emoji, acc ->
+      String.replace(
+        acc,
+        ":#{emoji.name}:",
+        ~s(<img src="#{emoji.image_path}" alt=":#{emoji.name}:" class="inline-block w-5 h-5 align-text-bottom" />)
+      )
+    end)
+  end
+
   defp strip_disallowed_tags(html) do
     # Remove any tags not in the allowed list
     Regex.replace(~r/<\/?([a-zA-Z][a-zA-Z0-9]*)[^>]*>/, html, fn full, tag ->

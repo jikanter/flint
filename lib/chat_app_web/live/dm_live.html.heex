@@ -188,6 +188,29 @@
             >
               {raw(ChatApp.Chat.Markdown.render(message.content))}
             </div>
+            <%!-- Link preview cards --%>
+            <%= for preview <- (message.link_previews || []) do %>
+              <a
+                href={preview.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-preview-card block hover:brightness-110 transition-all"
+              >
+                <img
+                  :if={preview.image_url}
+                  src={preview.image_url}
+                  class="w-full mb-2"
+                  loading="lazy"
+                />
+                <p :if={preview.title} class="text-flint-text text-sm font-semibold">
+                  {preview.title}
+                </p>
+                <p :if={preview.description} class="text-flint-muted text-xs mt-1 line-clamp-2">
+                  {preview.description}
+                </p>
+                <p class="text-flint-muted text-xs mt-1">{URI.parse(preview.url).host}</p>
+              </a>
+            <% end %>
             <%!-- Attachment display --%>
             <%= if message.attachment_url do %>
               <%= if Message.image?(message) do %>
