@@ -5,6 +5,19 @@ defmodule ChatAppWeb.ChatLive do
   alias ChatApp.Chat.{Server, Channel, Message, Permissions}
   alias ChatAppWeb.Presence
 
+  @welcome_messages [
+    "Strike up something new.",
+    "Pull up a seat by the fire.",
+    "Ready to spark a conversation?",
+    "The fire's lit. Come say hey.",
+    "Good kindling starts here.",
+    "Stories start with a spark.",
+    "Warm hands, warm company.",
+    "Another log on the fire.",
+    "What are we building tonight?",
+    "The embers are glowing."
+  ]
+
   @impl true
   def mount(_params, _session, socket) do
     user = socket.assigns.current_scope.user
@@ -58,6 +71,7 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:emoji_name, "")
       |> assign(:edit_history_message_id, nil)
       |> assign(:edit_history_versions, [])
+      |> assign(:welcome_message, Enum.random(@welcome_messages))
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),

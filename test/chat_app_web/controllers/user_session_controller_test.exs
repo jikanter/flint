@@ -87,7 +87,7 @@ defmodule ChatAppWeb.UserSessionControllerTest do
 
       # Now do a logged in request
       conn = get(conn, ~p"/chat")
-      assert html_response(conn, 200) =~ "Welcome to Flint"
+      assert html_response(conn, 200) =~ "Select a server"
     end
 
     test "logs the user in with remember me", %{conn: conn, user: user} do
@@ -159,7 +159,7 @@ defmodule ChatAppWeb.UserSessionControllerTest do
 
       # Now do a logged in request
       conn = get(conn, ~p"/chat")
-      assert html_response(conn, 200) =~ "Welcome to Flint"
+      assert html_response(conn, 200) =~ "Select a server"
     end
 
     test "confirms unconfirmed user", %{conn: conn, unconfirmed_user: user} do
@@ -180,7 +180,7 @@ defmodule ChatAppWeb.UserSessionControllerTest do
 
       # Now do a logged in request
       conn = get(conn, ~p"/chat")
-      assert html_response(conn, 200) =~ "Welcome to Flint"
+      assert html_response(conn, 200) =~ "Select a server"
     end
 
     test "emits error message when magic link is invalid", %{conn: conn} do
