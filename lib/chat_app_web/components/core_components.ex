@@ -284,7 +284,8 @@ defmodule ChatAppWeb.CoreComponents do
           id={@id}
           value={Phoenix.HTML.Form.normalize_value(@type, @value)}
           class={[
-            @class || "w-full input",
+            @class ||
+              "w-full input bg-flint-input text-flint-text placeholder-flint-muted focus:ring-flint-ember focus:border-flint-ember",
             @errors != [] && (@error_class || "input-error")
           ]}
           {@rest}

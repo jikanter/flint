@@ -62,9 +62,9 @@
   --color-base-content: oklch(92% 0.015 60);
   --color-primary: oklch(60% 0.19 30);
   --color-primary-content: oklch(100% 0 0);
-  --color-secondary: oklch(60% 0.19 30);
-  --color-secondary-content: oklch(100% 0 0);
-  --color-accent: oklch(60% 0.19 30);
+  --color-secondary: oklch(45% 0.02 50);
+  --color-secondary-content: oklch(92% 0.015 60);
+  --color-accent: oklch(65% 0.15 160);
   --color-accent-content: oklch(100% 0 0);
   --color-neutral: oklch(33% 0.02 50);
   --color-neutral-content: oklch(98% 0.003 60);
@@ -213,6 +213,29 @@
 .reveal.visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* ── Markdown code styling ── */
+.message-content pre {
+  background: var(--color-flint-server);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  margin: 0.25rem 0;
+}
+
+.message-content pre code {
+  background: transparent;
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.message-content code {
+  background: var(--color-flint-input);
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-family: ui-monospace, monospace;
 }
 
 /* This file is for your main application CSS */

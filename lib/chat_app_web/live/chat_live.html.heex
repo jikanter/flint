@@ -64,7 +64,7 @@
     <div class="w-60 min-w-60 bg-flint-channel flex flex-col">
       <%= if @server do %>
         <%!-- Server name header --%>
-        <div class="h-12 px-4 flex items-center font-semibold text-white shadow-md border-b border-black/20 shrink-0">
+        <div class="h-12 px-4 flex items-center font-semibold text-flint-text shadow-md border-b border-black/20 shrink-0">
           <span class="flex-1 truncate">{@server.name}</span>
           <button
             :if={@membership && @membership.role.name == "owner"}
@@ -127,10 +127,10 @@
                     navigate={~p"/chat/servers/#{@server.id}/channels/#{channel.id}"}
                     class={"flex-1 flex items-center gap-1.5 px-2 py-1 " <>
                     if(@channel && @channel.id == channel.id,
-                      do: "bg-flint-hover text-white",
+                      do: "bg-flint-hover text-flint-text",
                       else:
                         if(Map.get(@unread_counts, channel.id, 0) > 0,
-                          do: "text-white font-semibold hover:bg-flint-hover/50",
+                          do: "text-flint-text font-semibold hover:bg-flint-hover/50",
                           else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
                         )
                     )}
@@ -225,7 +225,7 @@
                   }
                   class={"flex items-center gap-1.5 px-2 py-1 rounded text-sm w-full text-left " <>
                     if(@voice_channel_id == channel.id,
-                      do: "bg-flint-hover text-white",
+                      do: "bg-flint-hover text-flint-text",
                       else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
                     )}
                 >
@@ -341,7 +341,7 @@
             </div>
           </.link>
           <.link navigate={~p"/profile"} class="flex-1 min-w-0 hover:underline">
-            <div class="text-sm font-medium text-white truncate">
+            <div class="text-sm font-medium text-flint-text truncate">
               {@current_scope.user.username || "User"}
             </div>
             <div class="text-xs text-flint-muted truncate">Online</div>
@@ -387,7 +387,7 @@
         <% else %>
           <span class="text-flint-muted font-bold text-xl">#</span>
         <% end %>
-        <span class="text-white font-semibold truncate">{@channel.name}</span>
+        <span class="text-flint-text font-semibold truncate">{@channel.name}</span>
 
         <%!-- Server actions --%>
         <div class="ml-auto flex items-center gap-3">
@@ -452,7 +452,9 @@
             <div class="flex-1 flex flex-col items-center justify-center px-4 py-8">
               <div id="voice-chat-hook" phx-hook="VoiceChat" class="hidden" />
               <.icon name="hero-speaker-wave" class="size-12 text-flint-muted mb-4" />
-              <h2 class="text-xl font-semibold text-white mb-2">{@channel.name}</h2>
+              <h2 class="font-display text-xl font-semibold text-flint-text mb-2">
+                {@channel.name}
+              </h2>
               <p class="text-flint-muted text-sm mb-6">
                 <%= if @voice_channel_id == @channel.id do %>
                   You are connected to voice
@@ -540,7 +542,7 @@
                 <div class="flex items-center justify-center w-16 h-16 rounded-full bg-flint-input mb-3">
                   <span class="text-3xl text-flint-muted font-bold">#</span>
                 </div>
-                <h3 class="text-2xl font-bold text-white mb-1">
+                <h3 class="font-display text-2xl font-bold text-flint-text mb-1">
                   Welcome to #{@channel.name}!
                 </h3>
                 <p class="text-flint-muted text-sm">
@@ -574,7 +576,7 @@
                       phx-click="show_user_popover"
                       phx-value-user-id={message.user_id}
                       class="font-medium hover:underline cursor-pointer"
-                      style={"color: #{if(member_for_msg && member_for_msg.role, do: member_for_msg.role.color, else: "#dcddde")}"}
+                      style={"color: #{if(member_for_msg && member_for_msg.role, do: member_for_msg.role.color, else: "#F5EDE6")}"}
                     >
                       {message.user.username || message.user.email}
                     </button>
@@ -711,12 +713,12 @@
                       </div>
                     </.form>
                   <% else %>
-                    <p
+                    <div
                       :if={message.content && message.content != ""}
-                      class="text-flint-text break-words"
+                      class="text-flint-text break-words message-content"
                     >
-                      {highlight_mentions(message.content)}
-                    </p>
+                      {raw(highlight_mentions(ChatApp.Chat.Markdown.render(message.content)))}
+                    </div>
                     <%!-- Attachment display --%>
                     <%= if message.attachment_url do %>
                       <%= if Message.image?(message) do %>
@@ -845,7 +847,7 @@
                     class="size-4 text-flint-ember shrink-0"
                   />
                   <span class="text-xs text-flint-muted">Replying to</span>
-                  <span class="text-xs font-medium text-white">
+                  <span class="text-xs font-medium text-flint-text">
                     {@replying_to.user.username || @replying_to.user.email}
                   </span>
                   <span class="text-xs text-flint-muted truncate flex-1">
@@ -1114,7 +1116,9 @@
             <%!-- Thread header --%>
             <div class="h-12 px-4 flex items-center gap-2 shadow-md border-b border-black/20 shrink-0">
               <.icon name="hero-chat-bubble-left" class="size-5 text-flint-muted" />
-              <span class="text-white font-semibold text-sm flex-1">Thread</span>
+              <span class="font-display text-flint-text font-semibold text-sm flex-1">
+                Thread
+              </span>
               <button
                 phx-click="close_thread"
                 class="text-flint-muted hover:text-flint-text"
@@ -1134,10 +1138,12 @@
                   <% end %>
                 </div>
                 <div class="min-w-0">
-                  <span class="text-sm font-medium text-white">
+                  <span class="text-sm font-medium text-flint-text">
                     {@thread_parent.user.username || @thread_parent.user.email}
                   </span>
-                  <p class="text-sm text-flint-text break-words">{@thread_parent.content}</p>
+                  <div class="text-sm text-flint-text break-words message-content">
+                    {raw(highlight_mentions(ChatApp.Chat.Markdown.render(@thread_parent.content)))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1158,14 +1164,16 @@
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-baseline gap-1">
-                      <span class="text-xs font-medium text-white">
+                      <span class="text-xs font-medium text-flint-text">
                         {reply.user.username || reply.user.email}
                       </span>
                       <span class="text-[10px] text-flint-muted">
                         {Calendar.strftime(reply.inserted_at, "%I:%M %p")}
                       </span>
                     </div>
-                    <p class="text-sm text-flint-text break-words">{reply.content}</p>
+                    <div class="text-sm text-flint-text break-words message-content">
+                      {raw(highlight_mentions(ChatApp.Chat.Markdown.render(reply.content)))}
+                    </div>
                   </div>
                 </div>
               <% end %>
@@ -1187,7 +1195,7 @@
           <%= if @server do %>
             <div class="text-center px-6">
               <.icon name="hero-hashtag" class="size-12 text-flint-muted mx-auto mb-3" />
-              <p class="text-xl text-white font-semibold mb-1">No channels yet</p>
+              <p class="text-xl text-flint-text font-semibold mb-1">No channels yet</p>
               <p class="text-flint-muted text-sm mb-4">
                 Create a text or voice channel to get started.
               </p>
@@ -1205,7 +1213,7 @@
                 name="hero-chat-bubble-left-right"
                 class="size-16 text-flint-ember mx-auto mb-4"
               />
-              <p class="text-2xl mb-2 text-white font-semibold">Welcome to ChatApp</p>
+              <p class="text-2xl mb-2 text-flint-text font-semibold">Welcome to ChatApp</p>
               <p class="text-flint-muted mb-6">
                 Select a server from the sidebar or create a new one to get started.
               </p>
@@ -1234,7 +1242,7 @@
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
     phx-click-away={JS.hide(to: "#create-server-modal")}
   >
-    <h2 class="text-xl font-bold text-white mb-4">Create a Server</h2>
+    <h2 class="font-display text-xl font-bold text-flint-text mb-4">Create a Server</h2>
     <.form for={@server_form} phx-submit="create_server" class="space-y-4">
       <.input
         field={@server_form[:name]}
@@ -1274,7 +1282,7 @@
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-md shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
     phx-click-away={JS.hide(to: "#create-channel-modal")}
   >
-    <h2 class="text-xl font-bold text-white mb-4">Create a Channel</h2>
+    <h2 class="font-display text-xl font-bold text-flint-text mb-4">Create a Channel</h2>
     <.form for={@channel_form} phx-submit="create_channel" class="space-y-4">
       <.input
         field={@channel_form[:name]}
@@ -1321,7 +1329,7 @@
     phx-click-away={JS.hide(to: "#server-settings-modal")}
   >
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-bold text-white">Server Settings</h2>
+      <h2 class="font-display text-xl font-bold text-flint-text">Server Settings</h2>
       <button
         phx-click={JS.hide(to: "#server-settings-modal")}
         class="text-flint-muted hover:text-flint-text"
@@ -1480,7 +1488,7 @@
           <div>
             <h3
               class="text-lg font-bold"
-              style={"color: #{if(@popover_user.member && @popover_user.member.role, do: @popover_user.member.role.color, else: "#dcddde")}"}
+              style={"color: #{if(@popover_user.member && @popover_user.member.role, do: @popover_user.member.role.color, else: "#F5EDE6")}"}
             >
               {@popover_user.user.username || @popover_user.user.email}
             </h3>
@@ -1567,7 +1575,7 @@
       <%!-- Search header --%>
       <div class="p-4 border-b border-flint-input shrink-0">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-bold text-white">Search in {@server.name}</h2>
+          <h2 class="font-display text-lg font-bold text-flint-text">Search in {@server.name}</h2>
           <button phx-click="close_search" class="text-flint-muted hover:text-flint-text">
             <.icon name="hero-x-mark" class="size-5" />
           </button>
@@ -1666,7 +1674,7 @@
       phx-click-away="close_pins"
     >
       <div class="p-4 border-b border-flint-input shrink-0 flex items-center justify-between">
-        <h2 class="text-lg font-bold text-white">Pinned Messages</h2>
+        <h2 class="font-display text-lg font-bold text-flint-text">Pinned Messages</h2>
         <button phx-click="close_pins" class="text-flint-muted hover:text-flint-text">
           <.icon name="hero-x-mark" class="size-5" />
         </button>
@@ -1700,7 +1708,7 @@
                   </div>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-baseline gap-2">
-                      <span class="text-sm font-medium text-white">
+                      <span class="text-sm font-medium text-flint-text">
                         {pin.user.username || pin.user.email}
                       </span>
                       <span class="text-xs text-flint-muted">
