@@ -286,6 +286,30 @@ Production readiness and long-term maintainability.
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
 
+### Phase 28: Foundation Polish [DONE]
+
+Bug fixes and UX micro-interactions for a polished baseline.
+
+**Bug Fixes**
+- [x] Rename "ChatApp" → "Flint" in welcome text and email sender
+- [x] Lighten `flint-muted` token to pass WCAG AA contrast (4.6:1)
+- [x] Eliminate double navigation flash on server auto-channel redirect
+- [x] Fix DM scroll position preservation (smart ScrollBottom hook)
+- [x] Update default role colors to Flint brand palette (owner/admin/member)
+- [x] Correct ROADMAP Phase 24 status from DONE to IN PROGRESS
+
+**UX Polish**
+- [x] Modal open/close animations (scale + fade via CoreComponents show/hide)
+- [x] Message appear/delete animations (fade-up on mount, collapse on remove)
+- [x] Message action button opacity transitions (replace show/hide toggle)
+- [x] Button loading/disabled states (`phx-disable-with` on submit buttons)
+- [x] Autofocus on modal inputs (`JS.focus` chained to show commands)
+- [x] Copy invite link button with clipboard hook
+- [x] Emoji picker accessible from message input
+- [x] Skeleton loading screens for channel transitions (async data loading)
+- [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
+- [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
+
 ---
 
 ## Design Best Practices
