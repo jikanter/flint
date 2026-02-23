@@ -520,6 +520,13 @@ defmodule ChatAppWeb.ChatLive do
 
   ## Emoji Reactions
 
+  def handle_event("toggle_reaction", %{"message-id" => "input", "emoji" => emoji}, socket) do
+    {:noreply,
+     socket
+     |> push_event("insert_emoji", %{emoji: emoji})
+     |> assign(:emoji_picker_message_id, nil)}
+  end
+
   def handle_event("toggle_reaction", %{"message-id" => message_id, "emoji" => emoji}, socket) do
     user = socket.assigns.current_scope.user
 
@@ -540,6 +547,10 @@ defmodule ChatAppWeb.ChatLive do
 
   def handle_event("open_emoji_picker", %{"message-id" => message_id}, socket) do
     {:noreply, assign(socket, :emoji_picker_message_id, String.to_integer(message_id))}
+  end
+
+  def handle_event("open_input_emoji_picker", _, socket) do
+    {:noreply, assign(socket, :emoji_picker_message_id, :input)}
   end
 
   def handle_event("close_emoji_picker", _, socket) do
