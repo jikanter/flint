@@ -257,7 +257,8 @@ defmodule ChatAppWeb.ChatLive do
       first_text = Enum.find(channels, fn c -> c.type == "text" end)
 
       if first_text do
-        push_navigate(socket, to: ~p"/chat/servers/#{server.id}/channels/#{first_text.id}")
+        # Load the channel directly instead of push_navigate to avoid double navigation flash
+        load_server_and_channel(socket, user, server_id, first_text.id)
       else
         members = Chat.list_members(server.id)
         roles = Chat.list_roles(server.id)
