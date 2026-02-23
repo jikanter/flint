@@ -119,3 +119,128 @@
 - [x] Reply count badges on messages — clickable to open thread panel
 - [x] Reply preview bar above message input when composing a reply
 - [x] Real-time thread updates — new replies appear in open thread panel via PubSub
+
+### Phase 17: Search [DONE]
+
+- [x] Full-text search across messages in a server (ILIKE with sanitized input)
+- [x] Filter by channel, user
+- [x] Search results with context and jump to channel
+- [x] Search UI (modal with live filtering, debounced input)
+
+### Phase 18: Notifications [DONE]
+
+- [x] Unread message count badges on channels (white dot for unread, red pill for mentions)
+- [x] @mention detection and highlighting (blurple highlight in message text, mention count tracking)
+- [x] Channel read tracking (channel_reads table with last_read_at timestamps)
+- [x] Real-time unread count updates (mark-as-read on channel visit, increment on new messages)
+- [x] Browser notifications (done in Phase 21)
+
+### Phase 19: Mobile Responsiveness [DONE]
+
+- [x] Responsive sidebar (collapsible on small screens)
+- [x] Touch-friendly interactions
+- [x] Mobile-optimized message input
+- [x] Swipe gestures for panel navigation
+- [x] Test across common screen sizes
+
+### Phase 20: Voice Chat [DONE]
+
+P2P WebRTC voice chat with LiveView signaling (MVP — mesh topology, STUN only).
+
+- [x] Voice channel type (already existed as placeholder, now interactive)
+- [x] WebRTC signaling via LiveView events (push_event / handle_event relay)
+- [x] P2P mesh peer connections (up to ~5-6 users/channel)
+- [x] Browser Opus codec via WebRTC (getUserMedia with echoCancellation, noiseSuppression, autoGainControl)
+- [x] Voice activity detection (AnalyserNode frequency threshold)
+- [x] Mute/deafen controls (sidebar voice bar + voice channel view)
+- [x] "Who is speaking" indicators (green ring pulse animation in sidebar + main view)
+- [x] Per-user volume control (0-200%, persisted to localStorage, GainNode routing)
+- [x] Voice presence via Phoenix Presence on `"voice:#{channel_id}"` topics
+- [x] Auto-leave on server switch, cleanup on disconnect/tab close
+- [x] Voice channel main view (large user circles, join/disconnect buttons)
+
+### Phase 21: Polish & Deferred Features [DONE]
+
+Quick wins and medium-lift deferred items.
+
+- [x] Idle detection (auto-idle after 5 min inactivity, yellow dot, Presence.update)
+- [x] Online status in DM list (wire Presence into DmLive)
+- [x] Message pinning (pinned_at column + pinned messages panel — new migration)
+- [x] Channel reordering (position field exists, context fn + arrow UI)
+- [x] Browser notifications (Notification API permission prompt + JS hook)
+- [x] Loading skeletons (shimmer CSS animation class)
+- [x] Empty states (no servers, no channels — contextual prompts with icons + CTAs)
+
+### Phase 22: Branding & Landing Page [DONE]
+
+Flint brand identity — ember orange (#E8613C), Instrument Serif + DM Sans typography, warm-dark palette.
+
+- [x] Self-hosted fonts (Instrument Serif regular+italic, DM Sans latin+latin-ext woff2)
+- [x] CSS theme rename: all `discord-*` tokens → `flint-*` with updated warm-dark values
+- [x] daisyUI theme renamed from "discord" to "flint" with ember orange primary/accent
+- [x] Logo SVG (Flint spark mark), favicon SVG, apple-touch-icon PNG, site.webmanifest
+- [x] Root layout: Flint meta tags, OG tags, favicon links, live_title "Flint", theme-color #1A1614
+- [x] Landing page at `/` for unauthenticated users (hero, problem cards, features, CTA)
+- [x] PageController renders landing page instead of redirecting to login
+- [x] Scroll reveal JS (IntersectionObserver in app.js)
+- [x] Login/register/confirm pages: Flint spark logo + wordmark, "Welcome back" / "Create your account"
+- [x] Sidebar branding: DM/home button replaced with Flint ember spark mark
+- [x] Loading splash screen (CSS-only pulse-glow animation, hidden on LiveView connect)
+- [x] OG image (1200x630 PNG generated from SVG)
+- [x] Topbar progress bar color updated to ember orange
+
+### Phase 23: Desktop App (Tauri v2 Wrapper) [DONE]
+
+Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix server.
+
+- [x] Tauri v2 project scaffold (`desktop/`) wrapping Phoenix app (WebView → localhost:4000)
+- [x] System tray with Flint spark icon (Show/Online/Idle/DND/Launch on Startup/Check for Updates/Quit)
+- [x] Close-to-tray behavior (window hides instead of quitting)
+- [x] Global push-to-talk hotkey (Cmd+Shift+Space → ptt-press/ptt-release events)
+- [x] Native notifications (Notification API monkey-patch routes to OS notifications via desktop bridge)
+- [x] Auto-launch on startup (macOS LaunchAgent toggle in tray menu)
+- [x] Deep link handling (`flint://invite/CODE` → WebView navigation)
+- [x] Auto-update mechanism (tauri-plugin-updater, GitHub Releases endpoint, signing keys)
+- [x] Desktop bridge JS (`assets/js/desktop-bridge.js`) — notification relay, PTT relay, badge sync, update handler
+- [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
+- [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
+
+### Phase 26: Message Enhancements & UX Refresh [DONE]
+
+UX/brand alignment + rich text and content embedding.
+
+**Part A: UX/Brand Alignment**
+- [x] Token fixes: `text-white` → `text-flint-text` (~25 replacements), `#dcddde` → `#F5EDE6` fallbacks, `text-brand` → `text-flint-ember`, `hover:bg-[#FF6B3D]` → `hover:brightness-110`
+- [x] Typography: `font-display` (Instrument Serif) on all modal headings, welcome messages, brand moments (13 headings)
+- [x] Component/theme: Input focus rings → ember orange, daisyUI secondary → warm neutral, accent → flint-green
+
+**Part B: Message Features**
+- [x] Markdown formatting (Earmark — bold, italic, strikethrough, code blocks, inline code, XSS-safe)
+- [x] Link previews (schema, async OG fetcher, ember-accent preview cards below messages)
+- [x] Message history pagination (cursor-based, IntersectionObserver sentinel, scroll-position preservation)
+- [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
+- [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
+
+### Phase 28: Foundation Polish [DONE]
+
+Bug fixes and UX micro-interactions for a polished baseline.
+
+**Bug Fixes**
+- [x] Rename "ChatApp" → "Flint" in welcome text and email sender
+- [x] Lighten `flint-muted` token to pass WCAG AA contrast (4.6:1)
+- [x] Eliminate double navigation flash on server auto-channel redirect
+- [x] Fix DM scroll position preservation (smart ScrollBottom hook)
+- [x] Update default role colors to Flint brand palette (owner/admin/member)
+- [x] Correct ROADMAP Phase 24 status from DONE to IN PROGRESS
+
+**UX Polish**
+- [x] Modal open/close animations (scale + fade via CoreComponents show/hide)
+- [x] Message appear/delete animations (fade-up on mount, collapse on remove)
+- [x] Message action button opacity transitions (replace show/hide toggle)
+- [x] Button loading/disabled states (`phx-disable-with` on submit buttons)
+- [x] Autofocus on modal inputs (`JS.focus` chained to show commands)
+- [x] Copy invite link button with clipboard hook
+- [x] Emoji picker accessible from message input
+- [x] Skeleton loading screens for channel transitions (async data loading)
+- [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
+- [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
