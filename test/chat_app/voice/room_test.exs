@@ -17,7 +17,8 @@ defmodule ChatApp.Voice.RoomTest do
 
       assert :ok = Room.join(room, 100, liveview_pid)
 
-      assert_receive {:voice_offer, %{user_id: 100, sdp: %ExWebRTC.SessionDescription{type: :offer}}},
+      assert_receive {:voice_offer,
+                      %{user_id: 100, sdp: %ExWebRTC.SessionDescription{type: :offer}}},
                      10_000
     end
 

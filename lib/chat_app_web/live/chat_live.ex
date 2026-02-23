@@ -713,6 +713,24 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
+  def handle_event("update_channel_bitrate", %{"value" => bitrate_str}, socket) do
+    membership = socket.assigns.membership
+
+    if has_permission?(membership, Permissions.manage_channels()) do
+      channel = socket.assigns.channel
+
+      case Chat.update_channel(channel, %{bitrate: String.to_integer(bitrate_str)}) do
+        {:ok, updated_channel} ->
+          {:noreply, assign(socket, :channel, updated_channel)}
+
+        {:error, _changeset} ->
+          {:noreply, put_flash(socket, :error, "Invalid bitrate.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to change bitrate.")}
+    end
+  end
+
   def handle_event("leave_server", _, socket) do
     user = socket.assigns.current_scope.user
     server = socket.assigns.server

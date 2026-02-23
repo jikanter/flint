@@ -374,8 +374,7 @@
               :if={@voice_connection_state == "reconnecting"}
               class="flex items-center gap-1 text-xs text-yellow-400 animate-pulse"
             >
-              <.icon name="hero-arrow-path" class="size-3 animate-spin" />
-              Reconnecting...
+              <.icon name="hero-arrow-path" class="size-3 animate-spin" /> Reconnecting...
             </div>
           </div>
         </div>
@@ -505,7 +504,9 @@
 
               <%!-- Header --%>
               <div class="text-center mb-4 shrink-0">
-                <h2 class="text-xl font-semibold text-flint-text font-display">{@channel.name}</h2>
+                <h2 class="text-xl font-semibold text-flint-text font-display">
+                  {@channel.name}
+                </h2>
                 <p class="text-flint-muted text-sm">
                   <%= if @voice_channel_id == @channel.id do %>
                     You are connected to voice
@@ -635,6 +636,27 @@
                         class="w-24 h-1 bg-flint-input rounded-lg appearance-none cursor-pointer accent-flint-ember"
                         phx-hook="VadSensitivity"
                       />
+                    </div>
+
+                    <%!-- Bitrate config (admin/owner only) --%>
+                    <div
+                      :if={
+                        has_permission_for?(
+                          @membership,
+                          ChatApp.Chat.Permissions.manage_channels()
+                        )
+                      }
+                      class="flex items-center justify-center gap-2 mt-3"
+                    >
+                      <span class="text-xs text-flint-muted">Bitrate</span>
+                      <select
+                        phx-change="update_channel_bitrate"
+                        class="bg-flint-input text-flint-text text-xs rounded px-2 py-1 border-none focus:ring-1 focus:ring-flint-ember"
+                      >
+                        <%= for br <- [32, 64, 96, 128, 192, 256, 384] do %>
+                          <option value={br} selected={@channel.bitrate == br}>{br} kbps</option>
+                        <% end %>
+                      </select>
                     </div>
                   <% end %>
                 <% end %>

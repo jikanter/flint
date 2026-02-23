@@ -19,6 +19,7 @@ defmodule ChatApp.Voice.Room do
   require Logger
 
   alias ChatApp.Voice.{Peer, IceConfig}
+  alias ExWebRTC.RTP.Munger
 
   @default_max_peers 25
 
@@ -29,7 +30,9 @@ defmodule ChatApp.Voice.Room do
     # %{user_id => %{pid: peer_pid, liveview_pid: lv_pid, ref: monitor_ref}}
     peers: %{},
     # Active speaker user_id (most recently speaking)
-    active_speaker: nil
+    active_speaker: nil,
+    # Mungers for simulcast layer switching: %{{from_uid, to_uid, kind} => {Munger.t(), current_layer}}
+    mungers: %{}
   ]
 
   ## Public API
@@ -188,29 +191,40 @@ defmodule ChatApp.Voice.Room do
   def handle_info({:peer_rtp, from_user_id, kind, rid, packet}, state) do
     peer_count = map_size(state.peers)
 
-    for {user_id, %{pid: peer_pid}} <- state.peers, user_id != from_user_id do
-      # Determine viewer context for simulcast
-      viewer_context =
-        cond do
-          state.active_speaker == from_user_id -> :active_speaker
-          true -> :visible
+    state =
+      Enum.reduce(state.peers, state, fn {user_id, %{pid: peer_pid}}, acc ->
+        if user_id == from_user_id do
+          acc
+        else
+          # Determine viewer context for simulcast
+          viewer_context =
+            cond do
+              acc.active_speaker == from_user_id -> :active_speaker
+              true -> :visible
+            end
+
+          target_layer = select_layer(viewer_context, peer_count)
+
+          # Only forward if this packet matches the target layer (or audio, which has no simulcast)
+          if kind == :audio || rid == nil || rid == target_layer do
+            # Munge video packets for smooth simulcast transitions
+            {munged_packet, acc} = munge_rtp(acc, from_user_id, user_id, kind, rid, packet)
+
+            # Look up the outbound track for this sender's stream kind on the viewer's peer
+            case get_in(acc.peers, [user_id, :out_tracks, from_user_id, kind]) do
+              nil ->
+                Peer.send_rtp(peer_pid, nil, munged_packet)
+
+              track_id ->
+                Peer.send_rtp(peer_pid, track_id, munged_packet)
+            end
+
+            acc
+          else
+            acc
+          end
         end
-
-      target_layer = select_layer(viewer_context, peer_count)
-
-      # Only forward if this packet matches the target layer (or audio, which has no simulcast)
-      if kind == :audio || rid == nil || rid == target_layer do
-        # Look up the outbound track for this sender's stream kind on the viewer's peer
-        case get_in(state.peers, [user_id, :out_tracks, from_user_id, kind]) do
-          nil ->
-            # Fallback: send directly (track mapping not yet wired)
-            Peer.send_rtp(peer_pid, nil, packet)
-
-          track_id ->
-            Peer.send_rtp(peer_pid, track_id, packet)
-        end
-      end
-    end
+      end)
 
     {:noreply, state}
   end
@@ -243,6 +257,37 @@ defmodule ChatApp.Voice.Room do
 
   ## Private Helpers
 
+  # Munge RTP packet for smooth simulcast layer transitions.
+  # Audio packets pass through unchanged. Video packets are munged
+  # to maintain continuous sequence numbers and timestamps across layer switches.
+  defp munge_rtp(state, _from_uid, _to_uid, :audio, _rid, packet), do: {packet, state}
+
+  defp munge_rtp(state, from_uid, to_uid, kind, rid, packet) do
+    key = {from_uid, to_uid, kind}
+
+    case Map.get(state.mungers, key) do
+      nil ->
+        # First packet on this path — create a new Munger for VP8 video at 90kHz
+        munger = Munger.new(:vp8, 90_000)
+        {munged_packet, munger} = Munger.munge(munger, packet)
+        mungers = Map.put(state.mungers, key, {munger, rid})
+        {munged_packet, %{state | mungers: mungers}}
+
+      {munger, current_layer} ->
+        # If the layer changed, signal the munger for offset recalculation
+        munger =
+          if rid != current_layer and rid != nil do
+            Munger.update(munger)
+          else
+            munger
+          end
+
+        {munged_packet, munger} = Munger.munge(munger, packet)
+        mungers = Map.put(state.mungers, key, {munger, rid || current_layer})
+        {munged_packet, %{state | mungers: mungers}}
+    end
+  end
+
   defp remove_peer(state, user_id) do
     case Map.get(state.peers, user_id) do
       %{pid: peer_pid, ref: ref} ->
@@ -260,11 +305,17 @@ defmodule ChatApp.Voice.Room do
           send(lv, {:voice_peer_left, %{user_id: user_id}})
         end
 
+        # Clean up any mungers involving this peer
+        mungers =
+          state.mungers
+          |> Enum.reject(fn {{from, to, _kind}, _} -> from == user_id or to == user_id end)
+          |> Map.new()
+
         if map_size(remaining_peers) == 0 do
           Logger.debug("Room #{state.channel_id} is empty, stopping")
         end
 
-        %{state | peers: remaining_peers}
+        %{state | peers: remaining_peers, mungers: mungers}
 
       nil ->
         state
