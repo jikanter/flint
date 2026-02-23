@@ -470,6 +470,52 @@ defmodule ChatAppWeb.CoreComponents do
   end
 
   @doc """
+  Renders a shared confirmation modal.
+
+  The modal is always in the DOM (hidden by default). Show it with `show("#confirm-modal")`
+  and it reads its content from assigns: `@confirm_title`, `@confirm_message`,
+  `@confirm_event`, `@confirm_params`, `@confirm_danger`.
+  """
+  attr :id, :string, default: "confirm-modal"
+  attr :title, :string, default: "Are you sure?"
+  attr :message, :string, default: ""
+  attr :confirm_text, :string, default: "Confirm"
+  attr :cancel_text, :string, default: "Cancel"
+  attr :confirm_event, :string, default: nil
+  attr :confirm_params, :map, default: %{}
+  attr :danger, :boolean, default: false
+
+  def confirm_modal(assigns) do
+    ~H"""
+    <div id={@id} class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      <div class="bg-flint-channel rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
+        <h3 class="font-display text-lg font-bold text-flint-text mb-2">{@title}</h3>
+        <p class="text-flint-muted text-sm mb-6">{@message}</p>
+        <div class="flex justify-end gap-3">
+          <button
+            type="button"
+            phx-click={hide("##{@id}")}
+            class="px-4 py-2 text-sm text-flint-muted hover:text-flint-text transition-colors cursor-pointer"
+          >
+            {@cancel_text}
+          </button>
+          <button
+            type="button"
+            phx-click={if @confirm_event, do: hide("##{@id}") |> JS.push(@confirm_event, value: @confirm_params), else: hide("##{@id}")}
+            class={[
+              "px-4 py-2 text-sm rounded-lg text-white transition-colors cursor-pointer",
+              if(@danger, do: "bg-red-500 hover:bg-red-600", else: "bg-flint-ember hover:brightness-110")
+            ]}
+          >
+            {@confirm_text}
+          </button>
+        </div>
+      </div>
+    </div>
+    """
+  end
+
+  @doc """
   Translates an error message using gettext.
   """
   def translate_error({msg, opts}) do

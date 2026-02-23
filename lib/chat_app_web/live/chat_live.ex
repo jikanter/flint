@@ -73,6 +73,11 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:edit_history_versions, [])
       |> assign(:welcome_message, Enum.random(@welcome_messages))
       |> assign(:channel_loading, false)
+      |> assign(:confirm_title, "Are you sure?")
+      |> assign(:confirm_message, "")
+      |> assign(:confirm_event, nil)
+      |> assign(:confirm_params, %{})
+      |> assign(:confirm_danger, false)
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -562,6 +567,18 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :emoji_picker_message_id, nil)}
   end
 
+  ## Confirmation Modal
+
+  def handle_event("request_confirm", params, socket) do
+    {:noreply,
+     socket
+     |> assign(:confirm_title, params["title"] || "Are you sure?")
+     |> assign(:confirm_message, params["message"] || "")
+     |> assign(:confirm_event, params["event"])
+     |> assign(:confirm_params, params["params"] || %{})
+     |> assign(:confirm_danger, params["danger"] == "true")}
+  end
+
   ## Message Pinning
 
   def handle_event("pin_message", %{"id" => id}, socket) do
@@ -866,7 +883,7 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
-  def handle_event("kick_member", %{"membership-id" => membership_id}, socket) do
+  def handle_event("kick_member", %{"membership_id" => membership_id}, socket) do
     membership = socket.assigns.membership
 
     if has_permission?(membership, Permissions.manage_members()) do
@@ -999,7 +1016,7 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
-  def handle_event("ban_member", %{"membership-id" => membership_id}, socket) do
+  def handle_event("ban_member", %{"membership_id" => membership_id}, socket) do
     membership = socket.assigns.membership
     server = socket.assigns.server
 

@@ -185,9 +185,7 @@
                       <.icon name="hero-pencil-square" class="size-3" />
                     </button>
                     <button
-                      phx-click="delete_channel"
-                      phx-value-id={channel.id}
-                      data-confirm={"Delete ##{channel.name}?"}
+                      phx-click={JS.push("request_confirm", value: %{title: "Delete Channel", message: "Delete ##{channel.name}? This cannot be undone.", event: "delete_channel", params: %{id: channel.id}, danger: "true"}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Delete"
                     >
@@ -443,8 +441,7 @@
 
           <button
             :if={@server}
-            phx-click="leave_server"
-            data-confirm="Are you sure you want to leave this server?"
+            phx-click={JS.push("request_confirm", value: %{title: "Leave Server", message: "Are you sure you want to leave this server?", event: "leave_server"}) |> show("#confirm-modal")}
             class="text-flint-muted hover:text-red-400 text-xs"
           >
             Leave
@@ -703,9 +700,7 @@
                       </button>
                       <button
                         :if={can_modify_message?(message, @current_scope.user, @membership)}
-                        phx-click="delete_message"
-                        phx-value-id={message.id}
-                        data-confirm="Delete this message?"
+                        phx-click={JS.push("request_confirm", value: %{title: "Delete Message", message: "Are you sure? This cannot be undone.", event: "delete_message", params: %{id: message.id}, danger: "true"}) |> show("#confirm-modal")}
                         class="text-flint-muted hover:text-red-400 p-2 md:p-1"
                         title="Delete"
                       >
@@ -1108,9 +1103,7 @@
                     </select>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="ban_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin."}
+                      phx-click={JS.push("request_confirm", value: %{title: "Ban Member", message: "Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin.", event: "ban_member", params: %{membership_id: member.id}, danger: "true"}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Ban"
                     >
@@ -1118,9 +1111,7 @@
                     </button>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="kick_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Kick #{member.user.username || member.user.email}?"}
+                      phx-click={JS.push("request_confirm", value: %{title: "Kick Member", message: "Kick #{member.user.username || member.user.email}?", event: "kick_member", params: %{membership_id: member.id}}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Kick"
                     >
@@ -1194,9 +1185,7 @@
                     </select>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="ban_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin."}
+                      phx-click={JS.push("request_confirm", value: %{title: "Ban Member", message: "Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin.", event: "ban_member", params: %{membership_id: member.id}, danger: "true"}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Ban"
                     >
@@ -1204,9 +1193,7 @@
                     </button>
                     <button
                       :if={member.role.name != "owner"}
-                      phx-click="kick_member"
-                      phx-value-membership-id={member.id}
-                      data-confirm={"Kick #{member.user.username || member.user.email}?"}
+                      phx-click={JS.push("request_confirm", value: %{title: "Kick Member", message: "Kick #{member.user.username || member.user.email}?", event: "kick_member", params: %{membership_id: member.id}}) |> show("#confirm-modal")}
                       class="text-flint-muted hover:text-red-400 p-0.5"
                       title="Kick"
                     >
@@ -1504,8 +1491,7 @@
             <.icon name="hero-clipboard-document" class="size-4 inline" /> Copy
           </button>
           <button
-            phx-click="regenerate_invite"
-            data-confirm="Regenerate invite code? The old link will stop working."
+            phx-click={JS.push("request_confirm", value: %{title: "Regenerate Invite", message: "Regenerate invite code? The old link will stop working.", event: "regenerate_invite"}) |> show("#confirm-modal")}
             class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-text rounded text-sm"
           >
             Regenerate
@@ -1533,7 +1519,6 @@
             </select>
             <button
               type="submit"
-              data-confirm="Transfer server ownership? You will lose owner permissions."
               phx-disable-with="Transferring..."
               class="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
             >
@@ -1631,8 +1616,7 @@
       <div class="pt-4 border-t border-flint-input">
         <h3 class="text-sm font-semibold uppercase text-red-400 mb-2">Danger Zone</h3>
         <button
-          phx-click="delete_server"
-          data-confirm={"Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed."}
+          phx-click={JS.push("request_confirm", value: %{title: "Delete Server", message: "Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed.", event: "delete_server", danger: "true"}) |> show("#confirm-modal")}
           class="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
         >
           Delete Server
@@ -1641,6 +1625,16 @@
     <% end %>
   </div>
 </div>
+
+<%!-- Shared Confirmation Modal --%>
+<.confirm_modal
+  id="confirm-modal"
+  title={@confirm_title}
+  message={@confirm_message}
+  confirm_event={@confirm_event}
+  confirm_params={@confirm_params}
+  danger={@confirm_danger}
+/>
 
 <%!-- User Profile Popover --%>
 <%= if @popover_user do %>
