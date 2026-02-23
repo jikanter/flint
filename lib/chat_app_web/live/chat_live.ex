@@ -1440,6 +1440,11 @@ defmodule ChatAppWeb.ChatLive do
     Map.put(voice_users, channel_id, users)
   end
 
+  defp video_grid_style(count) when count <= 1, do: "grid-template-columns: 1fr;"
+  defp video_grid_style(count) when count <= 4, do: "grid-template-columns: repeat(2, 1fr);"
+  defp video_grid_style(count) when count <= 9, do: "grid-template-columns: repeat(3, 1fr);"
+  defp video_grid_style(_count), do: "grid-template-columns: repeat(4, 1fr);"
+
   defp presence_user_ids(topic) do
     Presence.list(topic)
     |> Map.keys()
