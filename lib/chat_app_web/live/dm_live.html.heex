@@ -218,6 +218,7 @@
                   <img
                     src={message.attachment_url}
                     alt={message.attachment_filename}
+                    loading="lazy"
                     class="max-w-full md:max-w-md max-h-80 rounded-lg cursor-pointer hover:opacity-90"
                     phx-click={JS.toggle(to: "#lightbox-#{message.id}")}
                   />
@@ -231,6 +232,7 @@
                   <img
                     src={message.attachment_url}
                     alt={message.attachment_filename}
+                    loading="lazy"
                     class="max-w-[90vw] max-h-[90vh] rounded-lg"
                   />
                 </div>

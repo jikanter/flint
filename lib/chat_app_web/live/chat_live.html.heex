@@ -825,6 +825,7 @@
                           <img
                             src={message.attachment_url}
                             alt={message.attachment_filename}
+                            loading="lazy"
                             class="max-w-full md:max-w-md max-h-80 rounded-lg cursor-pointer hover:opacity-90"
                             phx-click={JS.toggle(to: "#lightbox-#{message.id}")}
                           />
@@ -1059,7 +1060,7 @@
                   >
                     <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold overflow-hidden">
                       <%= if member.user.avatar_url do %>
-                        <img src={member.user.avatar_url} class="w-full h-full object-cover" />
+                        <img src={member.user.avatar_url} loading="lazy" class="w-full h-full object-cover" />
                       <% else %>
                         {server_initial(member.user.username || member.user.email)}
                       <% end %>
@@ -1142,7 +1143,7 @@
                   >
                     <div class="w-8 h-8 rounded-full bg-flint-input flex items-center justify-center text-white text-xs font-bold overflow-hidden">
                       <%= if member.user.avatar_url do %>
-                        <img src={member.user.avatar_url} class="w-full h-full object-cover" />
+                        <img src={member.user.avatar_url} loading="lazy" class="w-full h-full object-cover" />
                       <% else %>
                         {server_initial(member.user.username || member.user.email)}
                       <% end %>
