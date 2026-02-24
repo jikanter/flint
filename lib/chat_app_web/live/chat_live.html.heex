@@ -139,6 +139,7 @@
                     <span class="flex-1 truncate">{channel.name}</span>
                     <span
                       :if={Map.get(@mention_counts, channel.id, 0) > 0}
+                      data-badge-type="mention"
                       class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
                     >
                       {Map.get(@mention_counts, channel.id, 0)}
@@ -921,7 +922,8 @@
                           ChatApp.Chat.Markdown.render_with_emojis(
                             message.content,
                             @custom_emojis
-                          )
+                          ),
+                          @members
                         )
                       )}
                     </div>
@@ -1413,7 +1415,8 @@
                         ChatApp.Chat.Markdown.render_with_emojis(
                           @thread_parent.content,
                           @custom_emojis
-                        )
+                        ),
+                        @members
                       )
                     )}
                   </div>
@@ -1447,7 +1450,8 @@
                     <div class="text-sm text-flint-text break-words message-content">
                       {raw(
                         highlight_mentions(
-                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis)
+                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis),
+                          @members
                         )
                       )}
                     </div>
@@ -2138,6 +2142,13 @@
           input.dispatchEvent(new Event("input", { bubbles: true }));
         }
       });
+
+      this.handleEvent("message_sent", () => {
+        const input = this.el.querySelector("input[name='message[content]']");
+        if (input) {
+          input.value = "";
+        }
+      });
     }
   };
 
@@ -2770,6 +2781,15 @@
       };
       document.addEventListener("visibilitychange", this._visChange);
 
+      // Listen for tray status changes from desktop bridge
+      this._trayStatusHandler = (e) => {
+        const status = e.detail && e.detail.status;
+        if (status) {
+          this.pushEvent("set_status", { status });
+        }
+      };
+      window.addEventListener("phx:tray-status", this._trayStatusHandler);
+
       resetTimer();
     },
 
@@ -2779,6 +2799,7 @@
         document.removeEventListener(evt, fn);
       }
       document.removeEventListener("visibilitychange", this._visChange);
+      window.removeEventListener("phx:tray-status", this._trayStatusHandler);
     }
   };
 
