@@ -169,20 +169,34 @@ UX/brand alignment + rich text and content embedding.
 - [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
 - [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
 
-### Phase 27: Infrastructure & Quality
+### Phase 27: Infrastructure & Quality [IN PROGRESS]
 
-Production readiness and long-term maintainability.
+Production readiness, bug fixes, and desktop app hardening.
 
+**Bug Fixes**
+- [x] Fix user link branding (already resolved — no remaining blurple references)
+- [x] Fix chat box — text not clearing after send (push_event + InsertEmoji hook reset)
+- [x] Fix @mentions — now clickable links to user profiles (highlight_mentions/2 with member lookup)
+- [x] Fix image upload — normalized path construction to relative paths + mkdir_p
+
+**Desktop App Polish**
+- [x] Badge count selector hardened (data-badge-type attribute instead of brittle CSS selector)
+- [x] PTT state machine robustness (restore previous mute state on release)
+- [x] Notification mock completeness (addEventListener/removeEventListener stubs)
+- [x] Offline error boundary (Flint-branded reconnecting overlay with retry)
+- [x] Deep link validation (whitelist allowed prefixes, reject path traversal)
+- [x] Tray status sync to server (emit event to WebView → LiveView Presence update)
+- [x] Splash/loading screen (Flint-branded with ember glow animation)
+- [x] Desktop logging (log crate + strategic debug/info statements)
+- [x] Sidebar observer improved (MutationObserver instead of polling interval)
+
+**Remaining**
 - [ ] Production deployment config (Docker, Elixir releases, env-based config)
 - [ ] Cloud file storage (migrate local uploads to S3-compatible storage)
 - [ ] Rate limiting (message sends, API calls, upload frequency)
 - [ ] Full-text search upgrade (PostgreSQL tsvector/tsquery, replace ILIKE)
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
-- [ ] Fix user link branding (still blurple)
-- [ ] Fix chat box - text does not disappear after hitting enter or send.
-- [ ] Fix @mentions - not clickable
-- [ ] Fix image upload - not uploading
 - [ ] Write some tests to validate that voice data is getting through when a user tests it
 - [ ] Active "talking" indicator
 

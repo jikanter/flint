@@ -5,9 +5,26 @@ mod tray;
 use tauri::Manager;
 
 fn handle_deep_link(app: &tauri::AppHandle, url: &str) {
+    log::info!("Deep link received: {}", url);
+
     // Parse flint://invite/CODE → /invite/CODE
     // Parse flint://chat/servers/1 → /chat/servers/1
     if let Some(path) = url.strip_prefix("flint://") {
+        // Only allow known safe path prefixes
+        let allowed_prefixes = ["invite/", "chat/", "dm/"];
+        let is_allowed = allowed_prefixes.iter().any(|prefix| path.starts_with(prefix));
+
+        if !is_allowed {
+            log::warn!("Rejected deep link with unknown path: {}", path);
+            return;
+        }
+
+        // Sanitize: reject path traversal attempts
+        if path.contains("..") {
+            log::warn!("Rejected deep link with path traversal: {}", path);
+            return;
+        }
+
         let nav_path = format!("/{}", path);
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.show();
@@ -38,6 +55,7 @@ pub fn run() {
             commands::set_badge_count
         ])
         .setup(|app| {
+            log::info!("Flint desktop starting");
             #[cfg(desktop)]
             tray::create_tray(app.handle())?;
 

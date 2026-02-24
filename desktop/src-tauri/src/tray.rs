@@ -4,7 +4,7 @@ use tauri::{
     image::Image,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager,
+    AppHandle, Emitter, Manager,
 };
 use tauri_plugin_autostart::ManagerExt;
 
@@ -84,6 +84,17 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "show" => show_window(app),
             "status_online" | "status_idle" | "status_dnd" => {
                 update_status_checks(app, event.id.as_ref());
+                // Emit status change to WebView so desktop bridge can update server
+                let status = match event.id.as_ref() {
+                    "status_online" => "online",
+                    "status_idle" => "idle",
+                    "status_dnd" => "dnd",
+                    _ => "online",
+                };
+                log::info!("Status changed: {}", status);
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.emit("tray-status-changed", status);
+                }
             }
             "autostart" => {
                 let autolaunch = app.autolaunch();
@@ -95,7 +106,6 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             "check_update" => {
-                use tauri::Emitter;
                 let _ = app.emit("check-for-updates", ());
             }
             "quit" => app.exit(0),
