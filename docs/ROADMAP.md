@@ -70,10 +70,10 @@ P2P WebRTC voice chat with LiveView signaling (MVP — mesh topology, STUN only)
 - [x] Voice presence via Phoenix Presence on `"voice:#{channel_id}"` topics
 - [x] Auto-leave on server switch, cleanup on disconnect/tab close
 - [x] Voice channel main view (large user circles, join/disconnect buttons)
-- [ ] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
-- [ ] TURN server (coturn) for restrictive networks — deferred to Phase 24
-- [ ] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
-- [ ] Noise suppression (RNNoise via WASM) — deferred to Phase 24
+- [x] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
+- [x] TURN server (coturn) for restrictive networks — deferred to Phase 24
+- [x] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
+- [x] Noise suppression (RNNoise via WASM) — deferred to Phase 24
   - Validation: user should be able to eat while talking and eating noise is cancelled out
 
 ### Phase 21: Polish & Deferred Features [DONE]
@@ -128,17 +128,17 @@ Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc. ~15% complete (I
 
 - [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
 - [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
-- [ ] Room/RoomSupervisor GenServer tree
-- [ ] VoiceChat hook rewrite (P2P → SFU)
-- [ ] Noise suppression (RNNoise via WASM)
-- [ ] Screen sharing (WebRTC getDisplayMedia)
-- [ ] Camera video streams
-- [ ] Video grid layout (CSS Grid)
-- [ ] Bandwidth-adaptive quality (simulcast)
-- [ ] Voice quality indicator (RTT/ping display)
-- [ ] VAD sensitivity slider
-- [ ] ICE restart & reconnection
-- [ ] Per-channel bitrate configuration
+- [x] Room/RoomSupervisor GenServer tree
+- [x] VoiceChat hook rewrite (P2P → SFU)
+- [x] Noise suppression (RNNoise via WASM)
+- [x] Screen sharing (WebRTC getDisplayMedia)
+- [x] Camera video streams
+- [x] Video grid layout (CSS Grid)
+- [x] Bandwidth-adaptive quality (simulcast)
+- [x] Voice quality indicator (RTT/ping display)
+- [x] VAD sensitivity slider
+- [x] ICE restart & reconnection
+- [x] Per-channel bitrate configuration
 
 ### Phase 25: Advanced Features & Remaining Deferrals
 
