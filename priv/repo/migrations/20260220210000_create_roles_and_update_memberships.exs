@@ -46,7 +46,7 @@ defmodule ChatApp.Repo.Migrations.CreateRolesAndUpdateMemberships do
           [
             %{
               name: "owner",
-              color: "#f47fff",
+              color: "#dcddde",
               permissions: administrator,
               position: 0,
               server_id: server_id,
