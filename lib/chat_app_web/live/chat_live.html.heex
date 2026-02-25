@@ -2132,6 +2132,37 @@
 
 <script type="text/javascript">
   /**
+   * InsertEmoji hook — listens for insert_emoji push events
+   * and appends emoji text to the message input.
+   */
+  export const InsertEmoji = {
+    mounted() {
+      this.handleEvent("insert_emoji", ({emoji}) => {
+        const input = this.el.querySelector("input[name='message[content]']");
+        if (input) {
+          const start = input.selectionStart || input.value.length;
+          const end = input.selectionEnd || input.value.length;
+          const before = input.value.substring(0, start);
+          const after = input.value.substring(end);
+          input.value = before + emoji + after;
+          input.focus();
+          const newPos = start + emoji.length;
+          input.setSelectionRange(newPos, newPos);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+
+      this.handleEvent("clear_input", () => {
+        const input = this.el.querySelector("input[name='message[content]']");
+        if (input) {
+          input.value = "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+    }
+  };
+
+  /**
    * CopyToClipboard hook — copies data-copy-text to clipboard on click
    * with "Copied!" feedback.
    */

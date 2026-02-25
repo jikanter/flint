@@ -427,7 +427,7 @@ defmodule ChatAppWeb.ChatLive do
          socket
          |> assign(:replying_to, nil)
          |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-         |> push_event("message_sent", %{})}
+         |> push_event("clear_input", %{})}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :message_form, to_form(changeset))}
@@ -1740,11 +1740,11 @@ defmodule ChatAppWeb.ChatLive do
       escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 
       case Map.get(member_map, String.downcase(username)) do
-        nil ->
-          "<span class=\"rounded px-0.5\" style=\"background-color: #E8613C30; color: #E8613C\">#{escaped}</span>"
-
         %{user_id: user_id, color: color} ->
-          "<a href=\"/profile/#{user_id}\" data-phx-link=\"redirect\" data-phx-link-state=\"push\" class=\"rounded px-0.5 hover:underline cursor-pointer\" style=\"background-color: #{color}20; color: #{color}\">#{escaped}</a>"
+          "<a href=\"/profile/#{user_id}\" class=\"rounded px-0.5 no-underline hover:underline\" style=\"background: #{color}33; color: #{color};\">#{escaped}</a>"
+
+        nil ->
+          "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
       end
     end)
     |> Phoenix.HTML.raw()

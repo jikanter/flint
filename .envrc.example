@@ -1,0 +1,7 @@
+# Copy to .envrc and fill in your values, then run `direnv allow`
+export PGSQL_HOST=localhost
+export PGSQL_PORT=5432
+export PGSQL_USERNAME=postgres
+export PGSQL_PASSWORD=changeme
+export PGSQL_DB=chatapp
+export PORT=${PORT:-4000}

@@ -358,7 +358,7 @@ Existing brand assets in `assets/brand/`:
 ## Backlog (Non-phase)
 
 - [x] Restore settings/logout navigation (added gear + logout icons in user info bar)
-- [ ] Rename all instances of "ChatApp" or mentions of chat app to new branding
+- [x] Rename all instances of "ChatApp" or mentions of chat app to new branding (user-facing text done; Elixir module names remain as `ChatApp` — structural)
 - [ ] Animated loading screen (campfire/burning ember animation instead of CSS pulse)
 - [ ] Reusable brand components and design system
 
