@@ -158,6 +158,11 @@ P2P WebRTC voice chat with LiveView signaling (MVP — mesh topology, STUN only)
 - [x] Voice presence via Phoenix Presence on `"voice:#{channel_id}"` topics
 - [x] Auto-leave on server switch, cleanup on disconnect/tab close
 - [x] Voice channel main view (large user circles, join/disconnect buttons)
+- [x] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
+- [x] TURN server (coturn) for restrictive networks — deferred to Phase 24
+- [x] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
+- [x] Noise suppression (RNNoise via WASM) — deferred to Phase 24
+  - Validation: user should be able to eat while talking and eating noise is cancelled out
 
 ### Phase 21: Polish & Deferred Features [DONE]
 
