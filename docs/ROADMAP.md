@@ -17,9 +17,9 @@ See [[docs/CHANGELOG.md]] for phase details
 ### Phase 5: Invite System + Presence + Routing [√]
 ### Phase 6: Message Editing & Deletion [√]
 ### Phase 7: User Presence Indicators [√]
-- [ ] Presence count on server list — deferred to Phase 25\
+- [ ] Presence count on server list — deferred to Phase 25A\
 ### Phase 8: Channel Management [√]
-- [ ] Channel categories/groups — deferred to Phase 25
+- [ ] Channel categories/groups — deferred to Phase 25B
 ### Phase 9: Roles & Permissions [√]
 ### Phase 10: Server Settings [√]
 ### Phase 11: File Uploads & Image Attachments [√]
@@ -29,16 +29,16 @@ See [[docs/CHANGELOG.md]] for phase details
 ### Phase 15: Direct Messages [√]
 ### Phase 16: Threads & Replies [√]
 
-- [ ] Thread notification / unread tracking — deferred to Phase 25
-- [ ] "Jump to reply" navigation — deferred to Phase 25
+- [ ] Thread notification / unread tracking — deferred to Phase 25B
+- [ ] "Jump to reply" navigation — deferred to Phase 25A
 ### Phase 17: Search [√]
 
-- [ ] Date range filter — deferred to Phase 25
-- [ ] Highlight matched text in results — deferred to Phase 25
+- [ ] Date range filter — deferred to Phase 25A
+- [ ] Highlight matched text in results — deferred to Phase 25A
 
 ### Phase 18: Notifications [√]
 
-- [ ] Notification settings per channel (all, mentions, none) — deferred to Phase 25
+- [ ] Notification settings per channel (all, mentions, none) — deferred to Phase 25B
 
 ### Phase 19: Mobile Responsiveness [DONE]
 
@@ -111,7 +111,7 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 
 ### Phase 24: Voice & Video Upgrades [DONE]
 
-Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc.
+Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Room/Peer GenServer tree, RNNoise WASM noise suppression, camera video, screen sharing, simulcast, and per-channel bitrate config.
 
 - [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
 - [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
@@ -127,18 +127,23 @@ Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc.
 - [x] ICE restart & reconnection
 - [x] Per-channel bitrate configuration
 
-### Phase 25: Advanced Features & Remaining Deferrals
+### Phase 25A: Quick Wins & Polish
 
-Collected deferred items from earlier phases plus new functionality.
+Low-complexity deferred items — search improvements, navigation, and presence indicators.
+
+- [ ] "Jump to reply" navigation (click quoted reply to scroll to original message)
+- [ ] Search: date range filter (from/to date pickers)
+- [ ] Search: highlight matched text in results
+- [ ] Presence count on server list (online member count badge on server icons)
+
+### Phase 25B: Advanced Features
+
+Higher-complexity deferred items — structural changes to channels, notifications, threads, and DMs.
 
 - [ ] Channel categories/groups (visual grouping in sidebar, collapsible, drag to reorder)
 - [ ] Notification settings per channel (all / mentions only / none — per-user preference)
 - [ ] Thread unread tracking (unread badge on threads, mark thread read on open)
-- [ ] "Jump to reply" navigation (click quoted reply to scroll to original message)
 - [ ] Group DMs (2-10 users, group name + avatar, add/remove members)
-- [ ] Search: date range filter (from/to date pickers)
-- [ ] Search: highlight matched text in results
-- [ ] Presence count on server list (online member count badge on server icons)
 
 ### Phase 26: Message Enhancements & UX Refresh [DONE]
 
