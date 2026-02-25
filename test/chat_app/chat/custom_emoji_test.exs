@@ -119,8 +119,19 @@ defmodule ChatApp.Chat.CustomEmojiTest do
     test "allows same name in different servers", %{user: user} do
       {server2, _} = server_fixture(user, %{name: "Other Server"})
 
-      attrs1 = %{name: "wave", image_path: "/img1.png", server_id: elem(server_fixture(user), 0).id, uploaded_by: user.id}
-      attrs2 = %{name: "wave", image_path: "/img2.png", server_id: server2.id, uploaded_by: user.id}
+      attrs1 = %{
+        name: "wave",
+        image_path: "/img1.png",
+        server_id: elem(server_fixture(user), 0).id,
+        uploaded_by: user.id
+      }
+
+      attrs2 = %{
+        name: "wave",
+        image_path: "/img2.png",
+        server_id: server2.id,
+        uploaded_by: user.id
+      }
 
       assert {:ok, _} = Chat.create_custom_emoji(attrs1)
       assert {:ok, _} = Chat.create_custom_emoji(attrs2)

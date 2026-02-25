@@ -443,6 +443,8 @@ defmodule ChatApp.Chat do
   def search_messages(server_id, query, opts \\ []) do
     channel_id = Keyword.get(opts, :channel_id)
     user_id = Keyword.get(opts, :user_id)
+    from_date = Keyword.get(opts, :from_date)
+    to_date = Keyword.get(opts, :to_date)
     limit = Keyword.get(opts, :limit, 25)
     search_term = "%#{sanitize_like(query)}%"
 
@@ -460,6 +462,8 @@ defmodule ChatApp.Chat do
     base
     |> maybe_filter_channel(channel_id)
     |> maybe_filter_user(user_id)
+    |> maybe_filter_from_date(from_date)
+    |> maybe_filter_to_date(to_date)
     |> Repo.all()
   end
 
@@ -468,6 +472,20 @@ defmodule ChatApp.Chat do
 
   defp maybe_filter_user(query, nil), do: query
   defp maybe_filter_user(query, user_id), do: where(query, [m], m.user_id == ^user_id)
+
+  defp maybe_filter_from_date(query, nil), do: query
+
+  defp maybe_filter_from_date(query, %Date{} = date) do
+    datetime = DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
+    where(query, [m], m.inserted_at >= ^datetime)
+  end
+
+  defp maybe_filter_to_date(query, nil), do: query
+
+  defp maybe_filter_to_date(query, %Date{} = date) do
+    datetime = DateTime.new!(date, ~T[23:59:59], "Etc/UTC")
+    where(query, [m], m.inserted_at <= ^datetime)
+  end
 
   defp sanitize_like(str) do
     str

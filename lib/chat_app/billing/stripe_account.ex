@@ -27,7 +27,13 @@ defmodule ChatApp.Billing.StripeAccount do
   """
   def changeset(stripe_account, attrs) do
     stripe_account
-    |> cast(attrs, [:user_id, :stripe_account_id, :charges_enabled, :payouts_enabled, :onboarding_complete])
+    |> cast(attrs, [
+      :user_id,
+      :stripe_account_id,
+      :charges_enabled,
+      :payouts_enabled,
+      :onboarding_complete
+    ])
     |> validate_required([:user_id, :stripe_account_id])
     |> unique_constraint(:user_id)
     |> unique_constraint(:stripe_account_id)
