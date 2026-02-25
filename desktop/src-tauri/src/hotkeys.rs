@@ -9,6 +9,7 @@ pub fn register_shortcuts(app: &AppHandle) -> tauri::Result<()> {
 
     app.global_shortcut()
         .on_shortcut(ptt_shortcut, move |app, _shortcut, event| {
+            log::debug!("PTT {:?}", event.state);
             match event.state {
                 ShortcutState::Pressed => {
                     let _ = app.emit("ptt-press", ());

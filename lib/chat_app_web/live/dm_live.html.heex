@@ -287,7 +287,9 @@
 
         <.form
           for={@message_form}
+          id="dm-message-form"
           phx-submit="send_message"
+          phx-hook="InsertEmoji"
           class="flex items-center bg-flint-input rounded-lg px-4"
         >
           <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">

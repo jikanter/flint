@@ -3,6 +3,7 @@ use tauri_plugin_notification::NotificationExt;
 
 #[tauri::command]
 pub fn send_notification(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    log::debug!("Sending notification: {}", title);
     app.notification()
         .builder()
         .title(&title)
@@ -28,6 +29,7 @@ pub fn update_tray_tooltip(app: AppHandle, tooltip: String) -> Result<(), String
 /// libunity) but is a no-op on Windows.
 #[tauri::command]
 pub fn set_badge_count(app: AppHandle, count: u32) -> Result<(), String> {
+    log::debug!("Badge count: {}", count);
     if let Some(window) = app.get_webview_window("main") {
         let value = if count > 0 { Some(count as i64) } else { None };
         window

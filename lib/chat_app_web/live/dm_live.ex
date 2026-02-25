@@ -155,7 +155,8 @@ defmodule ChatAppWeb.DmLive do
         {:noreply,
          socket
          |> assign(:conversations, conversations)
-         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))}
+         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
+         |> push_event("clear_input", %{})}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :message_form, to_form(changeset))}

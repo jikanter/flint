@@ -1,11 +1,73 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>Flint</title></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Flint</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1A1614;
+      color: #F5EDE6;
+      font-family: -apple-system, BlinkMacSystemFont, 'DM Sans', 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .spark-container {
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      animation: breathe 2.5s ease-in-out infinite;
+    }
+    .spark-container svg {
+      filter: drop-shadow(0 0 12px rgba(232, 97, 60, 0.5));
+    }
+    .loading-text {
+      font-size: 16px;
+      color: #8A7E76;
+      letter-spacing: 0.5px;
+    }
+    .loading-dots::after {
+      content: '';
+      animation: dots 1.5s steps(4, end) infinite;
+    }
+    @keyframes breathe {
+      0%, 100% {
+        transform: scale(1);
+        filter: drop-shadow(0 0 8px rgba(232, 97, 60, 0.3));
+      }
+      50% {
+        transform: scale(1.08);
+        filter: drop-shadow(0 0 24px rgba(232, 97, 60, 0.6));
+      }
+    }
+    @keyframes dots {
+      0% { content: ''; }
+      25% { content: '.'; }
+      50% { content: '..'; }
+      75% { content: '...'; }
+    }
+  </style>
+</head>
 <body>
-<script>
-  // In production, this file is never shown — Tauri loads the configured URL.
-  // This exists only as a Tauri build requirement.
-  window.location.href = "http://localhost:4000";
-</script>
+  <div class="spark-container">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="#E8613C"/>
+    </svg>
+  </div>
+  <p class="loading-text">Starting Flint<span class="loading-dots"></span></p>
+  <script>
+    // Redirect to Phoenix server — the loading screen shows briefly while it connects.
+    // In production with devUrl/frontendDist configured, Tauri handles navigation.
+    setTimeout(() => {
+      window.location.href = "http://localhost:4000";
+    }, 500);
+  </script>
 </body>
 </html>

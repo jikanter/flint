@@ -2,7 +2,7 @@
 
 ## Flint App Roadmap
 
-**Last updated:** 2026-02-23
+**Last updated:** 2026-02-25
 
 ---
 
@@ -11,21 +11,43 @@
 See [[docs/CHANGELOG.md]] for phase details
 
 ### Phase 1 : Authentication [√]
+
 ### Phase 2: Data Model [√]
+
 ### Phase 3: Discord-Dark Theme [√]
+
 ### Phase 4: Chat UI [√]
+
 ### Phase 5: Invite System + Presence + Routing [√]
+
 ### Phase 6: Message Editing & Deletion [√]
+
 ### Phase 7: User Presence Indicators [√]
-- [ ] Presence count on server list — deferred to Phase 25\
+<<<<<<< HEAD
+- [ ] Presence count on server list — deferred to Phase 25A\
 ### Phase 8: Channel Management [√]
+- [ ] Channel categories/groups — deferred to Phase 25B
+=======
+
+- [ ] Presence count on server list — deferred to Phase 25\
+
+### Phase 8: Channel Management [√]
+
 - [ ] Channel categories/groups — deferred to Phase 25
+
+>>>>>>> 5db5e05 (roadmap update)
 ### Phase 9: Roles & Permissions [√]
+
 ### Phase 10: Server Settings [√]
+
 ### Phase 11: File Uploads & Image Attachments [√]
+
 ### Phase 12: User Profiles & Avatar Uploads [√]
+
 ### Phase 13: Typing Indicators [√]
+
 ### Phase 14: Emoji Reactions [√]
+
 ### Phase 15: Direct Messages [√]
 
 ### Phase 16: Threads & Replies [√]
@@ -35,48 +57,22 @@ See [[docs/CHANGELOG.md]] for phase details
 
 ### Phase 17: Search [√]
 
-- [ ] Date range filter — deferred to Phase 25
-- [ ] Highlight matched text in results — deferred to Phase 25
+- [ ] Date range filter — deferred to Phase 25A
+- [ ] Highlight matched text in results — deferred to Phase 25A
 
-### Phase 18: Notifications [DONE]
+### Phase 18: Notifications [√]
 
-- [x] Unread message count badges on channels (white dot for unread, red pill for mentions)
-- [x] @mention detection and highlighting (blurple highlight in message text, mention count tracking)
-- [x] Channel read tracking (channel_reads table with last_read_at timestamps)
-- [x] Real-time unread count updates (mark-as-read on channel visit, increment on new messages)
-- [x] Browser notifications (done in Phase 21)
-- [ ] Notification settings per channel (all, mentions, none) — deferred to Phase 25
+- [ ] Notification settings per channel (all, mentions, none) — deferred to Phase 25B
 
-### Phase 19: Mobile Responsiveness [DONE]
+### Phase 19: Mobile Responsiveness [√]
 
-- [x] Responsive sidebar (collapsible on small screens)
-- [x] Touch-friendly interactions
-- [x] Mobile-optimized message input
-- [x] Swipe gestures for panel navigation
-- [x] Test across common screen sizes
+### Phase 20: Voice Chat [√]
 
-### Phase 20: Voice Chat [DONE]
+### Phase 21: Polish & Deferred Features [√]
 
-P2P WebRTC voice chat with LiveView signaling (MVP — mesh topology, STUN only).
+### Phase 22: Branding & Landing Page [√]
 
-- [x] Voice channel type (already existed as placeholder, now interactive)
-- [x] WebRTC signaling via LiveView events (push_event / handle_event relay)
-- [x] P2P mesh peer connections (up to ~5-6 users/channel)
-- [x] Browser Opus codec via WebRTC (getUserMedia with echoCancellation, noiseSuppression, autoGainControl)
-- [x] Voice activity detection (AnalyserNode frequency threshold)
-- [x] Mute/deafen controls (sidebar voice bar + voice channel view)
-- [x] "Who is speaking" indicators (green ring pulse animation in sidebar + main view)
-- [x] Per-user volume control (0-200%, persisted to localStorage, GainNode routing)
-- [x] Voice presence via Phoenix Presence on `"voice:#{channel_id}"` topics
-- [x] Auto-leave on server switch, cleanup on disconnect/tab close
-- [x] Voice channel main view (large user circles, join/disconnect buttons)
-- [x] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
-- [x] TURN server (coturn) for restrictive networks — deferred to Phase 24
-- [x] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
-- [x] Noise suppression (RNNoise via WASM) — deferred to Phase 24
-  - Validation: user should be able to eat while talking and eating noise is cancelled out
-
-### Phase 21: Polish & Deferred Features [DONE]
+### Phase 23: Desktop App (Tauri v2 Wrapper) [√]
 
 Quick wins and medium-lift deferred items.
 
@@ -122,9 +118,9 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 - [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
 - [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
 
-### Phase 24: Voice & Video Upgrades [IN PROGRESS]
+### Phase 24: Voice & Video Upgrades [DONE]
 
-Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc. ~15% complete (IceConfig + Peer GenServer on `phase-24-voice-video-upgrades` branch).
+Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Room/Peer GenServer tree, RNNoise WASM noise suppression, camera video, screen sharing, simulcast, and per-channel bitrate config.
 
 - [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
 - [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
@@ -140,75 +136,112 @@ Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc. ~15% complete (I
 - [x] ICE restart & reconnection
 - [x] Per-channel bitrate configuration
 
-### Phase 25: Advanced Features & Remaining Deferrals
+### Phase 25A: Quick Wins & Polish
 
-Collected deferred items from earlier phases plus new functionality.
+Low-complexity deferred items — search improvements, navigation, and presence indicators.
 
-- [ ] Channel categories/groups (visual grouping in sidebar, collapsible, drag to reorder)
-- [ ] Notification settings per channel (all / mentions only / none — per-user preference)
-- [ ] Thread unread tracking (unread badge on threads, mark thread read on open)
 - [ ] "Jump to reply" navigation (click quoted reply to scroll to original message)
-- [ ] Group DMs (2-10 users, group name + avatar, add/remove members)
 - [ ] Search: date range filter (from/to date pickers)
 - [ ] Search: highlight matched text in results
 - [ ] Presence count on server list (online member count badge on server icons)
 
-### Phase 26: Message Enhancements & UX Refresh [DONE]
+### Phase 25B: Advanced Features
 
-UX/brand alignment + rich text and content embedding.
+Higher-complexity deferred items — structural changes to channels, notifications, threads, and DMs.
 
-**Part A: UX/Brand Alignment**
-- [x] Token fixes: `text-white` → `text-flint-text` (~25 replacements), `#dcddde` → `#F5EDE6` fallbacks, `text-brand` → `text-flint-ember`, `hover:bg-[#FF6B3D]` → `hover:brightness-110`
-- [x] Typography: `font-display` (Instrument Serif) on all modal headings, welcome messages, brand moments (13 headings)
-- [x] Component/theme: Input focus rings → ember orange, daisyUI secondary → warm neutral, accent → flint-green
+- [ ] Channel categories/groups (visual grouping in sidebar, collapsible, drag to reorder)
+- [ ] Notification settings per channel (all / mentions only / none — per-user preference)
+- [ ] Thread unread tracking (unread badge on threads, mark thread read on open)
+- [ ] Group DMs (2-10 users, group name + avatar, add/remove members)
 
-**Part B: Message Features**
-- [x] Markdown formatting (Earmark — bold, italic, strikethrough, code blocks, inline code, XSS-safe)
-- [x] Link previews (schema, async OG fetcher, ember-accent preview cards below messages)
-- [x] Message history pagination (cursor-based, IntersectionObserver sentinel, scroll-position preservation)
-- [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
-- [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
+### Phase 26: Message Enhancements & UX Refresh [√]
 
-### Phase 27: Infrastructure & Quality
+### Phase 27: Infrastructure & Quality [IN PROGRESS]
 
-Production readiness and long-term maintainability.
+Production readiness, bug fixes, and desktop app hardening.
 
+**Bug Fixes**
+- [x] Fix user link branding (already resolved — no remaining blurple references)
+- [x] Fix chat box — text not clearing after send (push_event + InsertEmoji hook reset)
+- [x] Fix @mentions — now clickable links to user profiles (highlight_mentions/2 with member lookup)
+- [x] Fix image upload — normalized path construction to relative paths + mkdir_p
+
+**Desktop App Polish**
+- [x] Badge count selector hardened (data-badge-type attribute instead of brittle CSS selector)
+- [x] PTT state machine robustness (restore previous mute state on release)
+- [x] Notification mock completeness (addEventListener/removeEventListener stubs)
+- [x] Offline error boundary (Flint-branded reconnecting overlay with retry)
+- [x] Deep link validation (whitelist allowed prefixes, reject path traversal)
+- [x] Tray status sync to server (emit event to WebView → LiveView Presence update)
+- [x] Splash/loading screen (Flint-branded with ember glow animation)
+- [x] Desktop logging (log crate + strategic debug/info statements)
+- [x] Sidebar observer improved (MutationObserver instead of polling interval)
+
+**Remaining**
 - [ ] Production deployment config (Docker, Elixir releases, env-based config)
 - [ ] Cloud file storage (migrate local uploads to S3-compatible storage)
 - [ ] Rate limiting (message sends, API calls, upload frequency)
 - [ ] Full-text search upgrade (PostgreSQL tsvector/tsquery, replace ILIKE)
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
-- [ ] Fix user link branding (still blurple)
-- [ ] Fix chat box - text does not disappear after hitting enter or send.
-- [ ] Fix @mentions - not clickable
-- [ ] Fix image upload - not uploading
 - [ ] Write some tests to validate that voice data is getting through when a user tests it
 - [ ] Active "talking" indicator
 
-### Phase 28: Foundation Polish [DONE]
+### Phase 28: Foundation Polish [√]
 
-Bug fixes and UX micro-interactions for a polished baseline.
 
-**Bug Fixes**
-- [x] Rename "ChatApp" → "Flint" in welcome text and email sender
-- [x] Lighten `flint-muted` token to pass WCAG AA contrast (4.6:1)
-- [x] Eliminate double navigation flash on server auto-channel redirect
-- [x] Fix DM scroll position preservation (smart ScrollBottom hook)
-- [x] Update default role colors to Flint brand palette (owner/admin/member)
-- [x] Correct ROADMAP Phase 24 status from DONE to IN PROGRESS
+### Phase 29: Rich Text Editor & @Mentions [DONE]
 
-**UX Polish**
-- [x] Modal open/close animations (scale + fade via CoreComponents show/hide)
-- [x] Message appear/delete animations (fade-up on mount, collapse on remove)
-- [x] Message action button opacity transitions (replace show/hide toggle)
-- [x] Button loading/disabled states (`phx-disable-with` on submit buttons)
-- [x] Autofocus on modal inputs (`JS.focus` chained to show commands)
-- [x] Copy invite link button with clipboard hook
-- [x] Emoji picker accessible from message input
-- [x] Skeleton loading screens for channel transitions (async data loading)
-- [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
-- [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
+Replace the plain text message input with a TipTap (ProseMirror) rich text editor featuring markdown shortcuts, inline formatting preview, and a floating @mention user selector with role-colored chips.
+
+**Architecture:** TipTap editor runs inside a `RichEditor` LiveView JS hook. Content serializes to markdown and syncs to a hidden `<input>` for standard `phx-submit`. No schema changes — messages are still stored as markdown strings. The @mention extension provides a floating popup populated from the existing `@members` socket assign. Server-side rendering uses the existing `highlight_mentions/2` function enhanced with role colors.
+
+**Dependencies:** `@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js` (npm, installed to `assets/`)
+
+**Reference plans:** `docs/plans/2026-02-24-rich-editor-mentions-design.md`, `docs/plans/2026-02-24-rich-editor-mentions-plan.md`
+
+**Setup & Dependencies**
+- [x] Initialize npm in `assets/` and install TipTap packages (`@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js`)
+- [x] Verify esbuild resolves new packages (`mix assets.build`)
+
+**Rich Editor Core**
+- [x] Create `RichEditor` JS hook (`assets/js/rich-editor.js`) with TipTap + StarterKit + Placeholder
+- [x] Markdown serializer (TipTap doc → markdown string for hidden input)
+- [x] Enter to submit, Shift+Enter for newline
+- [x] Handle `message_sent` (clear editor) and `insert_emoji` (insert at cursor) push events
+- [x] Typing indicator dispatch (throttled keydown event)
+
+**Template Integration**
+- [x] Replace plain `<input>` with TipTap `div[data-rich-editor]` + hidden input in message form
+- [x] Change `phx-hook` from `InsertEmoji` to `RichEditor` on message form
+- [x] Pass `data-members` JSON attribute (member list with avatars, role colors, online status)
+- [x] Remove old `InsertEmoji` colocated hook (functionality absorbed by RichEditor)
+- [x] Verify emoji picker, file uploads, and edit form still work with new editor
+
+**Editor Styles**
+- [x] TipTap base styles (`.tiptap` outline, placeholder, paragraph spacing)
+- [x] Inline formatting styles (bold, italic, strikethrough, inline code, code blocks, blockquotes, lists) — all Flint-themed
+- [x] Mention chip styles in editor (role-colored bg at 20% opacity, role-colored text, pill shape)
+- [x] Mention suggestion popup styles (`bg-flint-server`, avatar + username + online dot + role color)
+
+**@Mention System**
+- [x] Add `@tiptap/extension-mention` with custom suggestion renderer using tippy.js
+- [x] Floating dropdown on `@` trigger (cursor-anchored, max 8 results, client-side username filter)
+- [x] Dropdown items: avatar, username (role-colored), online indicator
+- [x] Keyboard navigation (arrow keys + Enter) and click selection
+- [x] Mention chips: styled pill, role-colored, atomic delete on backspace
+- [x] Serialize mentions as `@username` in markdown output
+
+**Role-Colored Mention Rendering**
+- [x] Update `highlight_mentions/2` to look up role color per member (replaced hardcoded `#dee0fc`)
+- [x] Matched mentions: role-colored bg (20% opacity) + role-colored text + link to `/profile/:id`
+- [x] Unmatched mentions: ember orange fallback styling
+- [x] Remove legacy Discord-era `#dee0fc` blue mention color
+
+**Dynamic Updates & Polish**
+- [x] Handle member list changes in `updated()` lifecycle (re-parse `data-members`)
+- [x] Use mutable members ref so mention suggestions always reflect current membership
+- [x] DM live view: leave `InsertEmoji` hook untouched (separate scope, future phase)
 
 ---
 
@@ -227,7 +260,7 @@ Guidelines for maintaining Flint's visual identity and producing high-quality fr
 | Input BG | `#3D3633` | Input fields, elevated surfaces |
 | Hover | `#4A4340` | Interactive hover states |
 | Text | `#F5EDE6` | Primary body text (warm white, never pure #FFF) |
-| Muted | `#8A7E76` | Secondary text, timestamps, placeholders |
+| Muted | `#A09890` | Secondary text, timestamps, placeholders |
 | Green | `#43B581` | Online status, success states, voice speaking |
 
 ### Typography
@@ -299,7 +332,7 @@ Existing brand assets in `assets/brand/`:
 ## Backlog (Non-phase)
 
 - [x] Restore settings/logout navigation (added gear + logout icons in user info bar)
-- [ ] Rename all instances of "ChatApp" or mentions of chat app to new branding
+- [x] Rename all instances of "ChatApp" or mentions of chat app to new branding (user-facing text done; Elixir module names remain as `ChatApp` — structural)
 - [ ] Animated loading screen (campfire/burning ember animation instead of CSS pulse)
 - [ ] Reusable brand components and design system
 

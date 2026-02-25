@@ -50,6 +50,8 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:search_results, [])
       |> assign(:search_channel_id, nil)
       |> assign(:search_user_id, nil)
+      |> assign(:search_from_date, nil)
+      |> assign(:search_to_date, nil)
       |> assign(:unread_counts, %{})
       |> assign(:mention_counts, %{})
       |> assign(:replying_to, nil)
@@ -66,6 +68,7 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
       |> assign(:voice_users, %{})
       |> assign(:voice_connection_state, nil)
+      |> assign(:server_online_counts, server_online_counts(servers))
       |> assign(:oldest_message_id, nil)
       |> assign(:has_more_messages, false)
       |> assign(:custom_emojis, [])
@@ -331,6 +334,12 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, socket}
   end
 
+  def handle_event("set_status", %{"status" => status}, socket)
+      when status in ["online", "idle", "dnd"] do
+    update_presence_status(socket, status)
+    {:noreply, socket}
+  end
+
   ## Pagination
 
   def handle_event("load_more", _params, socket) do
@@ -372,11 +381,9 @@ defmodule ChatAppWeb.ChatLive do
     # Consume uploaded files
     uploaded_files =
       consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
-        uploads_dir = Path.join([:code.priv_dir(:chat_app), "static", "uploads"])
-        File.mkdir_p!(uploads_dir)
-
         filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
-        dest = Path.join(uploads_dir, filename)
+        dest = Path.join(["priv/static/uploads", filename])
+        File.mkdir_p!(Path.dirname(dest))
         File.cp!(path, dest)
 
         {:ok,
@@ -422,7 +429,8 @@ defmodule ChatAppWeb.ChatLive do
         {:noreply,
          socket
          |> assign(:replying_to, nil)
-         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))}
+         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
+         |> push_event("clear_input", %{})}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :message_form, to_form(changeset))}
@@ -674,7 +682,9 @@ defmodule ChatAppWeb.ChatLive do
      |> assign(:search_query, "")
      |> assign(:search_results, [])
      |> assign(:search_channel_id, nil)
-     |> assign(:search_user_id, nil)}
+     |> assign(:search_user_id, nil)
+     |> assign(:search_from_date, nil)
+     |> assign(:search_to_date, nil)}
   end
 
   def handle_event("close_search", _, socket) do
@@ -698,11 +708,16 @@ defmodule ChatAppWeb.ChatLive do
         id -> String.to_integer(id)
       end
 
+    from_date = parse_date_param(params["from_date"])
+    to_date = parse_date_param(params["to_date"])
+
     results =
       if server && String.length(String.trim(query)) >= 2 do
         Chat.search_messages(server.id, query,
           channel_id: channel_id,
-          user_id: user_id
+          user_id: user_id,
+          from_date: from_date,
+          to_date: to_date
         )
       else
         []
@@ -713,7 +728,9 @@ defmodule ChatAppWeb.ChatLive do
      |> assign(:search_query, query)
      |> assign(:search_results, results)
      |> assign(:search_channel_id, channel_id)
-     |> assign(:search_user_id, user_id)}
+     |> assign(:search_user_id, user_id)
+     |> assign(:search_from_date, params["from_date"])
+     |> assign(:search_to_date, params["to_date"])}
   end
 
   def handle_event("create_server", %{"server" => server_params}, socket) do
@@ -1545,10 +1562,14 @@ defmodule ChatAppWeb.ChatLive do
       online_ids = presence_user_ids(topic)
       user_statuses = presence_statuses(topic)
 
+      server_online_counts =
+        Map.put(socket.assigns.server_online_counts, server.id, MapSet.size(online_ids))
+
       {:noreply,
        socket
        |> assign(:online_user_ids, online_ids)
-       |> assign(:user_statuses, user_statuses)}
+       |> assign(:user_statuses, user_statuses)
+       |> assign(:server_online_counts, server_online_counts)}
     else
       {:noreply, socket}
     end
@@ -1672,6 +1693,16 @@ defmodule ChatAppWeb.ChatLive do
     |> Map.new()
   end
 
+  defp server_online_counts(servers) do
+    Map.new(servers, fn server ->
+      count =
+        Presence.list("presence:server:#{server.id}")
+        |> map_size()
+
+      {server.id, count}
+    end)
+  end
+
   def typing_indicator_text(typing_users) do
     names = typing_users |> Map.values() |> Enum.map(& &1.username)
 
@@ -1717,15 +1748,59 @@ defmodule ChatAppWeb.ChatLive do
     |> Enum.sort_by(& &1.emoji)
   end
 
+  defp highlight_search_match(content, query) when is_binary(content) and is_binary(query) do
+    query = String.trim(query)
+
+    if query == "" do
+      content
+    else
+      escaped_query = Regex.escape(query)
+
+      Regex.replace(~r/(#{escaped_query})/iu, content, fn _, match ->
+        escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
+        "<mark class=\"bg-flint-ember/30 text-flint-text rounded px-0.5\">#{escaped}</mark>"
+      end)
+      |> Phoenix.HTML.raw()
+    end
+  end
+
+  defp highlight_search_match(content, _query), do: content
+
+  defp parse_date_param(nil), do: nil
+  defp parse_date_param(""), do: nil
+
+  defp parse_date_param(date_string) do
+    case Date.from_iso8601(date_string) do
+      {:ok, date} -> date
+      _ -> nil
+    end
+  end
+
   defp upload_error_to_string(:too_large), do: "File is too large (max 8 MB)"
   defp upload_error_to_string(:too_many_files), do: "Only one file per message"
   defp upload_error_to_string(:not_accepted), do: "File type not supported"
   defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
 
-  def highlight_mentions(content) do
-    Regex.replace(~r/@(\w+)/, content, fn match, _username ->
+  def highlight_mentions(content, members \\ []) do
+    member_map =
+      members
+      |> Enum.reduce(%{}, fn m, acc ->
+        username = m.user.username || m.user.email
+        color = if(m.role, do: m.role.color, else: "#F5EDE6")
+        Map.put(acc, String.downcase(username), %{user_id: m.user.id, color: color})
+      end)
+
+    Regex.replace(~r/@(\w+)/, content, fn match, username ->
       escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-      "<span class=\"rounded bg-flint-ember/30 text-[#dee0fc] px-0.5\">#{escaped}</span>"
+
+      case Map.get(member_map, String.downcase(username)) do
+        %{user_id: user_id, color: color} ->
+          "<a href=\"/profile/#{user_id}\" class=\"rounded px-0.5 no-underline hover:underline\" style=\"background: #{color}33; color: #{color};\">#{escaped}</a>"
+
+        nil ->
+          "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
+      end
     end)
     |> Phoenix.HTML.raw()
   end

@@ -34,17 +34,26 @@
 
       <%!-- Server icons --%>
       <%= for server <- @servers do %>
-        <.link
-          navigate={~p"/chat/servers/#{server.id}"}
-          class={"flex items-center justify-center w-12 h-12 rounded-full text-white font-bold text-lg transition-all duration-200 " <>
-          if(@server && @server.id == server.id,
-            do: "bg-flint-ember rounded-2xl",
-            else: "bg-flint-input hover:bg-flint-ember hover:rounded-2xl"
-          )}
-          title={server.name}
-        >
-          {server_initial(server.name)}
-        </.link>
+        <div class="relative">
+          <.link
+            navigate={~p"/chat/servers/#{server.id}"}
+            class={"flex items-center justify-center w-12 h-12 rounded-full text-white font-bold text-lg transition-all duration-200 " <>
+            if(@server && @server.id == server.id,
+              do: "bg-flint-ember rounded-2xl",
+              else: "bg-flint-input hover:bg-flint-ember hover:rounded-2xl"
+            )}
+            title={server.name}
+          >
+            {server_initial(server.name)}
+          </.link>
+          <div
+            :if={Map.get(@server_online_counts, server.id, 0) > 0}
+            class="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-flint-channel rounded-full px-1.5 py-0 text-[10px] text-flint-muted leading-tight border border-flint-server"
+            title={"#{Map.get(@server_online_counts, server.id, 0)} online"}
+          >
+            {Map.get(@server_online_counts, server.id, 0)}
+          </div>
+        </div>
       <% end %>
 
       <%!-- Separator --%>
@@ -139,6 +148,7 @@
                     <span class="flex-1 truncate">{channel.name}</span>
                     <span
                       :if={Map.get(@mention_counts, channel.id, 0) > 0}
+                      data-badge-type="mention"
                       class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
                     >
                       {Map.get(@mention_counts, channel.id, 0)}
@@ -915,17 +925,24 @@
                         </button>
                       </div>
                     </div>
-                    <%!-- Reply context (quoted original) --%>
+                    <%!-- Reply context (quoted original — clickable to scroll to original) --%>
                     <%= if message.reply_to && message.reply_to.user do %>
-                      <div class="flex items-center gap-1.5 text-xs text-flint-muted mb-0.5">
+                      <button
+                        phx-click={
+                          JS.dispatch("scroll-to-message",
+                            detail: %{id: "messages-#{message.reply_to_id}"}
+                          )
+                        }
+                        class="flex items-center gap-1.5 text-xs text-flint-muted mb-0.5 cursor-pointer hover:text-flint-text transition-colors group"
+                      >
                         <.icon name="hero-arrow-uturn-left" class="size-3" />
                         <span class="font-medium text-flint-text">
                           {message.reply_to.user.username || message.reply_to.user.email}
                         </span>
-                        <span class="truncate max-w-xs opacity-70">
+                        <span class="truncate max-w-xs opacity-70 group-hover:opacity-100">
                           {message.reply_to.content || "attachment"}
                         </span>
-                      </div>
+                      </button>
                     <% end %>
                     <%!-- Inline edit form or message content --%>
                     <%= if @editing_message_id == message.id do %>
@@ -965,7 +982,8 @@
                             ChatApp.Chat.Markdown.render_with_emojis(
                               message.content,
                               @custom_emojis
-                            )
+                            ),
+                            @members
                           )
                         )}
                       </div>
@@ -1175,23 +1193,36 @@
                   for={@message_form}
                   id="message-form"
                   phx-submit="send_message"
-                  phx-hook="InsertEmoji"
+                  phx-hook="RichEditor"
+                  data-members={
+                    Jason.encode!(
+                      Enum.map(@members, fn m ->
+                        %{
+                          id: m.user.username || m.user.email,
+                          user_id: m.user_id,
+                          username: m.user.username || m.user.email,
+                          avatar_url: m.user.avatar_url,
+                          role_color: (m.role && m.role.color) || "#F5EDE6",
+                          online: MapSet.member?(@online_user_ids, m.user_id)
+                        }
+                      end)
+                    )
+                  }
                   class="flex items-center bg-flint-input rounded-lg px-4"
                 >
                   <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
                     <.live_file_input upload={@uploads.attachment} class="hidden" />
                     <.icon name="hero-paper-clip" class="size-5" />
                   </label>
-                  <.input
-                    field={@message_form[:content]}
-                    type="text"
-                    placeholder={"Message ##{@channel.name}"}
-                    autocomplete="off"
-                    class="!bg-transparent !border-0 !ring-0 !shadow-none flex-1 py-3 text-flint-text placeholder-flint-muted focus:!ring-0 focus:!border-0"
-                    phx-debounce="0"
-                    phx-keydown="typing"
-                    phx-throttle="2000"
-                  />
+                  <div
+                    id="rich-editor-container"
+                    data-rich-editor
+                    data-placeholder={"Message ##{@channel.name}"}
+                    class="flex-1"
+                    phx-update="ignore"
+                  >
+                  </div>
+                  <input type="hidden" name="message[content]" value="" />
                   <button
                     type="button"
                     phx-click="open_input_emoji_picker"
@@ -1511,7 +1542,8 @@
                         ChatApp.Chat.Markdown.render_with_emojis(
                           @thread_parent.content,
                           @custom_emojis
-                        )
+                        ),
+                        @members
                       )
                     )}
                   </div>
@@ -1545,7 +1577,8 @@
                     <div class="text-sm text-flint-text break-words message-content">
                       {raw(
                         highlight_mentions(
-                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis)
+                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis),
+                          @members
                         )
                       )}
                     </div>
@@ -1724,6 +1757,7 @@
         <.form for={@settings_server_form} phx-submit="update_server" class="flex gap-2">
           <.input
             field={@settings_server_form[:name]}
+            id="settings_server_name"
             type="text"
             class="!bg-flint-input !border-flint-input !text-flint-text flex-1"
             phx-debounce="0"
@@ -2076,7 +2110,7 @@
               class="flex-1 bg-transparent border-0 text-flint-text placeholder-flint-muted py-2.5 focus:ring-0 text-sm"
             />
           </div>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <select
               name="channel_id"
               class="text-xs bg-flint-input text-flint-text border-0 rounded px-2 py-1.5 cursor-pointer"
@@ -2102,6 +2136,20 @@
                 </option>
               <% end %>
             </select>
+            <input
+              type="date"
+              name="from_date"
+              value={@search_from_date}
+              placeholder="From"
+              class="text-xs bg-flint-input text-flint-text border-0 rounded px-2 py-1.5"
+            />
+            <input
+              type="date"
+              name="to_date"
+              value={@search_to_date}
+              placeholder="To"
+              class="text-xs bg-flint-input text-flint-text border-0 rounded px-2 py-1.5"
+            />
           </div>
         </form>
       </div>
@@ -2130,7 +2178,9 @@
                       {Calendar.strftime(result.inserted_at, "%m/%d/%Y %I:%M %p")}
                     </span>
                   </div>
-                  <p class="text-sm text-flint-text break-words">{result.content}</p>
+                  <p class="text-sm text-flint-text break-words">
+                    {highlight_search_match(result.content, @search_query)}
+                  </p>
                 </.link>
               <% end %>
             </div>
@@ -2238,6 +2288,17 @@
 <% end %>
 
 <script type="text/javascript">
+  // Jump-to-reply: scroll to the original message and briefly highlight it
+  document.addEventListener("scroll-to-message", (e) => {
+    const targetId = e.detail.id;
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("bg-flint-ember/20");
+      setTimeout(() => el.classList.remove("bg-flint-ember/20"), 2000);
+    }
+  });
+
   /**
    * InsertEmoji hook — listens for insert_emoji push events
    * and appends emoji text to the message input.
@@ -2255,6 +2316,14 @@
           input.focus();
           const newPos = start + emoji.length;
           input.setSelectionRange(newPos, newPos);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
+
+      this.handleEvent("clear_input", () => {
+        const input = this.el.querySelector("input[name='message[content]']");
+        if (input) {
+          input.value = "";
           input.dispatchEvent(new Event("input", { bubbles: true }));
         }
       });
@@ -2890,6 +2959,15 @@
       };
       document.addEventListener("visibilitychange", this._visChange);
 
+      // Listen for tray status changes from desktop bridge
+      this._trayStatusHandler = (e) => {
+        const status = e.detail && e.detail.status;
+        if (status) {
+          this.pushEvent("set_status", { status });
+        }
+      };
+      window.addEventListener("phx:tray-status", this._trayStatusHandler);
+
       resetTimer();
     },
 
@@ -2899,6 +2977,7 @@
         document.removeEventListener(evt, fn);
       }
       document.removeEventListener("visibilitychange", this._visChange);
+      window.removeEventListener("phx:tray-status", this._trayStatusHandler);
     }
   };
 
