@@ -1131,23 +1131,32 @@
                 for={@message_form}
                 id="message-form"
                 phx-submit="send_message"
-                phx-hook="InsertEmoji"
+                phx-hook="RichEditor"
                 class="flex items-center bg-flint-input rounded-lg px-4"
               >
                 <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
                   <.live_file_input upload={@uploads.attachment} class="hidden" />
                   <.icon name="hero-paper-clip" class="size-5" />
                 </label>
-                <.input
-                  field={@message_form[:content]}
-                  type="text"
-                  placeholder={"Message ##{@channel.name}"}
-                  autocomplete="off"
-                  class="!bg-transparent !border-0 !ring-0 !shadow-none flex-1 py-3 text-flint-text placeholder-flint-muted focus:!ring-0 focus:!border-0"
-                  phx-debounce="0"
-                  phx-keydown="typing"
-                  phx-throttle="2000"
-                />
+                <div
+                  id="rich-editor-container"
+                  data-rich-editor
+                  data-placeholder={"Message ##{@channel.name}"}
+                  data-members={Jason.encode!(Enum.map(@members, fn m ->
+                    %{
+                      id: m.user.username || m.user.email,
+                      user_id: m.user_id,
+                      username: m.user.username || m.user.email,
+                      avatar_url: m.user.avatar_url,
+                      role_color: (m.role && m.role.color) || "#F5EDE6",
+                      online: MapSet.member?(@online_user_ids, m.user_id)
+                    }
+                  end))}
+                  class="flex-1"
+                  phx-update="ignore"
+                >
+                </div>
+                <input type="hidden" name="message[content]" value="" />
                 <button
                   type="button"
                   phx-click="open_input_emoji_picker"
@@ -2122,37 +2131,6 @@
 <% end %>
 
 <script type="text/javascript">
-  /**
-   * InsertEmoji hook — listens for insert_emoji push events
-   * and appends emoji text to the message input.
-   */
-  export const InsertEmoji = {
-    mounted() {
-      this.handleEvent("insert_emoji", ({emoji}) => {
-        const input = this.el.querySelector("input[name='message[content]']");
-        if (input) {
-          const start = input.selectionStart || input.value.length;
-          const end = input.selectionEnd || input.value.length;
-          const before = input.value.substring(0, start);
-          const after = input.value.substring(end);
-          input.value = before + emoji + after;
-          input.focus();
-          const newPos = start + emoji.length;
-          input.setSelectionRange(newPos, newPos);
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-      });
-
-      this.handleEvent("message_sent", () => {
-        const input = this.el.querySelector("input[name='message[content]']");
-        if (input) {
-          input.value = "";
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-      });
-    }
-  };
-
   /**
    * CopyToClipboard hook — copies data-copy-text to clipboard on click
    * with "Copied!" feedback.
