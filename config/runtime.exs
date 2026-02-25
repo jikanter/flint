@@ -124,3 +124,11 @@ end
 #   TURN_HOST=turn.your-domain.com
 #   TURN_PORT=3478
 #   TURN_SECRET=your-shared-secret
+
+# Stripe Connect configuration
+# Required for creator monetization features
+if stripe_secret_key = System.get_env("STRIPE_SECRET_KEY") do
+  config :stripity_stripe,
+    api_key: stripe_secret_key,
+    signing_secret: System.get_env("STRIPE_WEBHOOK_SECRET")
+end
