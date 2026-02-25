@@ -109,9 +109,9 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 - [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
 - [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
 
-### Phase 24: Voice & Video Upgrades [IN PROGRESS]
+### Phase 24: Voice & Video Upgrades [DONE]
 
-Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc. ~15% complete (IceConfig + Peer GenServer on `phase-24-voice-video-upgrades` branch).
+Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Room/Peer GenServer tree, RNNoise WASM noise suppression, camera video, screen sharing, simulcast, and per-channel bitrate config.
 
 - [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
 - [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
