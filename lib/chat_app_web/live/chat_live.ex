@@ -50,6 +50,8 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:search_results, [])
       |> assign(:search_channel_id, nil)
       |> assign(:search_user_id, nil)
+      |> assign(:search_from_date, nil)
+      |> assign(:search_to_date, nil)
       |> assign(:unread_counts, %{})
       |> assign(:mention_counts, %{})
       |> assign(:replying_to, nil)
@@ -66,6 +68,7 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
       |> assign(:voice_users, %{})
       |> assign(:voice_connection_state, nil)
+      |> assign(:server_online_counts, server_online_counts(servers))
       |> assign(:oldest_message_id, nil)
       |> assign(:has_more_messages, false)
       |> assign(:custom_emojis, [])
@@ -679,7 +682,9 @@ defmodule ChatAppWeb.ChatLive do
      |> assign(:search_query, "")
      |> assign(:search_results, [])
      |> assign(:search_channel_id, nil)
-     |> assign(:search_user_id, nil)}
+     |> assign(:search_user_id, nil)
+     |> assign(:search_from_date, nil)
+     |> assign(:search_to_date, nil)}
   end
 
   def handle_event("close_search", _, socket) do
@@ -703,11 +708,16 @@ defmodule ChatAppWeb.ChatLive do
         id -> String.to_integer(id)
       end
 
+    from_date = parse_date_param(params["from_date"])
+    to_date = parse_date_param(params["to_date"])
+
     results =
       if server && String.length(String.trim(query)) >= 2 do
         Chat.search_messages(server.id, query,
           channel_id: channel_id,
-          user_id: user_id
+          user_id: user_id,
+          from_date: from_date,
+          to_date: to_date
         )
       else
         []
@@ -718,7 +728,9 @@ defmodule ChatAppWeb.ChatLive do
      |> assign(:search_query, query)
      |> assign(:search_results, results)
      |> assign(:search_channel_id, channel_id)
-     |> assign(:search_user_id, user_id)}
+     |> assign(:search_user_id, user_id)
+     |> assign(:search_from_date, params["from_date"])
+     |> assign(:search_to_date, params["to_date"])}
   end
 
   def handle_event("create_server", %{"server" => server_params}, socket) do
@@ -1550,10 +1562,14 @@ defmodule ChatAppWeb.ChatLive do
       online_ids = presence_user_ids(topic)
       user_statuses = presence_statuses(topic)
 
+      server_online_counts =
+        Map.put(socket.assigns.server_online_counts, server.id, MapSet.size(online_ids))
+
       {:noreply,
        socket
        |> assign(:online_user_ids, online_ids)
-       |> assign(:user_statuses, user_statuses)}
+       |> assign(:user_statuses, user_statuses)
+       |> assign(:server_online_counts, server_online_counts)}
     else
       {:noreply, socket}
     end
@@ -1677,6 +1693,16 @@ defmodule ChatAppWeb.ChatLive do
     |> Map.new()
   end
 
+  defp server_online_counts(servers) do
+    Map.new(servers, fn server ->
+      count =
+        Presence.list("presence:server:#{server.id}")
+        |> map_size()
+
+      {server.id, count}
+    end)
+  end
+
   def typing_indicator_text(typing_users) do
     names = typing_users |> Map.values() |> Enum.map(& &1.username)
 
@@ -1720,6 +1746,35 @@ defmodule ChatAppWeb.ChatLive do
       %{emoji: emoji, count: length(rxns), user_ids: Enum.map(rxns, & &1.user_id)}
     end)
     |> Enum.sort_by(& &1.emoji)
+  end
+
+  defp highlight_search_match(content, query) when is_binary(content) and is_binary(query) do
+    query = String.trim(query)
+
+    if query == "" do
+      content
+    else
+      escaped_query = Regex.escape(query)
+
+      Regex.replace(~r/(#{escaped_query})/iu, content, fn _, match ->
+        escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
+
+        "<mark class=\"bg-flint-ember/30 text-flint-text rounded px-0.5\">#{escaped}</mark>"
+      end)
+      |> Phoenix.HTML.raw()
+    end
+  end
+
+  defp highlight_search_match(content, _query), do: content
+
+  defp parse_date_param(nil), do: nil
+  defp parse_date_param(""), do: nil
+
+  defp parse_date_param(date_string) do
+    case Date.from_iso8601(date_string) do
+      {:ok, date} -> date
+      _ -> nil
+    end
   end
 
   defp upload_error_to_string(:too_large), do: "File is too large (max 8 MB)"
