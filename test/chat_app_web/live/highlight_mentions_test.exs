@@ -46,6 +46,16 @@ defmodule ChatAppWeb.HighlightMentionsTest do
 
       assert result == "hello world"
     end
+
+    test "returns empty string for empty content" do
+      result = ChatLive.highlight_mentions("")
+      assert Phoenix.HTML.safe_to_string(result) == ""
+    end
+
+    test "content with only whitespace" do
+      result = ChatLive.highlight_mentions("   ")
+      assert Phoenix.HTML.safe_to_string(result) == "   "
+    end
   end
 
   describe "highlight_mentions/2 with members (matched)" do
@@ -118,6 +128,51 @@ defmodule ChatAppWeb.HighlightMentionsTest do
       assert result =~ "<a href=\"/profile/42\""
       # stranger is a span
       assert result =~ "text-flint-ember"
+    end
+
+    test "highlights multiple different members", %{members: members} do
+      result =
+        ChatLive.highlight_mentions("@alice and @bob", members)
+        |> Phoenix.HTML.safe_to_string()
+
+      assert result =~ "<a href=\"/profile/42\""
+      assert result =~ "<a href=\"/profile/99\""
+      assert result =~ "#FF0000"
+      assert result =~ "#00FF00"
+    end
+  end
+
+  describe "highlight_mentions/2 edge cases" do
+    test "mention at start of string" do
+      result = ChatLive.highlight_mentions("@alice hello") |> Phoenix.HTML.safe_to_string()
+      assert result =~ "@alice"
+      assert result =~ "text-flint-ember"
+    end
+
+    test "mention at end of string" do
+      result = ChatLive.highlight_mentions("hello @alice") |> Phoenix.HTML.safe_to_string()
+      assert result =~ "@alice"
+      assert result =~ "text-flint-ember"
+    end
+
+    test "multiple mentions of same user" do
+      result =
+        ChatLive.highlight_mentions("@alice said @alice") |> Phoenix.HTML.safe_to_string()
+
+      # Should have 2 spans
+      assert length(String.split(result, "text-flint-ember")) == 3
+    end
+
+    test "mention adjacent to punctuation" do
+      result = ChatLive.highlight_mentions("(@alice)") |> Phoenix.HTML.safe_to_string()
+      assert result =~ "@alice"
+    end
+
+    test "mention regex only matches word characters" do
+      result = ChatLive.highlight_mentions("@<script>alert(1)</script>")
+      html = Phoenix.HTML.safe_to_string(result)
+      # @(\w+) won't match @<script> because < is not a word char
+      refute html =~ "text-flint-ember"
     end
   end
 end

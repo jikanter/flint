@@ -64,7 +64,7 @@ function serializeInline(node) {
 }
 
 // Mention suggestion popup renderer
-function mentionSuggestion(getMembers) {
+function mentionSuggestion(getMembers, setActive) {
   return {
     items: ({ query }) => {
       return getMembers()
@@ -76,6 +76,7 @@ function mentionSuggestion(getMembers) {
 
       return {
         onStart: (props) => {
+          setActive(true)
           component = document.createElement("div")
           component.classList.add("mention-suggestion")
           renderItems(component, props)
@@ -105,6 +106,7 @@ function mentionSuggestion(getMembers) {
         },
 
         onExit: () => {
+          setActive(false)
           if (popup) popup.destroy()
         },
       }
@@ -171,7 +173,8 @@ const RichEditor = {
     const hiddenInput = this.el.querySelector("input[name='message[content]']")
     const editorContainer = this.el.querySelector("[data-rich-editor]")
     const placeholder = editorContainer.dataset.placeholder || "Message..."
-    this._members = JSON.parse(editorContainer.dataset.members || "[]")
+    this._members = JSON.parse(this.el.dataset.members || "[]")
+    this._mentionActive = false
 
     this.editor = new Editor({
       element: editorContainer,
@@ -198,7 +201,7 @@ const RichEditor = {
               `@${node.attrs.label ?? node.attrs.id}`,
             ]
           },
-          suggestion: mentionSuggestion(() => this._members),
+          suggestion: mentionSuggestion(() => this._members, (v) => { this._mentionActive = v }),
         }),
       ],
       editorProps: {
@@ -209,9 +212,8 @@ const RichEditor = {
           // Enter submits, Shift+Enter inserts newline
           // Don't intercept if mention popup is active
           if (event.key === "Enter" && !event.shiftKey) {
-            // Check if a suggestion popup is currently visible
-            const popup = document.querySelector(".tippy-box")
-            if (popup) return false
+            // Don't submit if mention suggestion popup is active
+            if (this._mentionActive) return false
 
             event.preventDefault()
             const content = toMarkdown(view.state.doc)
@@ -250,10 +252,8 @@ const RichEditor = {
 
   updated() {
     // Re-parse members data when LiveView re-renders (member joins/leaves/role changes)
-    const editorContainer = this.el.querySelector("[data-rich-editor]")
-    if (editorContainer) {
-      this._members = JSON.parse(editorContainer.dataset.members || "[]")
-    }
+    // data-members lives on the form (hook root), not the ignored editor div
+    this._members = JSON.parse(this.el.dataset.members || "[]")
   },
 
   destroyed() {

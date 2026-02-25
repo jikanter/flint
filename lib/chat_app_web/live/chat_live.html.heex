@@ -1194,6 +1194,16 @@
                   id="message-form"
                   phx-submit="send_message"
                   phx-hook="RichEditor"
+                  data-members={Jason.encode!(Enum.map(@members, fn m ->
+                    %{
+                      id: m.user.username || m.user.email,
+                      user_id: m.user_id,
+                      username: m.user.username || m.user.email,
+                      avatar_url: m.user.avatar_url,
+                      role_color: (m.role && m.role.color) || "#F5EDE6",
+                      online: MapSet.member?(@online_user_ids, m.user_id)
+                    }
+                  end))}
                   class="flex items-center bg-flint-input rounded-lg px-4"
                 >
                   <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
@@ -1204,20 +1214,6 @@
                     id="rich-editor-container"
                     data-rich-editor
                     data-placeholder={"Message ##{@channel.name}"}
-                    data-members={
-                      Jason.encode!(
-                        Enum.map(@members, fn m ->
-                          %{
-                            id: m.user.username || m.user.email,
-                            user_id: m.user_id,
-                            username: m.user.username || m.user.email,
-                            avatar_url: m.user.avatar_url,
-                            role_color: (m.role && m.role.color) || "#F5EDE6",
-                            online: MapSet.member?(@online_user_ids, m.user_id)
-                          }
-                        end)
-                      )
-                    }
                     class="flex-1"
                     phx-update="ignore"
                   >
@@ -1757,6 +1753,7 @@
         <.form for={@settings_server_form} phx-submit="update_server" class="flex gap-2">
           <.input
             field={@settings_server_form[:name]}
+            id="settings_server_name"
             type="text"
             class="!bg-flint-input !border-flint-input !text-flint-text flex-1"
             phx-debounce="0"
