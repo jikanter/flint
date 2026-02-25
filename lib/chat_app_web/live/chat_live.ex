@@ -1738,7 +1738,14 @@ defmodule ChatAppWeb.ChatLive do
 
     Regex.replace(~r/@(\w+)/, content, fn match, username ->
       escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-      "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
+
+      case Map.get(member_map, String.downcase(username)) do
+        %{user_id: user_id, color: color} ->
+          "<a href=\"/profile/#{user_id}\" class=\"rounded px-0.5 no-underline hover:underline\" style=\"background: #{color}33; color: #{color};\">#{escaped}</a>"
+
+        nil ->
+          "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
+      end
     end)
     |> Phoenix.HTML.raw()
   end
