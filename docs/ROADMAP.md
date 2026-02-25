@@ -184,10 +184,6 @@ Production readiness, bug fixes, and desktop app hardening.
 - [ ] Full-text search upgrade (PostgreSQL tsvector/tsquery, replace ILIKE)
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
-- [x] Fix user link branding (mention highlight `#dee0fc` → `text-flint-ember`)
-- [x] Fix chat box - text does not disappear after hitting enter or send (push_event + InsertEmoji hook reset)
-- [ ] Fix @mentions - not clickable
-- [ ] Fix image upload - not uploading
 - [ ] Write some tests to validate that voice data is getting through when a user tests it
 - [ ] Active "talking" indicator
 
