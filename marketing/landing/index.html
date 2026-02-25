@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flint — Your Community. Your Revenue.</title>
+<meta name="description" content="The community platform where creators earn. Chat, voice, and built-in monetization — no face scans, no government IDs.">
+
+<!-- Open Graph -->
+<meta property="og:title" content="Flint — Your Community. Your Revenue.">
+<meta property="og:description" content="The community platform where creators earn. Chat, voice, and built-in monetization — no face scans, no government IDs.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://flint.cx">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Flint — Your Community. Your Revenue.">
+<meta name="twitter:description" content="Chat, voice, and built-in creator monetization. No face scans required.">
+<meta name="twitter:site" content="@flintchat">
+<meta name="twitter:creator" content="@flintchat">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,300;1,9..40,400&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --ember: #E8613C;
+  --ember-light: #F2945C;
+  --ember-glow: #FF6B3D;
+  --amber: #FFB547;
+  --ash: #1A1614;
+  --charcoal: #231F1D;
+  --smoke: #2A2422;
+  --stone: #8A7E76;
+  --hover: #3D3633;
+  --cream: #F5EDE6;
+  --white: #FFFAF7;
+  --green: #43B581;
+  --red-subtle: rgba(232, 97, 60, 0.08);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', -apple-system, sans-serif;
+  background: var(--ash);
+  color: var(--cream);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+}
+
+.font-display { font-family: 'Instrument Serif', Georgia, serif; }
+.text-muted { color: var(--stone); }
+.text-ember { color: var(--ember); }
+
+nav {
+  position: fixed;
+  top: 0; width: 100%; z-index: 100;
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  backdrop-filter: blur(20px);
+  background: rgba(26, 22, 20, 0.85);
+  border-bottom: 1px solid rgba(232, 97, 60, 0.06);
+}
+
+.logo {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.5rem;
+  color: var(--cream);
+  display: flex; align-items: center; gap: 0.5rem;
+  text-decoration: none;
+}
+
+.logo-spark {
+  width: 26px; height: 26px;
+  background: var(--ember);
+  border-radius: 50% 50% 50% 6px;
+  display: inline-block;
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(232, 97, 60, 0.3); }
+  50% { box-shadow: 0 0 22px rgba(232, 97, 60, 0.6); }
+}
+
+.nav-cta {
+  padding: 0.55rem 1.3rem;
+  background: transparent;
+  border: 1.5px solid var(--ember);
+  color: var(--ember-light);
+  border-radius: 100px;
+  font-size: 0.85rem; font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+}
+.nav-cta:hover {
+  background: var(--ember);
+  color: var(--white);
+  box-shadow: 0 0 20px rgba(232, 97, 60, 0.25);
+}
+
+.hero {
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  justify-content: center; align-items: center;
+  text-align: center;
+  padding: 7rem 2rem 4rem;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 60%, rgba(232, 97, 60, 0.06) 0%, transparent 55%),
+    radial-gradient(circle at 25% 40%, rgba(232, 97, 60, 0.03) 0%, transparent 40%);
+}
+
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.4rem 1rem;
+  background: rgba(232, 97, 60, 0.08);
+  border: 1px solid rgba(232, 97, 60, 0.15);
+  border-radius: 100px;
+  font-size: 0.78rem; font-weight: 500;
+  color: var(--ember-light);
+  letter-spacing: 0.04em;
+  margin-bottom: 2.5rem;
+  opacity: 0; animation: fadeUp 0.6s ease 0.2s forwards;
+}
+
+.hero-badge .dot {
+  width: 6px; height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.hero h1 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(2.8rem, 7vw, 5.5rem);
+  line-height: 1.05;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  max-width: 800px;
+  margin-bottom: 1.5rem;
+  opacity: 0; animation: fadeUp 0.7s ease 0.35s forwards;
+}
+
+.hero h1 em {
+  font-style: italic;
+  color: var(--ember);
+}
+
+.hero-sub {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  color: var(--stone);
+  max-width: 560px;
+  line-height: 1.65;
+  margin-bottom: 2.5rem;
+  opacity: 0; animation: fadeUp 0.7s ease 0.5s forwards;
+}
+
+.hero-cta {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  padding: 0.9rem 2rem;
+  background: var(--ember);
+  color: var(--white);
+  border: none; border-radius: 100px;
+  font-size: 1rem; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+  opacity: 0; animation: fadeUp 0.7s ease 0.65s forwards;
+}
+.hero-cta:hover {
+  background: var(--ember-glow);
+  box-shadow: 0 0 30px rgba(232, 97, 60, 0.3);
+  transform: translateY(-1px);
+}
+.hero-cta svg { width: 18px; height: 18px; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.crisis {
+  padding: 5rem 2rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.crisis-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ember);
+  margin-bottom: 1rem;
+}
+
+.crisis h2 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 400;
+  line-height: 1.15;
+  margin-bottom: 2rem;
+}
+
+.timeline {
+  display: flex; flex-direction: column; gap: 0;
+  border-left: 2px solid rgba(232, 97, 60, 0.15);
+  margin: 2.5rem 0;
+  padding-left: 0;
+}
+
+.tl-item {
+  position: relative;
+  padding: 1.2rem 0 1.2rem 2rem;
+  border-bottom: 1px solid rgba(138, 126, 118, 0.08);
+}
+
+.tl-item::before {
+  content: '';
+  position: absolute;
+  left: -5px; top: 1.55rem;
+  width: 8px; height: 8px;
+  background: var(--ember);
+  border-radius: 50%;
+}
+
+.tl-date {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ember-light);
+  letter-spacing: 0.03em;
+  margin-bottom: 0.3rem;
+}
+
+.tl-text {
+  font-size: 0.95rem;
+  color: var(--cream);
+  line-height: 1.55;
+}
+
+.tl-source {
+  font-size: 0.72rem;
+  color: var(--stone);
+  margin-top: 0.25rem;
+}
+
+.tl-source a {
+  color: var(--stone);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.2s;
+}
+.tl-source a:hover { color: var(--ember-light); }
+
+.gap {
+  padding: 5rem 2rem;
+  background: var(--charcoal);
+  border-top: 1px solid rgba(138, 126, 118, 0.06);
+  border-bottom: 1px solid rgba(138, 126, 118, 0.06);
+}
+
+.gap-inner {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.gap h2 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 400;
+  line-height: 1.15;
+  margin-bottom: 1.2rem;
+}
+
+.gap-sub {
+  font-size: 1.05rem;
+  color: var(--stone);
+  max-width: 600px;
+  margin-bottom: 3rem;
+  line-height: 1.6;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .compare-grid { grid-template-columns: 1fr; }
+}
+
+.compare-card {
+  padding: 1.8rem;
+  border-radius: 12px;
+  border: 1px solid rgba(138, 126, 118, 0.08);
+}
+
+.compare-card.others {
+  background: rgba(26, 22, 20, 0.6);
+}
+
+.compare-card.flint {
+  background: rgba(232, 97, 60, 0.04);
+  border-color: rgba(232, 97, 60, 0.15);
+}
+
+.compare-card h3 {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 1.2rem;
+}
+
+.compare-card.others h3 { color: var(--stone); }
+.compare-card.flint h3 { color: var(--ember); }
+
+.compare-list {
+  list-style: none;
+  display: flex; flex-direction: column; gap: 0.75rem;
+}
+
+.compare-list li {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.compare-list .icon {
+  flex-shrink: 0;
+  width: 18px; height: 18px;
+  margin-top: 2px;
+}
+
+.compare-card.others .compare-list li { color: var(--stone); }
+.compare-card.flint .compare-list li { color: var(--cream); }
+
+.features {
+  padding: 5rem 2rem;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.features h2 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-weight: 400;
+  margin-bottom: 3rem;
+  text-align: center;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+}
+
+@media (max-width: 768px) {
+  .feature-grid { grid-template-columns: 1fr; }
+}
+
+.feature {
+  text-align: center;
+  padding: 2rem 1.2rem;
+}
+
+.feature-icon {
+  width: 48px; height: 48px;
+  margin: 0 auto 1.2rem;
+  background: rgba(232, 97, 60, 0.08);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.feature-icon svg {
+  width: 24px; height: 24px;
+  stroke: var(--ember);
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feature h3 {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.2rem;
+  font-weight: 400;
+  margin-bottom: 0.6rem;
+}
+
+.feature p {
+  font-size: 0.88rem;
+  color: var(--stone);
+  line-height: 1.55;
+}
+
+.waitlist {
+  padding: 5rem 2rem;
+  background: var(--charcoal);
+  border-top: 1px solid rgba(138, 126, 118, 0.06);
+}
+
+.waitlist-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.waitlist h2 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-weight: 400;
+  margin-bottom: 0.8rem;
+}
+
+.waitlist-sub {
+  font-size: 0.95rem;
+  color: var(--stone);
+  margin-bottom: 2.5rem;
+  line-height: 1.6;
+}
+
+#waitlist-form {
+  display: flex; flex-direction: column; gap: 1rem;
+  text-align: left;
+}
+
+#waitlist-form label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--stone);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.2rem;
+}
+
+#waitlist-form input,
+#waitlist-form select,
+#waitlist-form textarea {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  background: var(--smoke);
+  border: 1px solid rgba(138, 126, 118, 0.12);
+  border-radius: 8px;
+  color: var(--cream);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.92rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
+}
+
+#waitlist-form input::placeholder,
+#waitlist-form textarea::placeholder {
+  color: var(--stone);
+  opacity: 0.6;
+}
+
+#waitlist-form input:focus,
+#waitlist-form select:focus,
+#waitlist-form textarea:focus {
+  border-color: var(--ember);
+  box-shadow: 0 0 0 3px rgba(232, 97, 60, 0.1);
+}
+
+#waitlist-form select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%238A7E76' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 1rem center;
+  padding-right: 2.5rem;
+}
+
+#waitlist-form select option {
+  background: var(--charcoal);
+  color: var(--cream);
+}
+
+#waitlist-form textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.form-group {
+  display: flex; flex-direction: column; gap: 0.35rem;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 500px) {
+  .form-row { grid-template-columns: 1fr; }
+}
+
+.form-submit {
+  margin-top: 0.5rem;
+  padding: 0.9rem 2rem;
+  background: var(--ember);
+  color: var(--white);
+  border: none; border-radius: 100px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 1rem; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  width: 100%;
+}
+
+.form-submit:hover {
+  background: var(--ember-glow);
+  box-shadow: 0 0 28px rgba(232, 97, 60, 0.3);
+}
+
+.form-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-note {
+  font-size: 0.75rem;
+  color: var(--stone);
+  text-align: center;
+  margin-top: 0.5rem;
+  line-height: 1.5;
+}
+
+.waitlist-success {
+  display: none;
+  text-align: center;
+  padding: 2rem 0;
+}
+
+.waitlist-success.show {
+  display: block;
+  animation: fadeUp 0.5s ease forwards;
+}
+
+.waitlist-success h3 {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.8rem;
+  margin-bottom: 0.8rem;
+}
+
+.waitlist-success p {
+  color: var(--stone);
+  margin-bottom: 2rem;
+  line-height: 1.6;
+}
+
+.share-buttons {
+  display: flex; gap: 0.8rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.share-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 100px;
+  font-size: 0.85rem; font-weight: 500;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  border: none;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.share-btn.twitter {
+  background: rgba(29, 161, 242, 0.1);
+  color: #1DA1F2;
+  border: 1px solid rgba(29, 161, 242, 0.2);
+}
+.share-btn.twitter:hover {
+  background: rgba(29, 161, 242, 0.2);
+}
+
+.share-btn.copy {
+  background: rgba(232, 97, 60, 0.08);
+  color: var(--ember-light);
+  border: 1px solid rgba(232, 97, 60, 0.15);
+}
+.share-btn.copy:hover {
+  background: rgba(232, 97, 60, 0.15);
+}
+
+footer {
+  padding: 3rem 2rem;
+  text-align: center;
+  border-top: 1px solid rgba(138, 126, 118, 0.06);
+}
+
+.footer-logo {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.1rem;
+  color: var(--stone);
+  margin-bottom: 0.8rem;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+}
+
+.footer-logo .logo-spark {
+  width: 16px; height: 16px;
+  animation: none;
+}
+
+.footer-text {
+  font-size: 0.75rem;
+  color: var(--stone);
+  opacity: 0.6;
+  line-height: 1.6;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 768px) {
+  nav { padding: 0.8rem 1.2rem; }
+  .hero { padding: 6rem 1.5rem 3rem; }
+  .crisis, .features { padding: 3.5rem 1.5rem; }
+  .gap, .waitlist { padding: 3.5rem 1.5rem; }
+  .timeline { margin: 2rem 0; }
+  .tl-item { padding: 1rem 0 1rem 1.5rem; }
+}
+</style>
+</head>
+
+<body>
+
+<nav>
+  <a href="#" class="logo">
+    <span class="logo-spark"></span>
+    Flint
+  </a>
+  <a href="#waitlist" class="nav-cta">Join the waitlist</a>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge">
+    <span class="dot"></span>
+    Alpha — Now accepting early creators
+  </div>
+
+  <h1>Your community.<br><em>Your revenue.</em></h1>
+
+  <p class="hero-sub">
+    The community platform where creators earn. Chat, voice, and built-in monetization — no face scans, no government IDs.
+  </p>
+
+  <a href="#waitlist" class="hero-cta">
+    Join the waitlist
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 10h10M11 6l4 4-4 4"/></svg>
+  </a>
+</section>
+
+<section class="crisis reveal">
+  <div class="crisis-label">What's happening</div>
+  <h2>Discord broke the trust.<br>Creators are looking for the exit.</h2>
+
+  <div class="timeline">
+    <div class="tl-item">
+      <div class="tl-date">October 2025</div>
+      <div class="tl-text">Third-party vendor breach exposes ~70,000 government ID images submitted for Discord age verification.</div>
+      <div class="tl-source"><a href="https://www.eff.org/deeplinks/2026/02/discord-voluntarily-pushes-mandatory-age-verification-despite-recent-data-breach" target="_blank" rel="noopener">Source: EFF</a></div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-date">February 9, 2026</div>
+      <div class="tl-text">Discord announces global age verification. All users default to "teen mode" unless they verify via face scan or government ID.</div>
+      <div class="tl-source"><a href="https://www.eff.org/deeplinks/2026/02/discord-voluntarily-pushes-mandatory-age-verification-despite-recent-data-breach" target="_blank" rel="noopener">Source: EFF</a></div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-date">February 12, 2026</div>
+      <div class="tl-text">UK users discover age checks routed through Persona — a vendor backed by Palantir co-founder Peter Thiel's Founders Fund.</div>
+      <div class="tl-source"><a href="https://piunikaweb.com/2026/02/16/discord-uk-age-verification-persona-vendor-shift/" target="_blank" rel="noopener">Source: PiunikaWeb</a></div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-date">February 16, 2026</div>
+      <div class="tl-text">Security researchers find Persona's entire government dashboard codebase — 53MB, 2,456 files — publicly exposed on a FedRAMP endpoint.</div>
+      <div class="tl-source"><a href="https://www.malwarebytes.com/blog/news/2026/02/age-verification-vendor-persona-left-frontend-exposed" target="_blank" rel="noopener">Source: Malwarebytes</a></div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-date">February 20, 2026</div>
+      <div class="tl-text">Discord drops Persona. Proceeds with global age verification using k-ID. March rollout confirmed.</div>
+      <div class="tl-source"><a href="https://hothardware.com/news/discord-drops-persona-after-users-blast-uk-age-checks-and-data-practices" target="_blank" rel="noopener">Source: HotHardware</a></div>
+    </div>
+    <div class="tl-item">
+      <div class="tl-date">Now</div>
+      <div class="tl-text">TeamSpeak at capacity. Searches for "Discord alternative" up 10,000%. Creators are looking for the exit — but every alternative only solves privacy. None solve monetization.</div>
+      <div class="tl-source"><a href="https://kotaku.com/discord-alternative-teamspeak-age-verification-check-rivals-2000669693" target="_blank" rel="noopener">Source: Kotaku</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="gap">
+  <div class="gap-inner reveal">
+    <h2>Every alternative solves privacy.<br>None solve the economics.</h2>
+    <p class="gap-sub">You built the audience. You moderate the server. You create the content that keeps people coming back. And you earn nothing.</p>
+
+    <div class="compare-grid">
+      <div class="compare-card others">
+        <h3>Current alternatives</h3>
+        <ul class="compare-list">
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="8" stroke="#8A7E76" stroke-width="1.5"/><path d="M6 9h6" stroke="#8A7E76" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Privacy-focused voice chat
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="8" stroke="#8A7E76" stroke-width="1.5"/><path d="M6 9h6" stroke="#8A7E76" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Self-hostable servers
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="8" stroke="#8A7E76" stroke-width="1.5"/><path d="M6 9h6" stroke="#8A7E76" stroke-width="1.5" stroke-linecap="round"/></svg>
+            No age verification
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M5 5l8 8M13 5l-8 8" stroke="#8A7E76" stroke-width="1.5" stroke-linecap="round"/></svg>
+            Zero creator monetization
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M5 5l8 8M13 5l-8 8" stroke="#8A7E76" stroke-width="1.5" stroke-linecap="round"/></svg>
+            No reason for your community to follow you
+          </li>
+        </ul>
+      </div>
+
+      <div class="compare-card flint">
+        <h3>Flint</h3>
+        <ul class="compare-list">
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M4 9l3.5 3.5L14 5" stroke="#E8613C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Chat, Voice, DMs, all working
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M4 9l3.5 3.5L14 5" stroke="#E8613C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            No face scans, no government IDs
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M4 9l3.5 3.5L14 5" stroke="#E8613C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Built-in creator monetization via Stripe
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M4 9l3.5 3.5L14 5" stroke="#E8613C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Paid channels, subscriptions, tips — native
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 18 18" fill="none"><path d="M4 9l3.5 3.5L14 5" stroke="#E8613C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Your community pays you, not the platform
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features reveal">
+  <h2>Built for creators who build communities</h2>
+
+  <div class="feature-grid">
+    <div class="feature">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2v6m0 8v6M2 12h6m8 0h6"/><circle cx="12" cy="12" r="3"/></svg>
+      </div>
+      <h3>Creator Monetization</h3>
+      <p>Paid channels, subscriptions, and tips via Stripe Connect. Your community supports you directly — no middleman.</p>
+    </div>
+
+    <div class="feature">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <h3>Chat & Voice</h3>
+      <p>Real-time text, voice channels, DMs, threads, reactions, markdown, and file sharing. Everything you expect, nothing you don't.</p>
+    </div>
+
+    <div class="feature">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h3>Privacy by Default</h3>
+      <p>No face scans. No government ID collection. No third-party identity vendors. We don't collect what can't leak.</p>
+    </div>
+  </div>
+</section>
+
+<section class="waitlist" id="waitlist">
+  <div class="waitlist-inner">
+    <h2>Be one of the first fires</h2>
+    <p class="waitlist-sub">We're onboarding creators in small waves. Tell us about your community and we'll get you in.</p>
+
+    <form id="waitlist-form" name="waitlist" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+      <input type="hidden" name="form-name" value="waitlist">
+      <p style="display:none"><label>Don't fill this out: <input name="bot-field"></label></p>
+
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="you@example.com" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="creator-type">What kind of creator are you?</label>
+          <select id="creator-type" name="creator_type" required>
+            <option value="" disabled selected>Select one</option>
+            <option value="gaming">Gaming / Streaming</option>
+            <option value="music">Music / Audio</option>
+            <option value="art">Art / Design</option>
+            <option value="education">Education / Courses</option>
+            <option value="tech">Tech / Developer</option>
+            <option value="fitness">Fitness / Wellness</option>
+            <option value="community">Community Leader</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="community-size">Community size</label>
+          <select id="community-size" name="community_size" required>
+            <option value="" disabled selected>Select range</option>
+            <option value="building">Just starting out</option>
+            <option value="small">Under 500</option>
+            <option value="medium">500 – 5,000</option>
+            <option value="large">5,000 – 50,000</option>
+            <option value="xlarge">50,000+</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="pain-point">What's broken about your current setup?</label>
+        <textarea id="pain-point" name="pain_point" placeholder="Tell us what's frustrating about Discord, Patreon, or your current community tools..." rows="3"></textarea>
+      </div>
+
+      <button type="submit" class="form-submit" id="submit-btn">Join the waitlist</button>
+      <p class="form-note">No face scan required. Just your email and a minute of your time.</p>
+    </form>
+
+    <div class="waitlist-success" id="success-state">
+      <h3>You're in.</h3>
+      <p>We'll reach out when it's your turn. In the meantime, help other creators find the exit.</p>
+      <div class="share-buttons">
+        <a class="share-btn twitter" id="share-twitter" href="#" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          Share on X
+        </a>
+        <button class="share-btn copy" id="copy-link" onclick="copyLink()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy link
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">
+    <span class="logo-spark"></span>
+    Flint
+  </div>
+  <p class="footer-text">
+    The community platform where creators earn.<br>
+    Built with care. Shipping fast.
+  </p>
+</footer>
+
+<script>
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.15 });
+reveals.forEach(el => observer.observe(el));
+
+const form = document.getElementById('waitlist-form');
+const submitBtn = document.getElementById('submit-btn');
+const successState = document.getElementById('success-state');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Submitting...';
+
+  const formData = new FormData(form);
+  const params = new URLSearchParams(window.location.search);
+  formData.append('utm_source', params.get('utm_source') || 'direct');
+  formData.append('utm_campaign', params.get('utm_campaign') || '');
+  formData.append('utm_content', params.get('utm_content') || '');
+
+  try {
+    const res = await fetch('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(formData).toString()
+    });
+
+    if (res.ok) {
+      form.style.display = 'none';
+      successState.classList.add('show');
+
+      const shareText = encodeURIComponent(
+        "Just signed up for Flint — a community platform where creators actually earn from their communities. No face scans, no government IDs.\n\n"
+      );
+      const shareUrl = encodeURIComponent(window.location.origin + '?utm_source=twitter&utm_medium=organic&utm_campaign=conquest&utm_content=share');
+      document.getElementById('share-twitter').href = `https://x.com/intent/tweet?text=${shareText}&url=${shareUrl}`;
+    } else {
+      throw new Error('Form submission failed');
+    }
+  } catch (err) {
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Something went wrong — try again';
+    submitBtn.style.background = '#8A7E76';
+    setTimeout(() => {
+      submitBtn.textContent = 'Join the waitlist';
+      submitBtn.style.background = '';
+    }, 3000);
+  }
+});
+
+function copyLink() {
+  const url = window.location.origin + '?utm_source=share&utm_medium=organic&utm_campaign=conquest&utm_content=copy';
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = document.getElementById('copy-link');
+    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg> Copied!';
+    setTimeout(() => {
+      btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy link';
+    }, 2000);
+  });
+}
+</script>
+
+</body>
+</html>

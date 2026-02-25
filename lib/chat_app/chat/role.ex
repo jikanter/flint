@@ -4,7 +4,7 @@ defmodule ChatApp.Chat.Role do
 
   schema "roles" do
     field :name, :string
-    field :color, :string, default: "#dcddde"
+    field :color, :string, default: "#F5EDE6"
     field :permissions, :integer, default: 0
     field :position, :integer, default: 0
 

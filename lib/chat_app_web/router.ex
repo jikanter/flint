@@ -17,10 +17,22 @@ defmodule ChatAppWeb.Router do
     plug :accepts, ["json"]
   end
 
+  pipeline :stripe_webhook do
+    plug :accepts, ["json"]
+    plug ChatAppWeb.Plugs.RawBodyReader
+  end
+
   scope "/", ChatAppWeb do
     pipe_through :browser
 
     get "/", PageController, :home
+  end
+
+  # Stripe webhooks - must be outside browser pipeline (no CSRF)
+  scope "/webhooks", ChatAppWeb do
+    pipe_through :stripe_webhook
+
+    post "/stripe", StripeWebhookController, :handle
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

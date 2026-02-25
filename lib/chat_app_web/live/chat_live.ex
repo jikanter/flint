@@ -331,6 +331,12 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, socket}
   end
 
+  def handle_event("set_status", %{"status" => status}, socket)
+      when status in ["online", "idle", "dnd"] do
+    update_presence_status(socket, status)
+    {:noreply, socket}
+  end
+
   ## Pagination
 
   def handle_event("load_more", _params, socket) do
@@ -372,11 +378,9 @@ defmodule ChatAppWeb.ChatLive do
     # Consume uploaded files
     uploaded_files =
       consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
-        uploads_dir = Path.join([:code.priv_dir(:chat_app), "static", "uploads"])
-        File.mkdir_p!(uploads_dir)
-
         filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
-        dest = Path.join(uploads_dir, filename)
+        dest = Path.join(["priv/static/uploads", filename])
+        File.mkdir_p!(Path.dirname(dest))
         File.cp!(path, dest)
 
         {:ok,
@@ -1723,8 +1727,16 @@ defmodule ChatAppWeb.ChatLive do
   defp upload_error_to_string(:not_accepted), do: "File type not supported"
   defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
 
-  def highlight_mentions(content) do
-    Regex.replace(~r/@(\w+)/, content, fn match, _username ->
+  def highlight_mentions(content, members \\ []) do
+    member_map =
+      members
+      |> Enum.reduce(%{}, fn m, acc ->
+        username = m.user.username || m.user.email
+        color = if(m.role, do: m.role.color, else: "#F5EDE6")
+        Map.put(acc, String.downcase(username), %{user_id: m.user.id, color: color})
+      end)
+
+    Regex.replace(~r/@(\w+)/, content, fn match, username ->
       escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
       "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
     end)

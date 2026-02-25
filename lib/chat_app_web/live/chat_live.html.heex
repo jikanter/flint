@@ -139,6 +139,7 @@
                     <span class="flex-1 truncate">{channel.name}</span>
                     <span
                       :if={Map.get(@mention_counts, channel.id, 0) > 0}
+                      data-badge-type="mention"
                       class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
                     >
                       {Map.get(@mention_counts, channel.id, 0)}
@@ -921,7 +922,8 @@
                           ChatApp.Chat.Markdown.render_with_emojis(
                             message.content,
                             @custom_emojis
-                          )
+                          ),
+                          @members
                         )
                       )}
                     </div>
@@ -1129,23 +1131,32 @@
                 for={@message_form}
                 id="message-form"
                 phx-submit="send_message"
-                phx-hook="InsertEmoji"
+                phx-hook="RichEditor"
                 class="flex items-center bg-flint-input rounded-lg px-4"
               >
                 <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">
                   <.live_file_input upload={@uploads.attachment} class="hidden" />
                   <.icon name="hero-paper-clip" class="size-5" />
                 </label>
-                <.input
-                  field={@message_form[:content]}
-                  type="text"
-                  placeholder={"Message ##{@channel.name}"}
-                  autocomplete="off"
-                  class="!bg-transparent !border-0 !ring-0 !shadow-none flex-1 py-3 text-flint-text placeholder-flint-muted focus:!ring-0 focus:!border-0"
-                  phx-debounce="0"
-                  phx-keydown="typing"
-                  phx-throttle="2000"
-                />
+                <div
+                  id="rich-editor-container"
+                  data-rich-editor
+                  data-placeholder={"Message ##{@channel.name}"}
+                  data-members={Jason.encode!(Enum.map(@members, fn m ->
+                    %{
+                      id: m.user.username || m.user.email,
+                      user_id: m.user_id,
+                      username: m.user.username || m.user.email,
+                      avatar_url: m.user.avatar_url,
+                      role_color: (m.role && m.role.color) || "#F5EDE6",
+                      online: MapSet.member?(@online_user_ids, m.user_id)
+                    }
+                  end))}
+                  class="flex-1"
+                  phx-update="ignore"
+                >
+                </div>
+                <input type="hidden" name="message[content]" value="" />
                 <button
                   type="button"
                   phx-click="open_input_emoji_picker"
@@ -1413,7 +1424,8 @@
                         ChatApp.Chat.Markdown.render_with_emojis(
                           @thread_parent.content,
                           @custom_emojis
-                        )
+                        ),
+                        @members
                       )
                     )}
                   </div>
@@ -1447,7 +1459,8 @@
                     <div class="text-sm text-flint-text break-words message-content">
                       {raw(
                         highlight_mentions(
-                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis)
+                          ChatApp.Chat.Markdown.render_with_emojis(reply.content, @custom_emojis),
+                          @members
                         )
                       )}
                     </div>
@@ -2778,6 +2791,15 @@
       };
       document.addEventListener("visibilitychange", this._visChange);
 
+      // Listen for tray status changes from desktop bridge
+      this._trayStatusHandler = (e) => {
+        const status = e.detail && e.detail.status;
+        if (status) {
+          this.pushEvent("set_status", { status });
+        }
+      };
+      window.addEventListener("phx:tray-status", this._trayStatusHandler);
+
       resetTimer();
     },
 
@@ -2787,6 +2809,7 @@
         document.removeEventListener(evt, fn);
       }
       document.removeEventListener("visibilitychange", this._visChange);
+      window.removeEventListener("phx:tray-status", this._trayStatusHandler);
     }
   };
 

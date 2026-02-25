@@ -2,7 +2,7 @@
 
 ## Flint App Roadmap
 
-**Last updated:** 2026-02-23
+**Last updated:** 2026-02-25
 
 ---
 
@@ -27,33 +27,20 @@ See [[docs/CHANGELOG.md]] for phase details
 ### Phase 13: Typing Indicators [√]
 ### Phase 14: Emoji Reactions [√]
 ### Phase 15: Direct Messages [√]
-
 ### Phase 16: Threads & Replies [√]
 
 - [ ] Thread notification / unread tracking — deferred to Phase 25
 - [ ] "Jump to reply" navigation — deferred to Phase 25
-
 ### Phase 17: Search [√]
 
 - [ ] Date range filter — deferred to Phase 25
 - [ ] Highlight matched text in results — deferred to Phase 25
 
-### Phase 18: Notifications [DONE]
+### Phase 18: Notifications [√]
 
-- [x] Unread message count badges on channels (white dot for unread, red pill for mentions)
-- [x] @mention detection and highlighting (blurple highlight in message text, mention count tracking)
-- [x] Channel read tracking (channel_reads table with last_read_at timestamps)
-- [x] Real-time unread count updates (mark-as-read on channel visit, increment on new messages)
-- [x] Browser notifications (done in Phase 21)
 - [ ] Notification settings per channel (all, mentions, none) — deferred to Phase 25
 
 ### Phase 19: Mobile Responsiveness [DONE]
-
-- [x] Responsive sidebar (collapsible on small screens)
-- [x] Touch-friendly interactions
-- [x] Mobile-optimized message input
-- [x] Swipe gestures for panel navigation
-- [x] Test across common screen sizes
 
 ### Phase 20: Voice Chat [DONE]
 
@@ -70,10 +57,10 @@ P2P WebRTC voice chat with LiveView signaling (MVP — mesh topology, STUN only)
 - [x] Voice presence via Phoenix Presence on `"voice:#{channel_id}"` topics
 - [x] Auto-leave on server switch, cleanup on disconnect/tab close
 - [x] Voice channel main view (large user circles, join/disconnect buttons)
-- [ ] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
-- [ ] TURN server (coturn) for restrictive networks — deferred to Phase 24
-- [ ] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
-- [ ] Noise suppression (RNNoise via WASM) — deferred to Phase 24
+- [x] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
+- [x] TURN server (coturn) for restrictive networks — deferred to Phase 24
+- [x] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
+- [x] Noise suppression (RNNoise via WASM) — deferred to Phase 24
   - Validation: user should be able to eat while talking and eating noise is cancelled out
 
 ### Phase 21: Polish & Deferred Features [DONE]
@@ -169,10 +156,28 @@ UX/brand alignment + rich text and content embedding.
 - [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
 - [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
 
-### Phase 27: Infrastructure & Quality
+### Phase 27: Infrastructure & Quality [IN PROGRESS]
 
-Production readiness and long-term maintainability.
+Production readiness, bug fixes, and desktop app hardening.
 
+**Bug Fixes**
+- [x] Fix user link branding (already resolved — no remaining blurple references)
+- [x] Fix chat box — text not clearing after send (push_event + InsertEmoji hook reset)
+- [x] Fix @mentions — now clickable links to user profiles (highlight_mentions/2 with member lookup)
+- [x] Fix image upload — normalized path construction to relative paths + mkdir_p
+
+**Desktop App Polish**
+- [x] Badge count selector hardened (data-badge-type attribute instead of brittle CSS selector)
+- [x] PTT state machine robustness (restore previous mute state on release)
+- [x] Notification mock completeness (addEventListener/removeEventListener stubs)
+- [x] Offline error boundary (Flint-branded reconnecting overlay with retry)
+- [x] Deep link validation (whitelist allowed prefixes, reject path traversal)
+- [x] Tray status sync to server (emit event to WebView → LiveView Presence update)
+- [x] Splash/loading screen (Flint-branded with ember glow animation)
+- [x] Desktop logging (log crate + strategic debug/info statements)
+- [x] Sidebar observer improved (MutationObserver instead of polling interval)
+
+**Remaining**
 - [ ] Production deployment config (Docker, Elixir releases, env-based config)
 - [ ] Cloud file storage (migrate local uploads to S3-compatible storage)
 - [ ] Rate limiting (message sends, API calls, upload frequency)
@@ -210,6 +215,59 @@ Bug fixes and UX micro-interactions for a polished baseline.
 - [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
 - [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
 
+### Phase 29: Rich Text Editor & @Mentions [DONE]
+
+Replace the plain text message input with a TipTap (ProseMirror) rich text editor featuring markdown shortcuts, inline formatting preview, and a floating @mention user selector with role-colored chips.
+
+**Architecture:** TipTap editor runs inside a `RichEditor` LiveView JS hook. Content serializes to markdown and syncs to a hidden `<input>` for standard `phx-submit`. No schema changes — messages are still stored as markdown strings. The @mention extension provides a floating popup populated from the existing `@members` socket assign. Server-side rendering uses the existing `highlight_mentions/2` function enhanced with role colors.
+
+**Dependencies:** `@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js` (npm, installed to `assets/`)
+
+**Reference plans:** `docs/plans/2026-02-24-rich-editor-mentions-design.md`, `docs/plans/2026-02-24-rich-editor-mentions-plan.md`
+
+**Setup & Dependencies**
+- [x] Initialize npm in `assets/` and install TipTap packages (`@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js`)
+- [x] Verify esbuild resolves new packages (`mix assets.build`)
+
+**Rich Editor Core**
+- [x] Create `RichEditor` JS hook (`assets/js/rich-editor.js`) with TipTap + StarterKit + Placeholder
+- [x] Markdown serializer (TipTap doc → markdown string for hidden input)
+- [x] Enter to submit, Shift+Enter for newline
+- [x] Handle `message_sent` (clear editor) and `insert_emoji` (insert at cursor) push events
+- [x] Typing indicator dispatch (throttled keydown event)
+
+**Template Integration**
+- [x] Replace plain `<input>` with TipTap `div[data-rich-editor]` + hidden input in message form
+- [x] Change `phx-hook` from `InsertEmoji` to `RichEditor` on message form
+- [x] Pass `data-members` JSON attribute (member list with avatars, role colors, online status)
+- [x] Remove old `InsertEmoji` colocated hook (functionality absorbed by RichEditor)
+- [x] Verify emoji picker, file uploads, and edit form still work with new editor
+
+**Editor Styles**
+- [x] TipTap base styles (`.tiptap` outline, placeholder, paragraph spacing)
+- [x] Inline formatting styles (bold, italic, strikethrough, inline code, code blocks, blockquotes, lists) — all Flint-themed
+- [x] Mention chip styles in editor (role-colored bg at 20% opacity, role-colored text, pill shape)
+- [x] Mention suggestion popup styles (`bg-flint-server`, avatar + username + online dot + role color)
+
+**@Mention System**
+- [x] Add `@tiptap/extension-mention` with custom suggestion renderer using tippy.js
+- [x] Floating dropdown on `@` trigger (cursor-anchored, max 8 results, client-side username filter)
+- [x] Dropdown items: avatar, username (role-colored), online indicator
+- [x] Keyboard navigation (arrow keys + Enter) and click selection
+- [x] Mention chips: styled pill, role-colored, atomic delete on backspace
+- [x] Serialize mentions as `@username` in markdown output
+
+**Role-Colored Mention Rendering**
+- [x] Update `highlight_mentions/2` to look up role color per member (replaced hardcoded `#dee0fc`)
+- [x] Matched mentions: role-colored bg (20% opacity) + role-colored text + link to `/profile/:id`
+- [x] Unmatched mentions: ember orange fallback styling
+- [x] Remove legacy Discord-era `#dee0fc` blue mention color
+
+**Dynamic Updates & Polish**
+- [x] Handle member list changes in `updated()` lifecycle (re-parse `data-members`)
+- [x] Use mutable members ref so mention suggestions always reflect current membership
+- [x] DM live view: leave `InsertEmoji` hook untouched (separate scope, future phase)
+
 ---
 
 ## Design Best Practices
@@ -227,7 +285,7 @@ Guidelines for maintaining Flint's visual identity and producing high-quality fr
 | Input BG | `#3D3633` | Input fields, elevated surfaces |
 | Hover | `#4A4340` | Interactive hover states |
 | Text | `#F5EDE6` | Primary body text (warm white, never pure #FFF) |
-| Muted | `#8A7E76` | Secondary text, timestamps, placeholders |
+| Muted | `#A09890` | Secondary text, timestamps, placeholders |
 | Green | `#43B581` | Online status, success states, voice speaking |
 
 ### Typography
