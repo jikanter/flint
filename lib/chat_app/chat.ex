@@ -176,6 +176,10 @@ defmodule ChatApp.Chat do
     |> Repo.all()
   end
 
+  @spec update_membership_role(
+          %ChatApp.Chat.Membership{optional(atom()) => any()},
+          %ChatApp.Chat.Role{optional(any()) => any()}
+        ) :: any()
   def update_membership_role(%Membership{} = membership, %Role{} = role) do
     membership
     |> Ecto.Changeset.change(%{role_id: role.id})
