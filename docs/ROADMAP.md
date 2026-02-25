@@ -74,7 +74,6 @@ See [[docs/CHANGELOG.md]] for phase details
 
 ### Phase 23: Desktop App (Tauri v2 Wrapper) [√]
 
-<<<<<<< HEAD
 Quick wins and medium-lift deferred items.
 
 - [x] Idle detection (auto-idle after 5 min inactivity, yellow dot, Presence.update)
@@ -136,9 +135,6 @@ Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Room/Peer GenServ
 - [x] VAD sensitivity slider
 - [x] ICE restart & reconnection
 - [x] Per-channel bitrate configuration
-=======
-### Phase 24: Voice & Video Upgrades [√]
->>>>>>> 5db5e05 (roadmap update)
 
 ### Phase 25A: Quick Wins & Polish
 
