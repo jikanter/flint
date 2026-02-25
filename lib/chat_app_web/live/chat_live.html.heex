@@ -1637,6 +1637,7 @@
         <.form for={@settings_server_form} phx-submit="update_server" class="flex gap-2">
           <.input
             field={@settings_server_form[:name]}
+            id="settings_server_name"
             type="text"
             class="!bg-flint-input !border-flint-input !text-flint-text flex-1"
             phx-debounce="0"
