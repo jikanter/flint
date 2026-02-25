@@ -501,10 +501,17 @@ defmodule ChatAppWeb.CoreComponents do
           </button>
           <button
             type="button"
-            phx-click={if @confirm_event, do: hide("##{@id}") |> JS.push(@confirm_event, value: @confirm_params), else: hide("##{@id}")}
+            phx-click={
+              if @confirm_event,
+                do: hide("##{@id}") |> JS.push(@confirm_event, value: @confirm_params),
+                else: hide("##{@id}")
+            }
             class={[
               "px-4 py-2 text-sm rounded-lg text-white transition-colors cursor-pointer",
-              if(@danger, do: "bg-red-500 hover:bg-red-600", else: "bg-flint-ember hover:brightness-110")
+              if(@danger,
+                do: "bg-red-500 hover:bg-red-600",
+                else: "bg-flint-ember hover:brightness-110"
+              )
             ]}
           >
             {@confirm_text}

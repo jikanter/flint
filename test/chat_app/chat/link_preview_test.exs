@@ -57,7 +57,9 @@ defmodule ChatApp.Chat.LinkPreviewTest do
         image_url: "https://example.com/og.png"
       }
 
-      assert {:ok, preview} = Chat.create_link_preview(message.id, "https://example.com", metadata)
+      assert {:ok, preview} =
+               Chat.create_link_preview(message.id, "https://example.com", metadata)
+
       assert preview.url == "https://example.com"
       assert preview.title == "Example"
       assert preview.description == "A page"
@@ -76,14 +78,20 @@ defmodule ChatApp.Chat.LinkPreviewTest do
       metadata = %{title: "First"}
 
       assert {:ok, _} = Chat.create_link_preview(message.id, "https://dup.com", metadata)
-      assert {:ok, _} = Chat.create_link_preview(message.id, "https://dup.com", %{title: "Second"})
+
+      assert {:ok, _} =
+               Chat.create_link_preview(message.id, "https://dup.com", %{title: "Second"})
 
       previews = Chat.get_link_previews(message.id)
       dup_previews = Enum.filter(previews, &(&1.url == "https://dup.com"))
       assert length(dup_previews) == 1
     end
 
-    test "same url on different messages is allowed", %{message: message, channel: channel, user: user} do
+    test "same url on different messages is allowed", %{
+      message: message,
+      channel: channel,
+      user: user
+    } do
       message2 = message_fixture(channel, user, %{"content" => "another message"})
 
       assert {:ok, _} = Chat.create_link_preview(message.id, "https://shared.com", %{})
