@@ -422,7 +422,8 @@ defmodule ChatAppWeb.ChatLive do
         {:noreply,
          socket
          |> assign(:replying_to, nil)
-         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))}
+         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
+         |> push_event("clear_input", %{})}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :message_form, to_form(changeset))}
@@ -1725,7 +1726,7 @@ defmodule ChatAppWeb.ChatLive do
   def highlight_mentions(content) do
     Regex.replace(~r/@(\w+)/, content, fn match, _username ->
       escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-      "<span class=\"rounded bg-flint-ember/30 text-[#dee0fc] px-0.5\">#{escaped}</span>"
+      "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
     end)
     |> Phoenix.HTML.raw()
   end

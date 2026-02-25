@@ -78,7 +78,7 @@ defmodule ChatApp.Voice.Peer do
     {:ok, pc} =
       PeerConnection.start_link(
         ice_servers: ice_servers,
-        ice_port_range: 50_000..60_000
+        ice_port_range: ice_port_range()
       )
 
     state = %__MODULE__{
@@ -248,6 +248,12 @@ defmodule ChatApp.Voice.Peer do
       :video ->
         if :video_camera in existing_kinds, do: :video_screen, else: :video_camera
     end
+  end
+
+  defp ice_port_range do
+    min = System.get_env("ICE_PORT_MIN", "50000") |> String.to_integer()
+    max = System.get_env("ICE_PORT_MAX", "60000") |> String.to_integer()
+    min..max
   end
 
   defp process_pending_ops(%{pending_ops: []} = state), do: state

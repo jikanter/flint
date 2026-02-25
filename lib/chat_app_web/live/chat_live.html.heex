@@ -2138,6 +2138,14 @@
           input.dispatchEvent(new Event("input", { bubbles: true }));
         }
       });
+
+      this.handleEvent("clear_input", () => {
+        const input = this.el.querySelector("input[name='message[content]']");
+        if (input) {
+          input.value = "";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      });
     }
   };
 

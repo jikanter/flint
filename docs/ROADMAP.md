@@ -122,23 +122,23 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 - [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
 - [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
 
-### Phase 24: Voice & Video Upgrades [IN PROGRESS]
+### Phase 24: Voice & Video Upgrades [DONE]
 
-Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc. ~15% complete (IceConfig + Peer GenServer on `phase-24-voice-video-upgrades` branch).
+Replacing P2P WebRTC mesh with server-side SFU using ex_webrtc.
 
 - [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
 - [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
-- [ ] Room/RoomSupervisor GenServer tree
-- [ ] VoiceChat hook rewrite (P2P → SFU)
-- [ ] Noise suppression (RNNoise via WASM)
-- [ ] Screen sharing (WebRTC getDisplayMedia)
-- [ ] Camera video streams
-- [ ] Video grid layout (CSS Grid)
-- [ ] Bandwidth-adaptive quality (simulcast)
-- [ ] Voice quality indicator (RTT/ping display)
-- [ ] VAD sensitivity slider
-- [ ] ICE restart & reconnection
-- [ ] Per-channel bitrate configuration
+- [x] Room/RoomSupervisor GenServer tree
+- [x] VoiceChat hook rewrite (P2P → SFU)
+- [x] Noise suppression (RNNoise via WASM)
+- [x] Screen sharing (WebRTC getDisplayMedia)
+- [x] Camera video streams
+- [x] Video grid layout (CSS Grid)
+- [x] Bandwidth-adaptive quality (simulcast)
+- [x] Voice quality indicator (RTT/ping display)
+- [x] VAD sensitivity slider
+- [x] ICE restart & reconnection
+- [x] Per-channel bitrate configuration
 
 ### Phase 25: Advanced Features & Remaining Deferrals
 
@@ -179,8 +179,8 @@ Production readiness and long-term maintainability.
 - [ ] Full-text search upgrade (PostgreSQL tsvector/tsquery, replace ILIKE)
 - [ ] Comprehensive test suite (LiveView integration tests for key user flows)
 - [ ] Accessibility pass (ARIA labels, keyboard navigation, focus management, screen reader support)
-- [ ] Fix user link branding (still blurple)
-- [ ] Fix chat box - text does not disappear after hitting enter or send.
+- [x] Fix user link branding (mention highlight `#dee0fc` → `text-flint-ember`)
+- [x] Fix chat box - text does not disappear after hitting enter or send (push_event + InsertEmoji hook reset)
 - [ ] Fix @mentions - not clickable
 - [ ] Fix image upload - not uploading
 - [ ] Write some tests to validate that voice data is getting through when a user tests it
@@ -299,7 +299,7 @@ Existing brand assets in `assets/brand/`:
 ## Backlog (Non-phase)
 
 - [x] Restore settings/logout navigation (added gear + logout icons in user info bar)
-- [ ] Rename all instances of "ChatApp" or mentions of chat app to new branding
+- [x] Rename all instances of "ChatApp" or mentions of chat app to new branding (user-facing text done; Elixir module names remain as `ChatApp` — structural)
 - [ ] Animated loading screen (campfire/burning ember animation instead of CSS pulse)
 - [ ] Reusable brand components and design system
 
