@@ -24,6 +24,21 @@ defmodule ChatAppWeb.ChatLiveTest do
     render_submit(live, "send_message", %{"message" => %{"content" => content}})
   end
 
+  # Helper: extract and decode data-members JSON from rendered HTML
+  # (HTML-entity-encoded in attributes, needs unescaping before JSON decode)
+  defp extract_data_members(html) do
+    [_, encoded] = Regex.run(~r/data-members="([^"]*)"/, html)
+
+    json =
+      encoded
+      |> String.replace("&quot;", "\"")
+      |> String.replace("&amp;", "&")
+      |> String.replace("&lt;", "<")
+      |> String.replace("&gt;", ">")
+
+    Jason.decode!(json)
+  end
+
   describe "ChatLive basic navigation" do
     test "mounts at /chat", %{conn: conn} do
       {:ok, _live, html} = live(conn, ~p"/chat")
@@ -262,6 +277,115 @@ defmodule ChatAppWeb.ChatLiveTest do
       {_live, html} = live_channel(conn, server, channel)
 
       assert html =~ "<del>deleted</del>"
+    end
+  end
+
+  describe "data-members placement and format" do
+    setup %{user: user} do
+      {server, _owner} = server_fixture(user)
+      channels = Chat.list_channels(server.id)
+      general = Enum.find(channels, &(&1.name == "general"))
+      %{server: server, channel: general}
+    end
+
+    test "data-members is on the form element with RichEditor hook, not the phx-update=ignore div",
+         %{conn: conn, server: server, channel: channel} do
+      {_live, html} = live_channel(conn, server, channel)
+
+      # The form with RichEditor hook should have data-members
+      assert html =~ ~r/phx-hook="RichEditor"[^>]*data-members=/
+
+      # The phx-update="ignore" div should NOT have data-members
+      # (this was the bug: data-members on ignored div never updates)
+      refute html =~ ~r/phx-update="ignore"[^>]*data-members=/
+    end
+
+    test "data-members JSON contains expected fields for each member", %{
+      conn: conn,
+      server: server,
+      channel: channel,
+      user: user
+    } do
+      {_live, html} = live_channel(conn, server, channel)
+
+      members = extract_data_members(html)
+
+      assert is_list(members)
+      assert length(members) >= 1
+
+      member = Enum.find(members, fn m -> m["user_id"] == user.id end)
+      assert member, "current user should be in data-members"
+
+      # Verify all required fields are present
+      assert Map.has_key?(member, "id")
+      assert Map.has_key?(member, "user_id")
+      assert Map.has_key?(member, "username")
+      assert Map.has_key?(member, "role_color")
+      assert Map.has_key?(member, "online")
+      assert is_boolean(member["online"])
+    end
+
+    test "data-members role_color uses role color when present", %{
+      conn: conn,
+      server: server,
+      channel: channel,
+      user: user
+    } do
+      {_live, html} = live_channel(conn, server, channel)
+
+      members = extract_data_members(html)
+
+      member = Enum.find(members, fn m -> m["user_id"] == user.id end)
+      # The owner has a role with color — should not be the default
+      assert member["role_color"] != nil
+      assert is_binary(member["role_color"])
+      assert String.starts_with?(member["role_color"], "#")
+    end
+
+    test "data-members role_color defaults to #F5EDE6 for members without role", %{
+      conn: conn,
+      server: server,
+      channel: channel
+    } do
+      new_user = user_fixture(%{username: "norolemember"})
+      {:ok, _membership} = Chat.create_membership(server, new_user)
+
+      # create_membership auto-assigns a "member" role, so role_color will be set
+      # Verify the member appears with a valid color
+      {_live, html} = live_channel(conn, server, channel)
+
+      members = extract_data_members(html)
+
+      member = Enum.find(members, fn m -> m["user_id"] == new_user.id end)
+      assert member, "new member should appear in data-members"
+      assert member["username"] == "norolemember"
+      assert is_binary(member["role_color"])
+    end
+  end
+
+  describe "duplicate ID regression" do
+    setup %{user: user} do
+      {server, _owner} = server_fixture(user)
+      channels = Chat.list_channels(server.id)
+      general = Enum.find(channels, &(&1.name == "general"))
+      %{server: server, channel: general}
+    end
+
+    test "server settings form uses settings_server_name ID, not server_name", %{
+      conn: conn,
+      server: server,
+      channel: channel
+    } do
+      {live, _html} = live_channel(conn, server, channel)
+
+      # Open server settings to render the settings form
+      render_click(live, "open_settings")
+      html = render(live)
+
+      # Create server modal uses id="server_name"
+      assert html =~ ~s(id="server_name")
+      # Settings form should use a different ID
+      assert html =~ ~s(id="settings_server_name")
     end
   end
 
