@@ -224,6 +224,59 @@ Bug fixes and UX micro-interactions for a polished baseline.
 - [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
 - [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
 
+
+### Phase 29: Rich Text Editor & @Mentions
+
+Replace the plain text message input with a TipTap (ProseMirror) rich text editor featuring markdown shortcuts, inline formatting preview, and a floating @mention user selector with role-colored chips.
+
+**Architecture:** TipTap editor runs inside a `RichEditor` LiveView JS hook. Content serializes to markdown and syncs to a hidden `<input>` for standard `phx-submit`. No schema changes — messages are still stored as markdown strings. The @mention extension provides a floating popup populated from the existing `@members` socket assign. Server-side rendering uses the existing `highlight_mentions/2` function enhanced with role colors.
+
++**Dependencies:** `@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js` (npm, installed to `assets/`)
+**Reference plans:** `docs/plans/2026-02-24-rich-editor-mentions-design.md`, `docs/plans/2026-02-24-rich-editor-men
+tions-plan.md`
+**Setup & Dependencies**
+  [ ] Initialize npm in `assets/` and install TipTap packages (`@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js`)
+  [ ] Verify esbuild resolves new packages (`mix assets.build`)
+**Rich Editor Core**
+  [ ] Create `RichEditor` JS hook (`assets/js/rich-editor.js`) with TipTap + StarterKit + Placeholder
+  [ ] Markdown serializer (TipTap doc → markdown string for hidden input)
+  [ ] Enter to submit, Shift+Enter for newline
+  [ ] Handle `message_sent` (clear editor) and `insert_emoji` (insert at cursor) push events
+  [ ] Typing indicator dispatch (throttled keydown event)
+
+**Template Integration**
+[ ] Replace plain `<input>` with TipTap `div[data-rich-editor]` + hidden input in message form
+[ ] Change `phx-hook` from `InsertEmoji` to `RichEditor` on message form
+[ ] Pass `data-members` JSON attribute (member list with avatars, role colors, online status)
+[ ] Remove old `InsertEmoji` colocated hook (functionality absorbed by RichEditor)
+[ ] Verify emoji picker, file uploads, and edit form still work with new editor
+
+**Editor Styles**
+[ ] TipTap base styles (`.tiptap` outline, placeholder, paragraph spacing)
+[ ] Inline formatting styles (bold, italic, strikethrough, inline code, code blocks, blockquotes, lists) — all Flint-themed
+[ ] Mention chip styles in editor (role-colored bg at 20% opacity, role-colored text, pill shape)
+[ ] Mention suggestion popup styles (`bg-flint-server`, avatar + username + online dot + role color)
+
+**@Mention System**
+[ ] Add `@tiptap/extension-mention` with custom suggestion renderer using tippy.js
+      250 +- [ ] Floating dropdown on `@` trigger (cursor-anchored, max 8 results, client-side username filter)
+      251 +- [ ] Dropdown items: avatar, username (role-colored), online indicator
+      252 +- [ ] Keyboard navigation (arrow keys + Enter) and click selection
+      253 +- [ ] Mention chips: styled pill, role-colored, atomic delete on backspace
+      254 +- [ ] Serialize mentions as `@username` in markdown output
+      255 +
+      256 +**Role-Colored Mention Rendering**
+      257 +- [ ] Update `highlight_mentions/2` to look up role color per member (currently uses hardcoded `#dee0fc`)
+      258 +- [ ] Matched mentions: role-colored bg (20% opacity) + role-colored text + link to `/profile/:id`
+      259 +- [ ] Unmatched mentions: ember orange fallback styling
+      260 +- [ ] Remove legacy Discord-era `#dee0fc` blue mention color
+      261 +
+      262 +**Dynamic Updates & Polish**
+      263 +- [ ] Handle member list changes in `updated()` lifecycle (re-parse `data-members`)
+      264 +- [ ] Use mutable members ref so mention suggestions always reflect current membership
+      265 +- [ ] DM live view: leave `InsertEmoji` hook untouched (separate scope, future phase)
+      266 +
+      267  ---
 ---
 
 ## Design Best Practices
