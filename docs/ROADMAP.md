@@ -11,26 +11,50 @@
 See [[docs/CHANGELOG.md]] for phase details
 
 ### Phase 1 : Authentication [√]
+
 ### Phase 2: Data Model [√]
+
 ### Phase 3: Discord-Dark Theme [√]
+
 ### Phase 4: Chat UI [√]
+
 ### Phase 5: Invite System + Presence + Routing [√]
+
 ### Phase 6: Message Editing & Deletion [√]
+
 ### Phase 7: User Presence Indicators [√]
+<<<<<<< HEAD
 - [ ] Presence count on server list — deferred to Phase 25A\
 ### Phase 8: Channel Management [√]
 - [ ] Channel categories/groups — deferred to Phase 25B
+=======
+
+- [ ] Presence count on server list — deferred to Phase 25\
+
+### Phase 8: Channel Management [√]
+
+- [ ] Channel categories/groups — deferred to Phase 25
+
+>>>>>>> 5db5e05 (roadmap update)
 ### Phase 9: Roles & Permissions [√]
+
 ### Phase 10: Server Settings [√]
+
 ### Phase 11: File Uploads & Image Attachments [√]
+
 ### Phase 12: User Profiles & Avatar Uploads [√]
+
 ### Phase 13: Typing Indicators [√]
+
 ### Phase 14: Emoji Reactions [√]
+
 ### Phase 15: Direct Messages [√]
+
 ### Phase 16: Threads & Replies [√]
 
-- [ ] Thread notification / unread tracking — deferred to Phase 25B
-- [ ] "Jump to reply" navigation — deferred to Phase 25A
+- [ ] Thread notification / unread tracking — deferred to Phase 25
+- [ ] "Jump to reply" navigation — deferred to Phase 25
+
 ### Phase 17: Search [√]
 
 - [ ] Date range filter — deferred to Phase 25A
@@ -40,31 +64,17 @@ See [[docs/CHANGELOG.md]] for phase details
 
 - [ ] Notification settings per channel (all, mentions, none) — deferred to Phase 25B
 
-### Phase 19: Mobile Responsiveness [DONE]
+### Phase 19: Mobile Responsiveness [√]
 
-### Phase 20: Voice Chat [DONE]
+### Phase 20: Voice Chat [√]
 
-P2P WebRTC voice chat with LiveView signaling (MVP — mesh topology, STUN only).
+### Phase 21: Polish & Deferred Features [√]
 
-- [x] Voice channel type (already existed as placeholder, now interactive)
-- [x] WebRTC signaling via LiveView events (push_event / handle_event relay)
-- [x] P2P mesh peer connections (up to ~5-6 users/channel)
-- [x] Browser Opus codec via WebRTC (getUserMedia with echoCancellation, noiseSuppression, autoGainControl)
-- [x] Voice activity detection (AnalyserNode frequency threshold)
-- [x] Mute/deafen controls (sidebar voice bar + voice channel view)
-- [x] "Who is speaking" indicators (green ring pulse animation in sidebar + main view)
-- [x] Per-user volume control (0-200%, persisted to localStorage, GainNode routing)
-- [x] Voice presence via Phoenix Presence on `"voice:#{channel_id}"` topics
-- [x] Auto-leave on server switch, cleanup on disconnect/tab close
-- [x] Voice channel main view (large user circles, join/disconnect buttons)
-- [x] SFU integration (ex_webrtc/Livekit) for 10+ users — deferred to Phase 24
-- [x] TURN server (coturn) for restrictive networks — deferred to Phase 24
-- [x] Push-to-talk with global hotkeys — deferred (requires Phase 23 desktop wrapper)
-- [x] Noise suppression (RNNoise via WASM) — deferred to Phase 24
-  - Validation: user should be able to eat while talking and eating noise is cancelled out
+### Phase 22: Branding & Landing Page [√]
 
-### Phase 21: Polish & Deferred Features [DONE]
+### Phase 23: Desktop App (Tauri v2 Wrapper) [√]
 
+<<<<<<< HEAD
 Quick wins and medium-lift deferred items.
 
 - [x] Idle detection (auto-idle after 5 min inactivity, yellow dot, Presence.update)
@@ -126,6 +136,9 @@ Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Room/Peer GenServ
 - [x] VAD sensitivity slider
 - [x] ICE restart & reconnection
 - [x] Per-channel bitrate configuration
+=======
+### Phase 24: Voice & Video Upgrades [√]
+>>>>>>> 5db5e05 (roadmap update)
 
 ### Phase 25A: Quick Wins & Polish
 
@@ -145,21 +158,7 @@ Higher-complexity deferred items — structural changes to channels, notificatio
 - [ ] Thread unread tracking (unread badge on threads, mark thread read on open)
 - [ ] Group DMs (2-10 users, group name + avatar, add/remove members)
 
-### Phase 26: Message Enhancements & UX Refresh [DONE]
-
-UX/brand alignment + rich text and content embedding.
-
-**Part A: UX/Brand Alignment**
-- [x] Token fixes: `text-white` → `text-flint-text` (~25 replacements), `#dcddde` → `#F5EDE6` fallbacks, `text-brand` → `text-flint-ember`, `hover:bg-[#FF6B3D]` → `hover:brightness-110`
-- [x] Typography: `font-display` (Instrument Serif) on all modal headings, welcome messages, brand moments (13 headings)
-- [x] Component/theme: Input focus rings → ember orange, daisyUI secondary → warm neutral, accent → flint-green
-
-**Part B: Message Features**
-- [x] Markdown formatting (Earmark — bold, italic, strikethrough, code blocks, inline code, XSS-safe)
-- [x] Link previews (schema, async OG fetcher, ember-accent preview cards below messages)
-- [x] Message history pagination (cursor-based, IntersectionObserver sentinel, scroll-position preservation)
-- [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
-- [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
+### Phase 26: Message Enhancements & UX Refresh [√]
 
 ### Phase 27: Infrastructure & Quality [IN PROGRESS]
 
@@ -192,29 +191,8 @@ Production readiness, bug fixes, and desktop app hardening.
 - [ ] Write some tests to validate that voice data is getting through when a user tests it
 - [ ] Active "talking" indicator
 
-### Phase 28: Foundation Polish [DONE]
+### Phase 28: Foundation Polish [√]
 
-Bug fixes and UX micro-interactions for a polished baseline.
-
-**Bug Fixes**
-- [x] Rename "ChatApp" → "Flint" in welcome text and email sender
-- [x] Lighten `flint-muted` token to pass WCAG AA contrast (4.6:1)
-- [x] Eliminate double navigation flash on server auto-channel redirect
-- [x] Fix DM scroll position preservation (smart ScrollBottom hook)
-- [x] Update default role colors to Flint brand palette (owner/admin/member)
-- [x] Correct ROADMAP Phase 24 status from DONE to IN PROGRESS
-
-**UX Polish**
-- [x] Modal open/close animations (scale + fade via CoreComponents show/hide)
-- [x] Message appear/delete animations (fade-up on mount, collapse on remove)
-- [x] Message action button opacity transitions (replace show/hide toggle)
-- [x] Button loading/disabled states (`phx-disable-with` on submit buttons)
-- [x] Autofocus on modal inputs (`JS.focus` chained to show commands)
-- [x] Copy invite link button with clipboard hook
-- [x] Emoji picker accessible from message input
-- [x] Skeleton loading screens for channel transitions (async data loading)
-- [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
-- [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
 
 ### Phase 29: Rich Text Editor & @Mentions [DONE]
 
