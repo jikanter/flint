@@ -1194,16 +1194,20 @@
                   id="message-form"
                   phx-submit="send_message"
                   phx-hook="RichEditor"
-                  data-members={Jason.encode!(Enum.map(@members, fn m ->
-                    %{
-                      id: m.user.username || m.user.email,
-                      user_id: m.user_id,
-                      username: m.user.username || m.user.email,
-                      avatar_url: m.user.avatar_url,
-                      role_color: (m.role && m.role.color) || "#F5EDE6",
-                      online: MapSet.member?(@online_user_ids, m.user_id)
-                    }
-                  end))}
+                  data-members={
+                    Jason.encode!(
+                      Enum.map(@members, fn m ->
+                        %{
+                          id: m.user.username || m.user.email,
+                          user_id: m.user_id,
+                          username: m.user.username || m.user.email,
+                          avatar_url: m.user.avatar_url,
+                          role_color: (m.role && m.role.color) || "#F5EDE6",
+                          online: MapSet.member?(@online_user_ids, m.user_id)
+                        }
+                      end)
+                    )
+                  }
                   class="flex items-center bg-flint-input rounded-lg px-4"
                 >
                   <label class="cursor-pointer text-flint-muted hover:text-flint-text mr-2">

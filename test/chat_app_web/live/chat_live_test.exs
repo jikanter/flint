@@ -135,7 +135,10 @@ defmodule ChatAppWeb.ChatLiveTest do
       send_message(live, "Persisted message")
 
       messages = Chat.list_messages(channel.id)
-      assert Enum.any?(messages, fn m -> m.content == "Persisted message" && m.user_id == user.id end)
+
+      assert Enum.any?(messages, fn m ->
+               m.content == "Persisted message" && m.user_id == user.id
+             end)
     end
 
     test "sends message with markdown bold", %{conn: conn, server: server, channel: channel} do
