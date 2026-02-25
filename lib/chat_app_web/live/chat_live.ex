@@ -1732,7 +1732,8 @@ defmodule ChatAppWeb.ChatLive do
       members
       |> Enum.reduce(%{}, fn m, acc ->
         username = m.user.username || m.user.email
-        Map.put(acc, String.downcase(username), m.user.id)
+        color = if(m.role, do: m.role.color, else: "#F5EDE6")
+        Map.put(acc, String.downcase(username), %{user_id: m.user.id, color: color})
       end)
 
     Regex.replace(~r/@(\w+)/, content, fn match, username ->
@@ -1740,10 +1741,10 @@ defmodule ChatAppWeb.ChatLive do
 
       case Map.get(member_map, String.downcase(username)) do
         nil ->
-          "<span class=\"rounded bg-flint-ember/30 text-[#dee0fc] px-0.5\">#{escaped}</span>"
+          "<span class=\"rounded px-0.5\" style=\"background-color: #E8613C30; color: #E8613C\">#{escaped}</span>"
 
-        user_id ->
-          "<a href=\"/profile/#{user_id}\" data-phx-link=\"redirect\" data-phx-link-state=\"push\" class=\"rounded bg-flint-ember/30 text-[#dee0fc] px-0.5 hover:underline cursor-pointer\">#{escaped}</a>"
+        %{user_id: user_id, color: color} ->
+          "<a href=\"/profile/#{user_id}\" data-phx-link=\"redirect\" data-phx-link-state=\"push\" class=\"rounded px-0.5 hover:underline cursor-pointer\" style=\"background-color: #{color}20; color: #{color}\">#{escaped}</a>"
       end
     end)
     |> Phoenix.HTML.raw()
