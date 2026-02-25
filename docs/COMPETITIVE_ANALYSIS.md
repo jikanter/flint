@@ -1,3 +1,21 @@
+# Report Agent team
+  ┌─────┬───────────────────────────────┬──────────────────────────────────────────────────────────────┬─────────┐
+  │  #  │          Agent Role           │                            Focus                             │ Status  │
+  ├─────┼───────────────────────────────┼──────────────────────────────────────────────────────────────┼─────────┤
+  │ 1   │ UX Designer                   │ Onboarding, navigation, accessibility, search, themes        │ Done    │
+  ├─────┼───────────────────────────────┼──────────────────────────────────────────────────────────────┼─────────┤
+  │ 2   │ Enterprise Architect          │ Infra, scalability, permissions, SSO, audit logs             │ Done    │
+  ├─────┼───────────────────────────────┼──────────────────────────────────────────────────────────────┼─────────┤
+  │ 3   │ Creative Lead                 │ Embeds, emoji, stickers, polls, events, profiles             │ Done    │
+  ├─────┼───────────────────────────────┼──────────────────────────────────────────────────────────────┼─────────┤
+  │ 4   │ Marketing Automation Engineer │ Subscriptions, Stripe, analytics, growth, webhooks           │ Done    │
+  ├─────┼───────────────────────────────┼──────────────────────────────────────────────────────────────┼─────────┤
+  │ 5   │ Trust & Safety Engineer       │ AutoMod, raid protection, reporting, bans, content filtering │ Done    │
+  ├─────┼───────────────────────────────┼──────────────────────────────────────────────────────────────┼─────────┤
+  │ 6   │ Developer Platform Architect  │ REST API, bots, OAuth2, slash commands, developer portal     │ Done    │
+  └─────┴───────────────────────────────┴──────────────────────────────────────────────────────────────┴─────────┘
+
+
 # Flint vs. Discord: Competitive Feature Analysis
 
 **Date:** 2026-02-25
