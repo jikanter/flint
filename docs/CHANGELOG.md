@@ -249,3 +249,56 @@ Bug fixes and UX micro-interactions for a polished baseline.
 - [x] Skeleton loading screens for channel transitions (async data loading)
 - [x] Custom Flint-styled confirmation modals (replace browser `confirm()`)
 - [x] Lazy loading for images (`loading="lazy"` on avatars and attachments)
+
+### Phase 29: Rich Text Editor & @Mentions [DONE]
+
+Replace the plain text message input with a TipTap (ProseMirror) rich text editor featuring markdown shortcuts, inline formatting preview, and a floating @mention user selector with role-colored chips.
+
+**Architecture:** TipTap editor runs inside a `RichEditor` LiveView JS hook. Content serializes to markdown and syncs to a hidden `<input>` for standard `phx-submit`. No schema changes — messages are still stored as markdown strings. The @mention extension provides a floating popup populated from the existing `@members` socket assign. Server-side rendering uses the existing `highlight_mentions/2` function enhanced with role colors.
+
+**Dependencies:** `@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js` (npm, installed to `assets/`)
+
+**Reference plans:** `docs/plans/2026-02-24-rich-editor-mentions-design.md`, `docs/plans/2026-02-24-rich-editor-mentions-plan.md`
+
+**Setup & Dependencies**
+- [x] Initialize npm in `assets/` and install TipTap packages (`@tiptap/core`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-mention`, `@tiptap/extension-placeholder`, `tippy.js`)
+- [x] Verify esbuild resolves new packages (`mix assets.build`)
+
+**Rich Editor Core**
+- [x] Create `RichEditor` JS hook (`assets/js/rich-editor.js`) with TipTap + StarterKit + Placeholder
+- [x] Markdown serializer (TipTap doc → markdown string for hidden input)
+- [x] Enter to submit, Shift+Enter for newline
+- [x] Handle `message_sent` (clear editor) and `insert_emoji` (insert at cursor) push events
+- [x] Typing indicator dispatch (throttled keydown event)
+
+**Template Integration**
+- [x] Replace plain `<input>` with TipTap `div[data-rich-editor]` + hidden input in message form
+- [x] Change `phx-hook` from `InsertEmoji` to `RichEditor` on message form
+- [x] Pass `data-members` JSON attribute (member list with avatars, role colors, online status)
+- [x] Remove old `InsertEmoji` colocated hook (functionality absorbed by RichEditor)
+- [x] Verify emoji picker, file uploads, and edit form still work with new editor
+
+**Editor Styles**
+- [x] TipTap base styles (`.tiptap` outline, placeholder, paragraph spacing)
+- [x] Inline formatting styles (bold, italic, strikethrough, inline code, code blocks, blockquotes, lists) — all Flint-themed
+- [x] Mention chip styles in editor (role-colored bg at 20% opacity, role-colored text, pill shape)
+- [x] Mention suggestion popup styles (`bg-flint-server`, avatar + username + online dot + role color)
+
+**@Mention System**
+- [x] Add `@tiptap/extension-mention` with custom suggestion renderer using tippy.js
+- [x] Floating dropdown on `@` trigger (cursor-anchored, max 8 results, client-side username filter)
+- [x] Dropdown items: avatar, username (role-colored), online indicator
+- [x] Keyboard navigation (arrow keys + Enter) and click selection
+- [x] Mention chips: styled pill, role-colored, atomic delete on backspace
+- [x] Serialize mentions as `@username` in markdown output
+
+**Role-Colored Mention Rendering**
+- [x] Update `highlight_mentions/2` to look up role color per member (replaced hardcoded `#dee0fc`)
+- [x] Matched mentions: role-colored bg (20% opacity) + role-colored text + link to `/profile/:id`
+- [x] Unmatched mentions: ember orange fallback styling
+- [x] Remove legacy Discord-era `#dee0fc` blue mention color
+
+**Dynamic Updates & Polish**
+- [x] Handle member list changes in `updated()` lifecycle (re-parse `data-members`)
+- [x] Use mutable members ref so mention suggestions always reflect current membership
+- [x] DM live view: leave `InsertEmoji` hook untouched (separate scope, future phase)
