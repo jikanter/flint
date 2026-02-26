@@ -2,9 +2,9 @@ defmodule ChatAppWeb.ChatLiveSendMessageTest do
   @moduledoc """
   Regression test for bug #6: message input not clearing after send.
 
-  The fix adds push_event("clear_input", %{}) after successful message creation.
+  The fix uses push_event("message_sent", %{}) after successful message creation.
   This test verifies the server-side behavior: after sending a message, the
-  clear_input push event is dispatched to the client.
+  message_sent push event is dispatched to the client (matched by RichEditor hook).
   """
   use ChatAppWeb.ConnCase, async: true
 
@@ -21,7 +21,7 @@ defmodule ChatAppWeb.ChatLiveSendMessageTest do
   end
 
   describe "send_message clears input" do
-    test "creates message and pushes clear_input event", %{
+    test "creates message and pushes message_sent event", %{
       conn: conn,
       server: server,
       channel: channel
@@ -36,8 +36,8 @@ defmodule ChatAppWeb.ChatLiveSendMessageTest do
       messages = ChatApp.Chat.list_messages(channel.id)
       assert Enum.any?(messages, fn m -> m.content == "hello world" end)
 
-      # Verify the clear_input push_event was sent to the client
-      assert_push_event(view, "clear_input", %{})
+      # Verify the message_sent push_event was sent to the client
+      assert_push_event(view, "message_sent", %{})
     end
   end
 end

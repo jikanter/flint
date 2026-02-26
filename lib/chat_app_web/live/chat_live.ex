@@ -430,7 +430,7 @@ defmodule ChatAppWeb.ChatLive do
          socket
          |> assign(:replying_to, nil)
          |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-         |> push_event("clear_input", %{})}
+         |> push_event("message_sent", %{})}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :message_form, to_form(changeset))}
