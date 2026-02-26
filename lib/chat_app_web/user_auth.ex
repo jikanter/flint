@@ -211,6 +211,21 @@ defmodule ChatAppWeb.UserAuth do
     end
   end
 
+  @doc """
+  API-friendly version of `require_authenticated_user/2`.
+  Returns 401 JSON instead of redirecting to login page.
+  """
+  def require_authenticated_user_api(conn, _opts) do
+    if conn.assigns[:current_scope] && conn.assigns.current_scope.user do
+      assign(conn, :current_user, conn.assigns.current_scope.user)
+    else
+      conn
+      |> put_status(401)
+      |> Phoenix.Controller.json(%{error: "authentication_required"})
+      |> halt()
+    end
+  end
+
   defp maybe_store_return_to(%{method: "GET"} = conn) do
     put_session(conn, :user_return_to, current_path(conn))
   end

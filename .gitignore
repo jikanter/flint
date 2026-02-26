@@ -41,3 +41,21 @@ npm-debug.log
 
 # Environment files with credentials
 .envrc
+
+# Rust / Cargo build artifacts
+/target/
+/desktop/src-tauri/target/
+/mobile/src-tauri/target/
+
+# Tauri generated native projects (platform-specific, not committed)
+/mobile/src-tauri/gen/
+/desktop/src-tauri/gen/
+
+# Mobile build artifacts
+*.ipa
+*.aab
+*.apk
+*.jks
+
+# Mobile signing credentials
+google-services.json

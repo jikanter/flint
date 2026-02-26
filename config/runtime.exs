@@ -69,7 +69,8 @@ if config_env() == :prod do
     secret_key_base: secret_key_base,
     check_origin: [
       "https://#{host}",
-      "tauri://localhost"
+      "tauri://localhost",
+      "https://tauri.localhost"
     ]
 
   # ## SSL Support
