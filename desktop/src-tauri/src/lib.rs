@@ -11,7 +11,7 @@ fn handle_deep_link(app: &tauri::AppHandle, url: &str) {
     // Parse flint://chat/servers/1 → /chat/servers/1
     if let Some(path) = url.strip_prefix("flint://") {
         // Only allow known safe path prefixes
-        let allowed_prefixes = ["invite/", "chat/", "dm/"];
+        let allowed_prefixes = ["invite/", "chat/", "dm/", "users/"];
         let is_allowed = allowed_prefixes.iter().any(|prefix| path.starts_with(prefix));
 
         if !is_allowed {
