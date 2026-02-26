@@ -1,0 +1,47 @@
+<div class="mx-auto max-w-sm mt-20">
+  <div class="bg-flint-server rounded-xl p-8 shadow-xl">
+    <h1 class="text-2xl font-display font-bold text-flint-text text-center mb-2">
+      Two-Factor Authentication
+    </h1>
+    <p class="text-flint-muted text-center text-sm mb-6">
+      Enter the code from your authenticator app or a backup code.
+    </p>
+
+    <form action={~p"/users/two-factor"} method="post" class="space-y-4">
+      <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
+
+      <%= if @error do %>
+        <div class="bg-red-500/10 border border-red-500/20 text-red-400 rounded px-3 py-2 text-sm">
+          {@error}
+        </div>
+      <% end %>
+
+      <div>
+        <input
+          type="text"
+          name="code"
+          placeholder="Enter 6-digit code"
+          autocomplete="one-time-code"
+          inputmode="numeric"
+          maxlength="10"
+          required
+          autofocus
+          class="w-full bg-flint-input text-flint-text placeholder-flint-muted rounded px-4 py-3 text-center text-lg tracking-widest border-0 focus:ring-2 focus:ring-flint-ember"
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="w-full py-3 bg-flint-ember text-white rounded font-semibold hover:bg-flint-ember/80 transition-colors"
+      >
+        Verify
+      </button>
+    </form>
+
+    <div class="mt-4 text-center">
+      <a href={~p"/users/log-in"} class="text-flint-muted hover:text-flint-text text-sm">
+        Back to login
+      </a>
+    </div>
+  </div>
+</div>

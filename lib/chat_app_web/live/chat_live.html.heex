@@ -147,6 +147,12 @@
                     <span class="text-flint-muted">#</span>
                     <span class="flex-1 truncate">{channel.name}</span>
                     <span
+                      :if={channel.nsfw}
+                      class="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400 font-bold leading-none"
+                    >
+                      NSFW
+                    </span>
+                    <span
                       :if={Map.get(@mention_counts, channel.id, 0) > 0}
                       data-badge-type="mention"
                       class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
@@ -1710,6 +1716,15 @@
         options={[{"Text", "text"}, {"Voice", "voice"}]}
         class="!bg-flint-input !border-flint-input !text-flint-text"
       />
+      <label class="flex items-center gap-2 text-sm text-flint-text">
+        <input type="hidden" name="channel[nsfw]" value="false" />
+        <input
+          type="checkbox"
+          name="channel[nsfw]"
+          value="true"
+          class="rounded bg-flint-input border-flint-input text-flint-ember focus:ring-flint-ember"
+        /> NSFW Channel
+      </label>
       <div class="flex justify-end gap-3">
         <button
           type="button"
@@ -1740,7 +1755,7 @@
     class="bg-flint-channel rounded-t-2xl md:rounded-lg p-6 w-full max-w-lg shadow-xl max-h-[90vh] md:max-h-[80vh] overflow-y-auto"
     phx-click-away={hide("#server-settings-modal")}
   >
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex items-center justify-between mb-4">
       <h2 class="font-display text-xl font-bold text-flint-text">Server Settings</h2>
       <button
         phx-click={hide("#server-settings-modal")}
@@ -1750,198 +1765,528 @@
       </button>
     </div>
 
-    <%= if @server && @settings_server_form do %>
-      <%!-- Server Name --%>
-      <div class="mb-6">
-        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Server Name</h3>
-        <.form for={@settings_server_form} phx-submit="update_server" class="flex gap-2">
-          <.input
-            field={@settings_server_form[:name]}
-            id="settings_server_name"
-            type="text"
-            class="!bg-flint-input !border-flint-input !text-flint-text flex-1"
-            phx-debounce="0"
-          />
-          <button
-            type="submit"
-            phx-disable-with="Saving..."
-            class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
-          >
-            Save
-          </button>
-        </.form>
-      </div>
+    <%!-- Settings Tabs --%>
+    <div class="flex gap-1 mb-6 border-b border-flint-input pb-2 overflow-x-auto">
+      <% tabs = [
+        {"general", "General"},
+        {"moderation", "Moderation"},
+        {"automod", "AutoMod"},
+        {"reports", "Reports"},
+        {"audit_log", "Audit Log"}
+      ] %>
+      <%= for {tab_id, tab_label} <- tabs do %>
+        <button
+          phx-click="switch_settings_tab"
+          phx-value-tab={tab_id}
+          class={"px-3 py-1.5 text-sm rounded-t transition-colors #{if @settings_tab == tab_id, do: "text-flint-ember border-b-2 border-flint-ember font-semibold", else: "text-flint-muted hover:text-flint-text"}"}
+        >
+          {tab_label}
+        </button>
+      <% end %>
+    </div>
 
-      <%!-- Invite Code --%>
-      <div class="mb-6">
-        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Invite Link</h3>
-        <div class="flex items-center gap-2">
-          <code class="flex-1 bg-flint-input text-flint-text px-3 py-2 rounded text-sm font-mono">
-            /invite/{@server.invite_code}
-          </code>
-          <button
-            id="copy-invite-settings"
-            phx-hook="CopyToClipboard"
-            data-copy-text={url(~p"/invite/#{@server.invite_code}")}
-            class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-ember rounded text-sm transition-colors cursor-pointer"
-            title="Copy invite link"
+    <%= if @server && @settings_server_form do %>
+      <%!-- General Tab --%>
+      <div :if={@settings_tab == "general"}>
+        <%!-- Server Name --%>
+        <div class="mb-6">
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Server Name</h3>
+          <.form for={@settings_server_form} phx-submit="update_server" class="flex gap-2">
+            <.input
+              field={@settings_server_form[:name]}
+              id="settings_server_name"
+              type="text"
+              class="!bg-flint-input !border-flint-input !text-flint-text flex-1"
+              phx-debounce="0"
+            />
+            <button
+              type="submit"
+              phx-disable-with="Saving..."
+              class="px-4 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+            >
+              Save
+            </button>
+          </.form>
+        </div>
+
+        <%!-- Invite Code --%>
+        <div class="mb-6">
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Invite Link</h3>
+          <div class="flex items-center gap-2">
+            <code class="flex-1 bg-flint-input text-flint-text px-3 py-2 rounded text-sm font-mono">
+              /invite/{@server.invite_code}
+            </code>
+            <button
+              id="copy-invite-settings"
+              phx-hook="CopyToClipboard"
+              data-copy-text={url(~p"/invite/#{@server.invite_code}")}
+              class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-ember rounded text-sm transition-colors cursor-pointer"
+              title="Copy invite link"
+            >
+              <.icon name="hero-clipboard-document" class="size-4 inline" /> Copy
+            </button>
+            <button
+              phx-click={
+                JS.push("request_confirm",
+                  value: %{
+                    title: "Regenerate Invite",
+                    message: "Regenerate invite code? The old link will stop working.",
+                    event: "regenerate_invite"
+                  }
+                )
+                |> show("#confirm-modal")
+              }
+              class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-text rounded text-sm"
+            >
+              Regenerate
+            </button>
+          </div>
+        </div>
+
+        <%!-- Transfer Ownership --%>
+        <div class="mb-6">
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+            Transfer Ownership
+          </h3>
+          <% non_owner_members = Enum.reject(@members, fn m -> m.role.name == "owner" end) %>
+          <%= if non_owner_members != [] do %>
+            <form phx-submit="transfer_ownership" class="flex items-center gap-2">
+              <select
+                name="new-owner-id"
+                class="flex-1 bg-flint-input text-flint-text border-0 rounded px-3 py-2 text-sm"
+              >
+                <%= for member <- non_owner_members do %>
+                  <option value={member.id}>
+                    {member.user.username || member.user.email} ({member.role.name})
+                  </option>
+                <% end %>
+              </select>
+              <button
+                type="submit"
+                phx-disable-with="Transferring..."
+                class="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
+              >
+                Transfer
+              </button>
+            </form>
+          <% else %>
+            <p class="text-flint-muted text-sm">No other members to transfer to.</p>
+          <% end %>
+        </div>
+
+        <%!-- Banned Users --%>
+        <div class="mb-6">
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+            Banned Users ({length(@bans)})
+          </h3>
+          <%= if @bans == [] do %>
+            <p class="text-flint-muted text-sm">No banned users.</p>
+          <% else %>
+            <div class="space-y-1">
+              <%= for ban <- @bans do %>
+                <div class="flex items-center justify-between bg-flint-input rounded px-3 py-2">
+                  <div>
+                    <span class="text-flint-text text-sm">
+                      {ban.user.username || ban.user.email}
+                    </span>
+                    <span :if={ban.reason} class="text-flint-muted text-xs ml-2">
+                      — {ban.reason}
+                    </span>
+                  </div>
+                  <button
+                    phx-click="unban_member"
+                    phx-value-user-id={ban.user_id}
+                    class="text-xs text-flint-ember hover:underline"
+                  >
+                    Unban
+                  </button>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+
+        <%!-- Custom Emoji --%>
+        <div
+          :if={@membership && @membership.role && @membership.role.name in ["owner", "admin"]}
+          class="mb-6"
+        >
+          <h3 class="text-sm font-semibold text-flint-text font-display mb-3">Custom Emoji</h3>
+          <div class="space-y-2 mb-3">
+            <div
+              :for={emoji <- @custom_emojis}
+              class="flex items-center justify-between bg-flint-input rounded px-3 py-2"
+            >
+              <div class="flex items-center gap-2">
+                <img src={emoji.image_path} class="w-6 h-6" />
+                <span class="text-flint-text text-sm">:{emoji.name}:</span>
+              </div>
+              <button
+                phx-click="delete_custom_emoji"
+                phx-value-id={emoji.id}
+                class="text-flint-muted hover:text-red-400 text-xs"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+          <form
+            phx-submit="upload_custom_emoji"
+            phx-change="validate_emoji_upload"
+            class="flex gap-2 items-end"
           >
-            <.icon name="hero-clipboard-document" class="size-4 inline" /> Copy
-          </button>
+            <div class="flex-1">
+              <input
+                type="text"
+                name="emoji_name"
+                placeholder="emoji_name"
+                value={@emoji_name}
+                class="w-full bg-flint-input text-flint-text placeholder-flint-muted text-sm rounded px-3 py-1.5 border-0"
+              />
+            </div>
+            <div>
+              <.live_file_input upload={@uploads.custom_emoji} class="text-sm text-flint-muted" />
+            </div>
+            <button
+              type="submit"
+              class="bg-flint-ember text-white rounded px-3 py-1.5 text-sm hover:brightness-110"
+            >
+              Add
+            </button>
+          </form>
+        </div>
+
+        <%!-- Anti-Raid --%>
+        <div
+          :if={
+            @membership &&
+              has_permission_for?(@membership, ChatApp.Chat.Permissions.administrator())
+          }
+          class="mb-6"
+        >
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+            Anti-Raid Protection
+          </h3>
+          <div class="flex items-center justify-between bg-flint-input rounded px-3 py-2">
+            <div>
+              <p class="text-flint-text text-sm">Auto-detect raids</p>
+              <p class="text-flint-muted text-xs">
+                Block joins when 10+ users join within 60 seconds
+              </p>
+            </div>
+            <button
+              phx-click="toggle_anti_raid"
+              class={"px-3 py-1 rounded text-xs font-medium #{if @server.anti_raid_enabled, do: "bg-green-500/20 text-green-400", else: "bg-flint-channel text-flint-muted"}"}
+            >
+              {if @server.anti_raid_enabled, do: "Enabled", else: "Disabled"}
+            </button>
+          </div>
+          <div
+            :if={@server.raid_mode_active}
+            class="mt-2 bg-red-500/10 border border-red-500/30 rounded px-3 py-2"
+          >
+            <p class="text-red-400 text-sm font-semibold">Raid mode is currently active</p>
+            <p class="text-red-300 text-xs mb-2">New member joins are blocked.</p>
+            <button
+              phx-click="deactivate_raid_mode"
+              class="px-3 py-1 bg-red-600 text-white rounded text-xs hover:bg-red-700"
+            >
+              Deactivate Raid Mode
+            </button>
+          </div>
+        </div>
+
+        <%!-- Delete Server --%>
+        <div class="pt-4 border-t border-flint-input">
+          <h3 class="text-sm font-semibold uppercase text-red-400 mb-2">Danger Zone</h3>
           <button
             phx-click={
               JS.push("request_confirm",
                 value: %{
-                  title: "Regenerate Invite",
-                  message: "Regenerate invite code? The old link will stop working.",
-                  event: "regenerate_invite"
+                  title: "Delete Server",
+                  message:
+                    "Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed.",
+                  event: "delete_server",
+                  danger: "true"
                 }
               )
               |> show("#confirm-modal")
             }
-            class="px-3 py-2 bg-flint-input text-flint-muted hover:text-flint-text rounded text-sm"
+            class="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
           >
-            Regenerate
+            Delete Server
           </button>
         </div>
       </div>
 
-      <%!-- Transfer Ownership --%>
-      <div class="mb-6">
-        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
-          Transfer Ownership
-        </h3>
-        <% non_owner_members = Enum.reject(@members, fn m -> m.role.name == "owner" end) %>
-        <%= if non_owner_members != [] do %>
-          <form phx-submit="transfer_ownership" class="flex items-center gap-2">
-            <select
-              name="new-owner-id"
-              class="flex-1 bg-flint-input text-flint-text border-0 rounded px-3 py-2 text-sm"
+      <%!-- Moderation Tab --%>
+      <div :if={@settings_tab == "moderation"}>
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-3">Timeout Members</h3>
+        <p class="text-flint-muted text-sm mb-4">
+          Select a member from the members list and use the timeout button to temporarily mute them.
+        </p>
+        <div class="space-y-2">
+          <%= for member <- @members do %>
+            <% is_self = member.user_id == @current_scope.user.id %>
+            <% is_owner = member.role && member.role.name == "owner" %>
+            <div
+              :if={!is_self && !is_owner}
+              class="flex items-center justify-between bg-flint-input rounded px-3 py-2"
             >
-              <%= for member <- non_owner_members do %>
-                <option value={member.id}>
-                  {member.user.username || member.user.email} ({member.role.name})
-                </option>
-              <% end %>
-            </select>
-            <button
-              type="submit"
-              phx-disable-with="Transferring..."
-              class="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
-            >
-              Transfer
-            </button>
-          </form>
-        <% else %>
-          <p class="text-flint-muted text-sm">No other members to transfer to.</p>
-        <% end %>
+              <span class="text-flint-text text-sm">
+                {member.user.username || member.user.email}
+              </span>
+              <div class="flex items-center gap-2">
+                <select
+                  id={"timeout-duration-#{member.user_id}"}
+                  class="bg-flint-channel text-flint-text text-xs rounded px-2 py-1 border-0"
+                >
+                  <option value="60s">60s</option>
+                  <option value="5m" selected>5m</option>
+                  <option value="10m">10m</option>
+                  <option value="1h">1h</option>
+                  <option value="1d">1d</option>
+                  <option value="7d">7d</option>
+                  <option value="28d">28d</option>
+                </select>
+                <button
+                  phx-click="timeout_member"
+                  phx-value-user-id={member.user_id}
+                  phx-value-duration="5m"
+                  class="text-xs text-yellow-400 hover:text-yellow-300"
+                >
+                  Timeout
+                </button>
+                <button
+                  phx-click="remove_timeout"
+                  phx-value-user-id={member.user_id}
+                  class="text-xs text-flint-muted hover:text-flint-text"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          <% end %>
+        </div>
       </div>
 
-      <%!-- Banned Users --%>
-      <div class="mb-6">
-        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
-          Banned Users ({length(@bans)})
-        </h3>
-        <%= if @bans == [] do %>
-          <p class="text-flint-muted text-sm">No banned users.</p>
+      <%!-- AutoMod Tab --%>
+      <div :if={@settings_tab == "automod"}>
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-3">AutoMod Rules</h3>
+        <div class="space-y-2 mb-4">
+          <%= for rule <- @automod_rules do %>
+            <div class="flex items-center justify-between bg-flint-input rounded px-3 py-2">
+              <div class="flex-1">
+                <span class="text-flint-text text-sm font-medium">{rule.name}</span>
+                <span class="text-flint-muted text-xs ml-2">({rule.type}: {rule.pattern})</span>
+                <span class={"text-xs ml-2 #{if rule.action == "block", do: "text-red-400", else: "text-yellow-400"}"}>
+                  {rule.action}
+                </span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  phx-click="toggle_automod_rule"
+                  phx-value-id={rule.id}
+                  class={"text-xs #{if rule.enabled, do: "text-green-400", else: "text-flint-muted"}"}
+                >
+                  {if rule.enabled, do: "Enabled", else: "Disabled"}
+                </button>
+                <button
+                  phx-click="delete_automod_rule"
+                  phx-value-id={rule.id}
+                  class="text-xs text-red-400 hover:text-red-300"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          <% end %>
+        </div>
+
+        <form phx-submit="create_automod_rule" class="space-y-3 bg-flint-input rounded p-3">
+          <h4 class="text-sm font-semibold text-flint-text">Add Rule</h4>
+          <input
+            type="text"
+            name="name"
+            placeholder="Rule name"
+            required
+            class="w-full bg-flint-channel text-flint-text text-sm rounded px-3 py-1.5 border-0 placeholder-flint-muted"
+          />
+          <div class="flex gap-2">
+            <select
+              name="type"
+              class="bg-flint-channel text-flint-text text-sm rounded px-3 py-1.5 border-0"
+            >
+              <option value="keyword">Keyword</option>
+              <option value="regex">Regex</option>
+            </select>
+            <select
+              name="action"
+              class="bg-flint-channel text-flint-text text-sm rounded px-3 py-1.5 border-0"
+            >
+              <option value="block">Block</option>
+              <option value="flag">Flag</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            name="pattern"
+            placeholder="Pattern (comma-separated for keywords)"
+            required
+            class="w-full bg-flint-channel text-flint-text text-sm rounded px-3 py-1.5 border-0 placeholder-flint-muted"
+          />
+          <button
+            type="submit"
+            class="px-4 py-1.5 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+          >
+            Add Rule
+          </button>
+        </form>
+      </div>
+
+      <%!-- Reports Tab --%>
+      <div :if={@settings_tab == "reports"}>
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-3">Reports</h3>
+        <%= if @reports == [] do %>
+          <p class="text-flint-muted text-sm">No reports.</p>
         <% else %>
-          <div class="space-y-1">
-            <%= for ban <- @bans do %>
-              <div class="flex items-center justify-between bg-flint-input rounded px-3 py-2">
-                <div>
-                  <span class="text-flint-text text-sm">
-                    {ban.user.username || ban.user.email}
-                  </span>
-                  <span :if={ban.reason} class="text-flint-muted text-xs ml-2">
-                    — {ban.reason}
+          <div class="space-y-2 max-h-96 overflow-y-auto">
+            <%= for report <- @reports do %>
+              <div class="bg-flint-input rounded px-3 py-2 text-sm">
+                <div class="flex items-center justify-between mb-1">
+                  <div>
+                    <span class="text-flint-text font-medium capitalize">{report.reason}</span>
+                    <span class="text-flint-muted text-xs ml-2">
+                      by {if(report.reporter, do: report.reporter.username, else: "Unknown")}
+                    </span>
+                  </div>
+                  <span class={"text-xs px-2 py-0.5 rounded #{case report.status do
+                    "pending" -> "bg-yellow-500/20 text-yellow-400"
+                    "resolved" -> "bg-green-500/20 text-green-400"
+                    _ -> "bg-flint-muted/20 text-flint-muted"
+                  end}"}>
+                    {report.status}
                   </span>
                 </div>
-                <button
-                  phx-click="unban_member"
-                  phx-value-user-id={ban.user_id}
-                  class="text-xs text-flint-ember hover:underline"
-                >
-                  Unban
-                </button>
+                <p class="text-flint-muted text-xs">
+                  Reported: {if(report.reported_user,
+                    do: report.reported_user.username,
+                    else: "Unknown"
+                  )}
+                </p>
+                <p :if={report.description} class="text-flint-muted text-xs mt-1">
+                  {report.description}
+                </p>
+                <div :if={report.status == "pending"} class="flex gap-2 mt-2">
+                  <button
+                    phx-click="resolve_report"
+                    phx-value-report-id={report.id}
+                    phx-value-status="resolved"
+                    class="text-xs text-green-400 hover:text-green-300"
+                  >
+                    Resolve
+                  </button>
+                  <button
+                    phx-click="resolve_report"
+                    phx-value-report-id={report.id}
+                    phx-value-status="dismissed"
+                    class="text-xs text-flint-muted hover:text-flint-text"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                <p :if={report.resolution_note} class="text-flint-muted text-xs mt-1 italic">
+                  Note: {report.resolution_note}
+                </p>
               </div>
             <% end %>
           </div>
         <% end %>
       </div>
 
-      <%!-- Custom Emoji --%>
-      <div
-        :if={@membership && @membership.role && @membership.role.name in ["owner", "admin"]}
-        class="mb-6"
-      >
-        <h3 class="text-sm font-semibold text-flint-text font-display mb-3">Custom Emoji</h3>
-        <div class="space-y-2 mb-3">
-          <div
-            :for={emoji <- @custom_emojis}
-            class="flex items-center justify-between bg-flint-input rounded px-3 py-2"
-          >
-            <div class="flex items-center gap-2">
-              <img src={emoji.image_path} class="w-6 h-6" />
-              <span class="text-flint-text text-sm">:{emoji.name}:</span>
-            </div>
-            <button
-              phx-click="delete_custom_emoji"
-              phx-value-id={emoji.id}
-              class="text-flint-muted hover:text-red-400 text-xs"
-            >
-              Delete
-            </button>
+      <%!-- Audit Log Tab --%>
+      <div :if={@settings_tab == "audit_log"}>
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-3">Audit Log</h3>
+        <%= if @audit_logs == [] do %>
+          <p class="text-flint-muted text-sm">No audit log entries yet.</p>
+        <% else %>
+          <div class="space-y-2 max-h-96 overflow-y-auto">
+            <%= for log <- @audit_logs do %>
+              <div class="bg-flint-input rounded px-3 py-2 text-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-flint-text font-medium">
+                    {if(log.actor, do: log.actor.username || log.actor.email, else: "System")}
+                  </span>
+                  <span class="text-flint-muted text-xs">
+                    {Calendar.strftime(log.inserted_at, "%b %d, %Y %H:%M")}
+                  </span>
+                </div>
+                <span class="text-flint-muted">
+                  {String.replace(log.action, "_", " ")}
+                  <span :if={log.target_type} class="text-flint-text/60">
+                    ({log.target_type} #{log.target_id})
+                  </span>
+                </span>
+              </div>
+            <% end %>
           </div>
-        </div>
-        <form
-          phx-submit="upload_custom_emoji"
-          phx-change="validate_emoji_upload"
-          class="flex gap-2 items-end"
-        >
-          <div class="flex-1">
-            <input
-              type="text"
-              name="emoji_name"
-              placeholder="emoji_name"
-              value={@emoji_name}
-              class="w-full bg-flint-input text-flint-text placeholder-flint-muted text-sm rounded px-3 py-1.5 border-0"
-            />
-          </div>
-          <div>
-            <.live_file_input upload={@uploads.custom_emoji} class="text-sm text-flint-muted" />
-          </div>
-          <button
-            type="submit"
-            class="bg-flint-ember text-white rounded px-3 py-1.5 text-sm hover:brightness-110"
-          >
-            Add
-          </button>
-        </form>
-      </div>
-
-      <%!-- Delete Server --%>
-      <div class="pt-4 border-t border-flint-input">
-        <h3 class="text-sm font-semibold uppercase text-red-400 mb-2">Danger Zone</h3>
-        <button
-          phx-click={
-            JS.push("request_confirm",
-              value: %{
-                title: "Delete Server",
-                message:
-                  "Delete \"#{@server.name}\"? This cannot be undone. All channels, messages, and members will be permanently removed.",
-                event: "delete_server",
-                danger: "true"
-              }
-            )
-            |> show("#confirm-modal")
-          }
-          class="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
-        >
-          Delete Server
-        </button>
+        <% end %>
       </div>
     <% end %>
   </div>
+</div>
+
+<%!-- NSFW Confirmation Modal --%>
+<div
+  :if={@nsfw_pending_channel}
+  id="nsfw-confirm-modal"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+>
+  <div class="bg-flint-channel rounded-lg p-6 w-full max-w-sm shadow-xl text-center">
+    <div class="text-4xl mb-3">
+      <.icon name="hero-exclamation-triangle" class="size-12 text-red-400 mx-auto" />
+    </div>
+    <h2 class="font-display text-xl font-bold text-flint-text mb-2">Age-Restricted Channel</h2>
+    <p class="text-flint-muted text-sm mb-4">
+      <strong class="text-flint-text">#{@nsfw_pending_channel.name}</strong>
+      is marked as NSFW. You must be 18 or older to view this channel.
+    </p>
+    <div class="flex gap-3 justify-center">
+      <button
+        phx-click="decline_nsfw"
+        class="px-4 py-2 text-flint-muted hover:text-flint-text bg-flint-input rounded text-sm"
+      >
+        Go Back
+      </button>
+      <button
+        phx-click="confirm_nsfw"
+        class="px-4 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
+      >
+        I am 18+, Continue
+      </button>
+    </div>
+  </div>
+</div>
+
+<%!-- Raid Alert Banner --%>
+<div
+  :if={@raid_alert && @server}
+  class="fixed top-0 left-0 right-0 z-40 bg-red-600 text-white px-4 py-2 flex items-center justify-between text-sm"
+>
+  <div class="flex items-center gap-2">
+    <.icon name="hero-shield-exclamation" class="size-5" />
+    <span class="font-semibold">Raid Mode Active</span>
+    <span class="text-red-200">— New member joins are blocked.</span>
+  </div>
+  <button
+    :if={
+      @membership && has_permission_for?(@membership, ChatApp.Chat.Permissions.administrator())
+    }
+    phx-click="deactivate_raid_mode"
+    class="px-3 py-1 bg-white/20 rounded hover:bg-white/30 text-sm"
+  >
+    Deactivate
+  </button>
 </div>
 
 <%!-- Shared Confirmation Modal --%>
@@ -2019,8 +2364,39 @@
           </div>
         </div>
 
-        <%!-- View Profile link --%>
-        <div class="mt-3 text-center">
+        <%!-- Actions --%>
+        <div
+          :if={@popover_user.user.id != @current_scope.user.id}
+          class="mt-3 flex items-center justify-center gap-3"
+        >
+          <.link
+            navigate={~p"/profile/#{@popover_user.user.id}"}
+            class="text-flint-ember hover:underline text-sm"
+          >
+            View Profile
+          </.link>
+          <%= if MapSet.member?(@blocked_ids, @popover_user.user.id) do %>
+            <button
+              phx-click="unblock_user"
+              phx-value-user-id={@popover_user.user.id}
+              class="text-xs text-flint-muted hover:text-flint-text"
+            >
+              Unblock
+            </button>
+          <% else %>
+            <button
+              phx-click="block_user"
+              phx-value-user-id={@popover_user.user.id}
+              class="text-xs text-red-400 hover:text-red-300"
+            >
+              Block
+            </button>
+          <% end %>
+        </div>
+        <div
+          :if={@popover_user.user.id == @current_scope.user.id}
+          class="mt-3 text-center"
+        >
           <.link
             navigate={~p"/profile/#{@popover_user.user.id}"}
             class="text-flint-ember hover:underline text-sm"

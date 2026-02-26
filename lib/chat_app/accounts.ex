@@ -6,7 +6,7 @@ defmodule ChatApp.Accounts do
   import Ecto.Query, warn: false
   alias ChatApp.Repo
 
-  alias ChatApp.Accounts.{User, UserToken, UserNotifier}
+  alias ChatApp.Accounts.{User, UserToken, UserNotifier, BlockedUser, DobEncryption}
 
   ## Database getters
 
@@ -306,6 +306,140 @@ defmodule ChatApp.Accounts do
   def delete_user_session_token(token) do
     Repo.delete_all(from(UserToken, where: [token: ^token, context: "session"]))
     :ok
+  end
+
+  ## Two-Factor Authentication
+
+  def generate_totp_secret(user) do
+    secret = NimbleTOTP.secret()
+
+    user
+    |> Ecto.Changeset.change(%{totp_secret: secret})
+    |> Repo.update()
+    |> case do
+      {:ok, user} -> {:ok, user, secret}
+      error -> error
+    end
+  end
+
+  def totp_uri(user, secret) do
+    NimbleTOTP.otpauth_uri("Flint:#{user.email}", secret, issuer: "Flint")
+  end
+
+  def enable_totp(user, code, secret) do
+    if NimbleTOTP.valid?(secret, code) do
+      backup_codes =
+        for _ <- 1..10, do: :crypto.strong_rand_bytes(5) |> Base.encode32(padding: false)
+
+      hashed_codes = Enum.map(backup_codes, &Bcrypt.hash_pwd_salt/1)
+
+      user
+      |> Ecto.Changeset.change(%{
+        totp_enabled: true,
+        totp_secret: secret,
+        backup_codes: hashed_codes
+      })
+      |> Repo.update()
+      |> case do
+        {:ok, user} -> {:ok, user, backup_codes}
+        error -> error
+      end
+    else
+      {:error, :invalid_code}
+    end
+  end
+
+  def verify_totp(user, code) do
+    if user.totp_enabled && user.totp_secret do
+      NimbleTOTP.valid?(user.totp_secret, code)
+    else
+      false
+    end
+  end
+
+  def verify_backup_code(user, code) do
+    Enum.find_index(user.backup_codes, fn hashed ->
+      Bcrypt.verify_pass(code, hashed)
+    end)
+    |> case do
+      nil ->
+        false
+
+      index ->
+        # Consume the backup code
+        new_codes = List.delete_at(user.backup_codes, index)
+
+        user
+        |> Ecto.Changeset.change(%{backup_codes: new_codes})
+        |> Repo.update()
+
+        true
+    end
+  end
+
+  def disable_totp(user) do
+    user
+    |> Ecto.Changeset.change(%{
+      totp_enabled: false,
+      totp_secret: nil,
+      backup_codes: []
+    })
+    |> Repo.update()
+  end
+
+  ## COPPA / DOB
+
+  def encrypt_dob(user, %Date{} = date_of_birth) do
+    age = DobEncryption.age_from_dob(date_of_birth)
+
+    if age < 13 do
+      {:error, :underage}
+    else
+      {:ok, encrypted} = DobEncryption.encrypt(date_of_birth)
+
+      user
+      |> Ecto.Changeset.change(%{encrypted_dob: encrypted, dob_provided: true})
+      |> Repo.update()
+    end
+  end
+
+  ## Blocked Users
+
+  def block_user(blocker_id, blocked_id) do
+    %BlockedUser{}
+    |> BlockedUser.changeset(%{blocker_id: blocker_id, blocked_id: blocked_id})
+    |> Repo.insert()
+  end
+
+  def unblock_user(blocker_id, blocked_id) do
+    case Repo.get_by(BlockedUser, blocker_id: blocker_id, blocked_id: blocked_id) do
+      nil -> {:error, :not_found}
+      block -> Repo.delete(block)
+    end
+  end
+
+  def blocked?(blocker_id, blocked_id) do
+    from(b in BlockedUser,
+      where: b.blocker_id == ^blocker_id and b.blocked_id == ^blocked_id
+    )
+    |> Repo.exists?()
+  end
+
+  def list_blocked_users(user_id) do
+    from(b in BlockedUser,
+      where: b.blocker_id == ^user_id,
+      preload: [:blocked]
+    )
+    |> Repo.all()
+  end
+
+  def blocked_user_ids(user_id) do
+    from(b in BlockedUser,
+      where: b.blocker_id == ^user_id,
+      select: b.blocked_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
   end
 
   ## Token helper

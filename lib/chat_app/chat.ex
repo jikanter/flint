@@ -21,6 +21,8 @@ defmodule ChatApp.Chat do
     CustomEmoji
   }
 
+  alias ChatApp.Moderation
+
   ## Servers
 
   def list_servers_for_user(user_id) do
@@ -85,10 +87,22 @@ defmodule ChatApp.Chat do
     end
   end
 
-  def update_server(%Server{} = server, attrs) do
-    server
-    |> Server.changeset(attrs)
-    |> Repo.update()
+  def update_server(%Server{} = server, attrs, actor_id \\ nil) do
+    case server |> Server.changeset(attrs) |> Repo.update() do
+      {:ok, _updated} = success ->
+        if actor_id do
+          Moderation.log_action(server.id, actor_id, "server_updated",
+            target_type: "server",
+            target_id: server.id,
+            metadata: %{changes: Map.keys(attrs)}
+          )
+        end
+
+        success
+
+      error ->
+        error
+    end
   end
 
   def delete_server(%Server{} = server) do
@@ -146,6 +160,24 @@ defmodule ChatApp.Chat do
   ## Memberships
 
   def create_membership(server, user) do
+    # Check anti-raid mode
+    if server.anti_raid_enabled and server.raid_mode_active do
+      {:error, :raid_mode}
+    else
+      result = do_create_membership(server, user)
+
+      # Check for raid after successful join
+      with {:ok, _membership} <- result,
+           true <- server.anti_raid_enabled,
+           true <- Moderation.RaidDetector.record_join(server.id) do
+        Moderation.activate_raid_mode(server.id)
+      end
+
+      result
+    end
+  end
+
+  defp do_create_membership(server, user) do
     member_role = get_default_role(server.id, "member")
 
     %Membership{}
@@ -197,18 +229,33 @@ defmodule ChatApp.Chat do
     # Remove membership first, then create ban
     membership = get_membership(user_id, server.id)
 
-    Ecto.Multi.new()
-    |> Ecto.Multi.run(:delete_membership, fn _repo, _ ->
-      if membership, do: Repo.delete(membership), else: {:ok, nil}
-    end)
-    |> Ecto.Multi.insert(:ban, fn _ ->
-      %Ban{}
-      |> Ban.changeset(%{reason: reason})
-      |> Ecto.Changeset.put_change(:user_id, user_id)
-      |> Ecto.Changeset.put_change(:server_id, server.id)
-      |> Ecto.Changeset.put_change(:banned_by_id, banned_by_id)
-    end)
-    |> Repo.transaction()
+    result =
+      Ecto.Multi.new()
+      |> Ecto.Multi.run(:delete_membership, fn _repo, _ ->
+        if membership, do: Repo.delete(membership), else: {:ok, nil}
+      end)
+      |> Ecto.Multi.insert(:ban, fn _ ->
+        %Ban{}
+        |> Ban.changeset(%{reason: reason})
+        |> Ecto.Changeset.put_change(:user_id, user_id)
+        |> Ecto.Changeset.put_change(:server_id, server.id)
+        |> Ecto.Changeset.put_change(:banned_by_id, banned_by_id)
+      end)
+      |> Repo.transaction()
+
+    case result do
+      {:ok, _} = success ->
+        Moderation.log_action(server.id, banned_by_id, "member_banned",
+          target_type: "user",
+          target_id: user_id,
+          metadata: %{reason: reason}
+        )
+
+        success
+
+      error ->
+        error
+    end
   end
 
   def unban_member(server_id, user_id) do
@@ -241,11 +288,25 @@ defmodule ChatApp.Chat do
     |> Repo.all()
   end
 
-  def create_channel(attrs, server) do
-    %Channel{}
-    |> Channel.changeset(attrs)
-    |> Ecto.Changeset.put_change(:server_id, server.id)
-    |> Repo.insert()
+  def create_channel(attrs, server, actor_id \\ nil) do
+    case %Channel{}
+         |> Channel.changeset(attrs)
+         |> Ecto.Changeset.put_change(:server_id, server.id)
+         |> Repo.insert() do
+      {:ok, channel} = success ->
+        if actor_id do
+          Moderation.log_action(server.id, actor_id, "channel_created",
+            target_type: "channel",
+            target_id: channel.id,
+            metadata: %{name: channel.name}
+          )
+        end
+
+        success
+
+      error ->
+        error
+    end
   end
 
   def get_channel!(id), do: Repo.get!(Channel, id)
@@ -256,8 +317,22 @@ defmodule ChatApp.Chat do
     |> Repo.update()
   end
 
-  def delete_channel(%Channel{} = channel) do
-    Repo.delete(channel)
+  def delete_channel(%Channel{} = channel, actor_id \\ nil) do
+    case Repo.delete(channel) do
+      {:ok, _} = success ->
+        if actor_id do
+          Moderation.log_action(channel.server_id, actor_id, "channel_deleted",
+            target_type: "channel",
+            target_id: channel.id,
+            metadata: %{name: channel.name}
+          )
+        end
+
+        success
+
+      error ->
+        error
+    end
   end
 
   def move_channel(%Channel{} = channel, direction) when direction in [:up, :down] do
@@ -354,6 +429,22 @@ defmodule ChatApp.Chat do
 
   def delete_message(%Message{} = message) do
     Repo.delete(message)
+  end
+
+  def delete_message(%Message{} = message, actor_id, server_id) do
+    case Repo.delete(message) do
+      {:ok, _} = success ->
+        Moderation.log_action(server_id, actor_id, "message_deleted",
+          target_type: "message",
+          target_id: message.id,
+          metadata: %{channel_id: message.channel_id}
+        )
+
+        success
+
+      error ->
+        error
+    end
   end
 
   def list_message_versions(message_id) do

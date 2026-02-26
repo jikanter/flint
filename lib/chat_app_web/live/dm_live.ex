@@ -1,7 +1,7 @@
 defmodule ChatAppWeb.DmLive do
   use ChatAppWeb, :live_view
 
-  alias ChatApp.{Accounts, DirectMessages}
+  alias ChatApp.{Accounts, ContentScanner, DirectMessages, RateLimiter}
   alias ChatApp.Chat.Message
   alias ChatAppWeb.Presence
 
@@ -110,56 +110,76 @@ defmodule ChatAppWeb.DmLive do
     user = socket.assigns.current_scope.user
     conversation = socket.assigns.conversation
 
-    # Consume uploaded files
-    uploaded_files =
-      consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
-        uploads_dir = Path.join([:code.priv_dir(:chat_app), "static", "uploads"])
-        File.mkdir_p!(uploads_dir)
+    with :ok <- RateLimiter.check_message_rate(user.id, "dm:#{conversation.id}") do
+      # Consume uploaded files
+      uploaded_files =
+        consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
+          file_binary = File.read!(path)
 
-        filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
-        dest = Path.join(uploads_dir, filename)
-        File.cp!(path, dest)
+          case ContentScanner.scan(file_binary) do
+            {:error, :infected, _threat} ->
+              {:ok, :infected}
 
-        {:ok,
-         %{
-           url: ~p"/uploads/#{filename}",
-           filename: entry.client_name,
-           content_type: entry.client_type
-         }}
-      end)
+            _ ->
+              uploads_dir = Path.join([:code.priv_dir(:chat_app), "static", "uploads"])
+              File.mkdir_p!(uploads_dir)
 
-    message_params =
-      case uploaded_files do
-        [%{url: url, filename: fname, content_type: ctype} | _] ->
-          Map.merge(message_params, %{
-            "attachment_url" => url,
-            "attachment_filename" => fname,
-            "attachment_content_type" => ctype
-          })
+              filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
+              dest = Path.join(uploads_dir, filename)
+              File.cp!(path, dest)
 
-        _ ->
-          message_params
+              {:ok,
+               %{
+                 url: ~p"/uploads/#{filename}",
+                 filename: entry.client_name,
+                 content_type: entry.client_type
+               }}
+          end
+        end)
+
+      if Enum.any?(uploaded_files, &(&1 == :infected)) do
+        {:noreply, put_flash(socket, :error, "File rejected: malware detected.")}
+      else
+        message_params =
+          case uploaded_files do
+            [%{url: url, filename: fname, content_type: ctype} | _] ->
+              Map.merge(message_params, %{
+                "attachment_url" => url,
+                "attachment_filename" => fname,
+                "attachment_content_type" => ctype
+              })
+
+            _ ->
+              message_params
+          end
+
+        case DirectMessages.create_message(message_params, conversation, user) do
+          {:ok, message} ->
+            Phoenix.PubSub.broadcast(
+              ChatApp.PubSub,
+              "dm:#{conversation.id}",
+              {:new_message, message}
+            )
+
+            # Refresh conversation list (updated_at changed)
+            conversations = DirectMessages.list_conversations_for_user(user.id)
+
+            {:noreply,
+             socket
+             |> assign(:conversations, conversations)
+             |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
+             |> push_event("clear_input", %{})}
+
+          {:error, :blocked} ->
+            {:noreply, put_flash(socket, :error, "Cannot send messages to this user.")}
+
+          {:error, changeset} ->
+            {:noreply, assign(socket, :message_form, to_form(changeset))}
+        end
       end
-
-    case DirectMessages.create_message(message_params, conversation, user) do
-      {:ok, message} ->
-        Phoenix.PubSub.broadcast(
-          ChatApp.PubSub,
-          "dm:#{conversation.id}",
-          {:new_message, message}
-        )
-
-        # Refresh conversation list (updated_at changed)
-        conversations = DirectMessages.list_conversations_for_user(user.id)
-
-        {:noreply,
-         socket
-         |> assign(:conversations, conversations)
-         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-         |> push_event("clear_input", %{})}
-
-      {:error, changeset} ->
-        {:noreply, assign(socket, :message_form, to_form(changeset))}
+    else
+      {:error, :rate_limited} ->
+        {:noreply, put_flash(socket, :error, "You're sending messages too fast. Slow down.")}
     end
   end
 
@@ -205,6 +225,12 @@ defmodule ChatAppWeb.DmLive do
          |> assign(:search_query, "")
          |> assign(:search_results, [])
          |> push_navigate(to: ~p"/dm/#{conversation.id}")}
+
+      {:error, :blocked} ->
+        {:noreply, put_flash(socket, :error, "Cannot message this user.")}
+
+      {:error, :dm_policy_denied} ->
+        {:noreply, put_flash(socket, :error, "This user's privacy settings prevent DMs.")}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "Could not start conversation.")}

@@ -7,6 +7,7 @@ defmodule ChatApp.Chat.Channel do
     field :type, :string, default: "text"
     field :position, :integer, default: 0
     field :bitrate, :integer, default: 64
+    field :nsfw, :boolean, default: false
 
     belongs_to :server, ChatApp.Chat.Server
     has_many :messages, ChatApp.Chat.Message
@@ -16,7 +17,7 @@ defmodule ChatApp.Chat.Channel do
 
   def changeset(channel, attrs) do
     channel
-    |> cast(attrs, [:name, :type, :position, :bitrate])
+    |> cast(attrs, [:name, :type, :position, :bitrate, :nsfw])
     |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 100)
     |> validate_inclusion(:type, ~w(text voice))

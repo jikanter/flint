@@ -70,6 +70,17 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
+# DOB encryption key (generate a proper 32-byte key for production)
+config :chat_app, :dob_encryption_key, :crypto.strong_rand_bytes(32)
+
+# ClamAV content scanner
+config :chat_app, :clamd_host, "localhost"
+config :chat_app, :clamd_port, 3310
+
+# Configure Hammer rate limiter
+config :hammer,
+  backend: {Hammer.Backend.ETS, [expiry_ms: 60_000 * 60, cleanup_interval_ms: 60_000 * 10]}
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

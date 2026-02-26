@@ -70,7 +70,11 @@ defmodule ChatApp.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       # Stripe Connect for creator payments
-      {:stripity_stripe, "~> 3.2"}
+      {:stripity_stripe, "~> 3.2"},
+      # Rate limiting
+      {:hammer, "~> 6.0"},
+      # 2FA TOTP
+      {:nimble_totp, "~> 1.0"}
     ]
   end
 

@@ -11,6 +11,13 @@ defmodule ChatApp.Accounts.User do
     field :hashed_password, :string, redact: true
     field :confirmed_at, :utc_datetime
     field :authenticated_at, :utc_datetime, virtual: true
+    field :dm_policy, :string, default: "everyone"
+    field :totp_secret, :binary, redact: true
+    field :totp_enabled, :boolean, default: false
+    field :backup_codes, {:array, :string}, default: [], redact: true
+    field :encrypted_dob, :binary, redact: true
+    field :dob_provided, :boolean, default: false
+    field :date_of_birth, :date, virtual: true
 
     timestamps(type: :utc_datetime)
   end
@@ -130,13 +137,14 @@ defmodule ChatApp.Accounts.User do
   """
   def profile_changeset(user, attrs) do
     user
-    |> cast(attrs, [:username, :about_me, :avatar_url])
+    |> cast(attrs, [:username, :about_me, :avatar_url, :dm_policy])
     |> validate_required([:username])
     |> validate_length(:username, min: 2, max: 32)
     |> validate_format(:username, ~r/^[a-zA-Z0-9_]+$/,
       message: "only letters, numbers, and underscores"
     )
     |> validate_length(:about_me, max: 500)
+    |> validate_inclusion(:dm_policy, ~w(everyone server_members nobody))
     |> unsafe_validate_unique(:username, ChatApp.Repo)
     |> unique_constraint(:username)
   end

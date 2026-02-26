@@ -21,9 +21,15 @@ defmodule ChatAppWeb.UserSessionController do
 
     case Accounts.login_user_by_magic_link(token) do
       {:ok, {user, _expired_tokens}} ->
-        conn
-        |> put_flash(:info, info)
-        |> UserAuth.log_in_user(user, user_params)
+        if user.totp_enabled do
+          conn
+          |> put_session(:totp_pending_user_id, user.id)
+          |> redirect(to: ~p"/users/two-factor")
+        else
+          conn
+          |> put_flash(:info, info)
+          |> UserAuth.log_in_user(user, user_params)
+        end
 
       {:error, :not_found} ->
         conn
@@ -35,9 +41,15 @@ defmodule ChatAppWeb.UserSessionController do
   # email + password login
   def create(conn, %{"user" => %{"email" => email, "password" => password} = user_params}) do
     if user = Accounts.get_user_by_email_and_password(email, password) do
-      conn
-      |> put_flash(:info, "Welcome back!")
-      |> UserAuth.log_in_user(user, user_params)
+      if user.totp_enabled do
+        conn
+        |> put_session(:totp_pending_user_id, user.id)
+        |> redirect(to: ~p"/users/two-factor")
+      else
+        conn
+        |> put_flash(:info, "Welcome back!")
+        |> UserAuth.log_in_user(user, user_params)
+      end
     else
       form = Phoenix.Component.to_form(user_params, as: "user")
 

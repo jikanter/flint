@@ -16,6 +16,7 @@ defmodule ChatApp.Application do
       ChatAppWeb.Presence,
       {Registry, keys: :unique, name: ChatApp.Voice.RoomRegistry},
       ChatApp.Voice.RoomSupervisor,
+      ChatApp.Moderation.RaidDetector,
       # Start to serve requests, typically the last entry
       ChatAppWeb.Endpoint
     ]

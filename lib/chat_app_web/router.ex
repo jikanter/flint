@@ -98,5 +98,7 @@ defmodule ChatAppWeb.Router do
     get "/users/log-in/:token", UserSessionController, :confirm
     post "/users/log-in", UserSessionController, :create
     delete "/users/log-out", UserSessionController, :delete
+    get "/users/two-factor", TotpController, :challenge
+    post "/users/two-factor", TotpController, :verify
   end
 end

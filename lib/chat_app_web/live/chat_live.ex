@@ -1,7 +1,7 @@
 defmodule ChatAppWeb.ChatLive do
   use ChatAppWeb, :live_view
 
-  alias ChatApp.{Accounts, Chat}
+  alias ChatApp.{Accounts, Chat, ContentScanner, Moderation, RateLimiter}
   alias ChatApp.Chat.{Server, Channel, Message, Permissions}
   alias ChatAppWeb.Presence
 
@@ -82,6 +82,14 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:confirm_event, nil)
       |> assign(:confirm_params, %{})
       |> assign(:confirm_danger, false)
+      |> assign(:settings_tab, "general")
+      |> assign(:audit_logs, [])
+      |> assign(:automod_rules, [])
+      |> assign(:reports, [])
+      |> assign(:blocked_ids, Accounts.blocked_user_ids(user.id))
+      |> assign(:nsfw_confirmed, MapSet.new())
+      |> assign(:nsfw_pending_channel, nil)
+      |> assign(:raid_alert, false)
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -115,9 +123,10 @@ defmodule ChatAppWeb.ChatLive do
       Phoenix.PubSub.unsubscribe(ChatApp.PubSub, "channel:#{old_channel.id}")
     end
 
-    # Unsubscribe from old server presence
+    # Unsubscribe from old server presence and admin topic
     if old_server do
       Phoenix.PubSub.unsubscribe(ChatApp.PubSub, "presence:server:#{old_server.id}")
+      Phoenix.PubSub.unsubscribe(ChatApp.PubSub, "server:#{old_server.id}:admin")
 
       # Unsubscribe from old server's voice topics
       for vc <- socket.assigns.channels, vc.type == "voice" do
@@ -185,76 +194,99 @@ defmodule ChatAppWeb.ChatLive do
       roles = Chat.list_roles(server.id)
       custom_emojis = Chat.list_custom_emojis(server.id)
 
-      # Track presence
-      presence_topic = "presence:server:#{server.id}"
-      Phoenix.PubSub.subscribe(ChatApp.PubSub, presence_topic)
+      # NSFW gating: if channel is NSFW and not confirmed, show confirmation
+      if channel.nsfw && !MapSet.member?(socket.assigns.nsfw_confirmed, channel.id) do
+        socket
+        |> assign(:server, server)
+        |> assign(:channels, channels)
+        |> assign(:channel, nil)
+        |> assign(:members, Chat.list_members(server.id))
+        |> assign(:membership, membership)
+        |> assign(:roles, Chat.list_roles(server.id))
+        |> assign(:nsfw_pending_channel, channel)
+        |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
+        |> assign(:custom_emojis, Chat.list_custom_emojis(server.id))
+        |> assign(:raid_alert, server.raid_mode_active)
+        |> stream(:messages, [], reset: true)
+      else
+        # Track presence
+        presence_topic = "presence:server:#{server.id}"
+        Phoenix.PubSub.subscribe(ChatApp.PubSub, presence_topic)
 
-      if connected?(socket) do
-        Presence.track(self(), presence_topic, to_string(user.id), %{
-          username: user.username || user.email,
-          status: "online"
-        })
-      end
-
-      online_ids = presence_user_ids(presence_topic)
-      user_statuses = presence_statuses(presence_topic)
-
-      # Subscribe to all voice channel topics for this server
-      voice_channels = Enum.filter(channels, &(&1.type == "voice"))
-
-      for vc <- voice_channels do
-        Phoenix.PubSub.subscribe(ChatApp.PubSub, "voice:#{vc.id}")
-      end
-
-      voice_users = build_voice_users(voice_channels)
-
-      # Only load messages/subscribe for text channels
-      {messages, reply_counts, unread_counts, mention_counts} =
-        if channel.type == "text" do
-          Phoenix.PubSub.subscribe(ChatApp.PubSub, "channel:#{channel.id}")
-          msgs = Chat.list_messages(channel.id, limit: 50)
-          rc = Chat.count_replies(Enum.map(msgs, & &1.id))
-          Chat.mark_channel_read(user.id, channel.id)
-          uc = Chat.unread_counts_for_server(user.id, server.id)
-
-          mc =
-            Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)
-
-          {msgs, rc, uc, mc}
-        else
-          {[], %{}, Chat.unread_counts_for_server(user.id, server.id),
-           Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)}
+        if connected?(socket) do
+          Presence.track(self(), presence_topic, to_string(user.id), %{
+            username: user.username || user.email,
+            status: "online"
+          })
         end
 
-      oldest_id =
-        case messages do
-          [first | _] -> first.id
-          [] -> nil
+        online_ids = presence_user_ids(presence_topic)
+        user_statuses = presence_statuses(presence_topic)
+
+        # Subscribe to admin topic for raid alerts
+        Phoenix.PubSub.subscribe(ChatApp.PubSub, "server:#{server.id}:admin")
+
+        # Subscribe to all voice channel topics for this server
+        voice_channels = Enum.filter(channels, &(&1.type == "voice"))
+
+        for vc <- voice_channels do
+          Phoenix.PubSub.subscribe(ChatApp.PubSub, "voice:#{vc.id}")
         end
 
-      socket
-      |> assign(:server, server)
-      |> assign(:channels, channels)
-      |> assign(:channel, channel)
-      |> assign(:members, members)
-      |> assign(:membership, membership)
-      |> assign(:roles, roles)
-      |> assign(:bans, [])
-      |> assign(:online_user_ids, online_ids)
-      |> assign(:user_statuses, user_statuses)
-      |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
-      |> assign(:replying_to, nil)
-      |> assign(:reply_counts, reply_counts)
-      |> assign(:thread_parent, nil)
-      |> assign(:thread_messages, [])
-      |> assign(:unread_counts, unread_counts)
-      |> assign(:mention_counts, mention_counts)
-      |> assign(:voice_users, voice_users)
-      |> assign(:typing_users, %{})
-      |> assign(:custom_emojis, custom_emojis)
-      |> assign(:oldest_message_id, oldest_id)
-      |> assign(:has_more_messages, length(messages) == 50)
-      |> stream(:messages, messages, reset: true)
+        voice_users = build_voice_users(voice_channels)
+
+        # Only load messages/subscribe for text channels
+        {messages, reply_counts, unread_counts, mention_counts} =
+          if channel.type == "text" do
+            Phoenix.PubSub.subscribe(ChatApp.PubSub, "channel:#{channel.id}")
+            msgs = Chat.list_messages(channel.id, limit: 50)
+            rc = Chat.count_replies(Enum.map(msgs, & &1.id))
+            Chat.mark_channel_read(user.id, channel.id)
+            uc = Chat.unread_counts_for_server(user.id, server.id)
+
+            mc =
+              Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)
+
+            {msgs, rc, uc, mc}
+          else
+            {[], %{}, Chat.unread_counts_for_server(user.id, server.id),
+             Chat.mention_counts_for_server(user.id, server.id, user.username || user.email)}
+          end
+
+        oldest_id =
+          case messages do
+            [first | _] -> first.id
+            [] -> nil
+          end
+
+        socket
+        |> assign(:server, server)
+        |> assign(:channels, channels)
+        |> assign(:channel, channel)
+        |> assign(:members, members)
+        |> assign(:membership, membership)
+        |> assign(:roles, roles)
+        |> assign(:bans, [])
+        |> assign(:online_user_ids, online_ids)
+        |> assign(:user_statuses, user_statuses)
+        |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
+        |> assign(:replying_to, nil)
+        |> assign(:reply_counts, reply_counts)
+        |> assign(:thread_parent, nil)
+        |> assign(:thread_messages, [])
+        |> assign(:unread_counts, unread_counts)
+        |> assign(:mention_counts, mention_counts)
+        |> assign(:voice_users, voice_users)
+        |> assign(:typing_users, %{})
+        |> assign(:custom_emojis, custom_emojis)
+        |> assign(:oldest_message_id, oldest_id)
+        |> assign(:has_more_messages, length(messages) == 50)
+        |> assign(:nsfw_pending_channel, nil)
+        |> assign(:raid_alert, server.raid_mode_active)
+        |> stream(:messages, messages, reset: true)
+      end
+
+      # close NSFW else
     else
       socket
       |> put_flash(:error, "You are not a member of this server.")
@@ -378,62 +410,107 @@ defmodule ChatAppWeb.ChatLive do
     user = socket.assigns.current_scope.user
     channel = socket.assigns.channel
 
-    # Consume uploaded files
-    uploaded_files =
-      consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
-        filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
-        dest = Path.join(["priv/static/uploads", filename])
-        File.mkdir_p!(Path.dirname(dest))
-        File.cp!(path, dest)
+    membership = socket.assigns.membership
+    server = socket.assigns.server
 
-        {:ok,
-         %{
-           url: ~p"/uploads/#{filename}",
-           filename: entry.client_name,
-           content_type: entry.client_type
-         }}
-      end)
+    is_moderator =
+      membership && Permissions.has?(membership.role.permissions, Permissions.moderate())
 
-    # Merge attachment info into message params
-    message_params =
-      case uploaded_files do
-        [%{url: url, filename: fname, content_type: ctype} | _] ->
-          Map.merge(message_params, %{
-            "attachment_url" => url,
-            "attachment_filename" => fname,
-            "attachment_content_type" => ctype
-          })
+    # Check pipeline: timeout → rate limit → mention spam → automod
+    with :ok <- check_timeout(server, user),
+         :ok <- RateLimiter.check_message_rate(user.id, channel.id),
+         :ok <-
+           Moderation.check_mentions(message_params["content"], user.id, channel.id,
+             moderator: is_moderator
+           ),
+         :ok <- check_automod(message_params["content"], server) do
+      # Consume uploaded files with content scanning
+      uploaded_files =
+        consume_uploaded_entries(socket, :attachment, fn %{path: path}, entry ->
+          file_binary = File.read!(path)
 
-        _ ->
-          message_params
+          case ContentScanner.scan(file_binary) do
+            {:error, :infected, _threat} ->
+              {:ok, :infected}
+
+            _ ->
+              filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
+              dest = Path.join(["priv/static/uploads", filename])
+              File.mkdir_p!(Path.dirname(dest))
+              File.cp!(path, dest)
+
+              {:ok,
+               %{
+                 url: ~p"/uploads/#{filename}",
+                 filename: entry.client_name,
+                 content_type: entry.client_type
+               }}
+          end
+        end)
+
+      # Check if any file was infected
+      if Enum.any?(uploaded_files, &(&1 == :infected)) do
+        {:noreply, put_flash(socket, :error, "File rejected: malware detected.")}
+      else
+        # Merge attachment info into message params
+        message_params =
+          case uploaded_files do
+            [%{url: url, filename: fname, content_type: ctype} | _] ->
+              Map.merge(message_params, %{
+                "attachment_url" => url,
+                "attachment_filename" => fname,
+                "attachment_content_type" => ctype
+              })
+
+            _ ->
+              message_params
+          end
+
+        # Add reply_to_id if replying
+        message_params =
+          case socket.assigns.replying_to do
+            %{id: reply_id} -> Map.put(message_params, "reply_to_id", reply_id)
+            _ -> message_params
+          end
+
+        case Chat.create_message(message_params, channel, user) do
+          {:ok, message} ->
+            Phoenix.PubSub.broadcast(
+              ChatApp.PubSub,
+              "channel:#{channel.id}",
+              {:new_message, message}
+            )
+
+            # Fetch link previews asynchronously
+            ChatApp.Chat.LinkPreviewFetcher.fetch_for_message(message)
+
+            {:noreply,
+             socket
+             |> assign(:replying_to, nil)
+             |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
+             |> push_event("message_sent", %{})}
+
+          {:error, changeset} ->
+            {:noreply, assign(socket, :message_form, to_form(changeset))}
+        end
       end
 
-    # Add reply_to_id if replying
-    message_params =
-      case socket.assigns.replying_to do
-        %{id: reply_id} -> Map.put(message_params, "reply_to_id", reply_id)
-        _ -> message_params
-      end
+      # close infected check else
+    else
+      {:error, :rate_limited} ->
+        {:noreply, put_flash(socket, :error, "You're sending messages too fast. Slow down.")}
 
-    case Chat.create_message(message_params, channel, user) do
-      {:ok, message} ->
-        Phoenix.PubSub.broadcast(
-          ChatApp.PubSub,
-          "channel:#{channel.id}",
-          {:new_message, message}
-        )
+      {:error, :mention_spam} ->
+        {:noreply, put_flash(socket, :error, "Too many mentions in one message.")}
 
-        # Fetch link previews asynchronously
-        ChatApp.Chat.LinkPreviewFetcher.fetch_for_message(message)
+      {:error, :timed_out, timeout} ->
+        remaining = DateTime.diff(timeout.expires_at, DateTime.utc_now(), :second)
 
         {:noreply,
-         socket
-         |> assign(:replying_to, nil)
-         |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-         |> push_event("message_sent", %{})}
+         put_flash(socket, :error, "You are timed out for #{format_duration(remaining)}.")}
 
-      {:error, changeset} ->
-        {:noreply, assign(socket, :message_form, to_form(changeset))}
+      {:error, :automod_blocked, rule} ->
+        {:noreply, put_flash(socket, :error, "Blocked by AutoMod: #{rule.name}")}
     end
   end
 
@@ -950,7 +1027,287 @@ defmodule ChatAppWeb.ChatLive do
   def handle_event("open_settings", _, socket) do
     server = socket.assigns.server
     bans = Chat.list_bans(server.id)
-    {:noreply, assign(socket, :bans, bans)}
+    {:noreply, assign(socket, bans: bans, settings_tab: "general")}
+  end
+
+  def handle_event("switch_settings_tab", %{"tab" => tab}, socket) do
+    server = socket.assigns.server
+
+    socket =
+      case tab do
+        "audit_log" ->
+          logs = Moderation.list_audit_logs(server.id, limit: 50)
+          assign(socket, :audit_logs, logs)
+
+        "automod" ->
+          rules = Moderation.list_automod_rules(server.id)
+          assign(socket, :automod_rules, rules)
+
+        "reports" ->
+          reports = Moderation.list_reports(server.id)
+          assign(socket, :reports, reports)
+
+        _ ->
+          socket
+      end
+
+    {:noreply, assign(socket, :settings_tab, tab)}
+  end
+
+  ## Timeout Events
+
+  def handle_event("timeout_member", params, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      user_id = String.to_integer(params["user-id"])
+      duration = params["duration"] || "5m"
+      reason = params["reason"]
+      server = socket.assigns.server
+      moderator = socket.assigns.current_scope.user
+
+      case Moderation.timeout_user(server.id, user_id, moderator.id, duration, reason) do
+        {:ok, _timeout} ->
+          members = Chat.list_members(server.id)
+          {:noreply, socket |> assign(:members, members) |> put_flash(:info, "User timed out.")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not timeout user.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to timeout members.")}
+    end
+  end
+
+  def handle_event("remove_timeout", %{"user-id" => user_id_str}, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      user_id = String.to_integer(user_id_str)
+      server = socket.assigns.server
+      Moderation.remove_timeout(server.id, user_id)
+      {:noreply, put_flash(socket, :info, "Timeout removed.")}
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to manage timeouts.")}
+    end
+  end
+
+  ## AutoMod Events
+
+  def handle_event("create_automod_rule", params, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      server = socket.assigns.server
+
+      attrs = %{
+        "name" => params["name"],
+        "type" => params["type"],
+        "pattern" => params["pattern"],
+        "action" => params["action"] || "block",
+        "server_id" => server.id
+      }
+
+      case Moderation.create_automod_rule(attrs) do
+        {:ok, _rule} ->
+          rules = Moderation.list_automod_rules(server.id)
+          {:noreply, socket |> assign(:automod_rules, rules) |> put_flash(:info, "Rule created.")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not create rule.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to manage AutoMod.")}
+    end
+  end
+
+  def handle_event("toggle_automod_rule", %{"id" => id_str}, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      rule = Moderation.get_automod_rule!(String.to_integer(id_str))
+      {:ok, _} = Moderation.toggle_automod_rule(rule)
+      rules = Moderation.list_automod_rules(socket.assigns.server.id)
+      {:noreply, assign(socket, :automod_rules, rules)}
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission.")}
+    end
+  end
+
+  def handle_event("delete_automod_rule", %{"id" => id_str}, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      rule = Moderation.get_automod_rule!(String.to_integer(id_str))
+      {:ok, _} = Moderation.delete_automod_rule(rule)
+      rules = Moderation.list_automod_rules(socket.assigns.server.id)
+      {:noreply, socket |> assign(:automod_rules, rules) |> put_flash(:info, "Rule deleted.")}
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission.")}
+    end
+  end
+
+  ## Report Events
+
+  def handle_event("report_user", params, socket) do
+    user = socket.assigns.current_scope.user
+    server = socket.assigns.server
+
+    attrs = %{
+      "server_id" => server.id,
+      "reporter_id" => user.id,
+      "reported_user_id" => String.to_integer(params["user-id"]),
+      "reason" => params["reason"] || "other",
+      "description" => params["description"]
+    }
+
+    case Moderation.create_report(attrs) do
+      {:ok, _} ->
+        {:noreply, socket |> assign(:popover_user, nil) |> put_flash(:info, "Report submitted.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not submit report.")}
+    end
+  end
+
+  def handle_event("report_message", params, socket) do
+    user = socket.assigns.current_scope.user
+    server = socket.assigns.server
+    message = Chat.get_message!(String.to_integer(params["message-id"]))
+
+    attrs = %{
+      "server_id" => server.id,
+      "reporter_id" => user.id,
+      "reported_user_id" => message.user_id,
+      "message_id" => message.id,
+      "reason" => params["reason"] || "other",
+      "description" => params["description"]
+    }
+
+    case Moderation.create_report(attrs) do
+      {:ok, _} -> {:noreply, put_flash(socket, :info, "Message reported.")}
+      {:error, _} -> {:noreply, put_flash(socket, :error, "Could not submit report.")}
+    end
+  end
+
+  def handle_event("resolve_report", params, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      user = socket.assigns.current_scope.user
+      report_id = String.to_integer(params["report-id"])
+
+      case Moderation.resolve_report(report_id, user.id, params) do
+        {:ok, _} ->
+          reports = Moderation.list_reports(socket.assigns.server.id)
+          {:noreply, socket |> assign(:reports, reports) |> put_flash(:info, "Report resolved.")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not resolve report.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to manage reports.")}
+    end
+  end
+
+  ## Purge Events
+
+  def handle_event("purge_messages", params, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      channel = socket.assigns.channel
+      count = String.to_integer(params["count"] || "10")
+      user_id = if params["user-id"], do: String.to_integer(params["user-id"])
+      moderator = socket.assigns.current_scope.user
+
+      {:ok, deleted} = Moderation.purge_messages(channel.id, count: count, user_id: user_id)
+
+      Moderation.log_action(socket.assigns.server.id, moderator.id, "messages_purged",
+        target_type: "channel",
+        target_id: channel.id,
+        metadata: %{count: deleted}
+      )
+
+      {:noreply, put_flash(socket, :info, "Purged #{deleted} messages.")}
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to purge messages.")}
+    end
+  end
+
+  ## NSFW Confirmation
+
+  def handle_event("confirm_nsfw", _params, socket) do
+    pending = socket.assigns.nsfw_pending_channel
+
+    if pending do
+      user = socket.assigns.current_scope.user
+      server = socket.assigns.server
+
+      socket =
+        socket
+        |> assign(:nsfw_confirmed, MapSet.put(socket.assigns.nsfw_confirmed, pending.id))
+        |> assign(:nsfw_pending_channel, nil)
+        |> load_server_and_channel(user, server.id, pending.id)
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("decline_nsfw", _params, socket) do
+    server = socket.assigns.server
+
+    socket =
+      socket
+      |> assign(:nsfw_pending_channel, nil)
+
+    # Navigate to first non-NSFW text channel
+    if server do
+      channels = Chat.list_channels(server.id)
+      safe_channel = Enum.find(channels, fn c -> c.type == "text" && !c.nsfw end)
+
+      if safe_channel do
+        {:noreply,
+         push_navigate(socket, to: ~p"/chat/servers/#{server.id}/channels/#{safe_channel.id}")}
+      else
+        {:noreply, push_navigate(socket, to: ~p"/chat/servers/#{server.id}")}
+      end
+    else
+      {:noreply, push_navigate(socket, to: ~p"/chat")}
+    end
+  end
+
+  ## Anti-Raid
+
+  def handle_event("toggle_anti_raid", _params, socket) do
+    server = socket.assigns.server
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.administrator()) do
+      new_val = !server.anti_raid_enabled
+      {:ok, updated} = Chat.update_server(server, %{anti_raid_enabled: new_val})
+
+      {:noreply,
+       socket
+       |> assign(:server, updated)
+       |> assign(:settings_server_form, to_form(Server.changeset(updated, %{})))}
+    else
+      {:noreply, put_flash(socket, :error, "No permission.")}
+    end
+  end
+
+  def handle_event("deactivate_raid_mode", _params, socket) do
+    server = socket.assigns.server
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.administrator()) do
+      {:ok, updated} = Moderation.deactivate_raid_mode(server.id)
+      {:noreply, socket |> assign(:server, updated) |> assign(:raid_alert, false)}
+    else
+      {:noreply, put_flash(socket, :error, "No permission.")}
+    end
   end
 
   def handle_event("update_server", %{"server" => server_params}, socket) do
@@ -1339,9 +1696,56 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :popover_user, nil)}
   end
 
+  def handle_event("block_user", %{"user-id" => user_id_str}, socket) do
+    user = socket.assigns.current_scope.user
+    target_id = String.to_integer(user_id_str)
+
+    case Accounts.block_user(user.id, target_id) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(:blocked_ids, MapSet.put(socket.assigns.blocked_ids, target_id))
+         |> assign(:popover_user, nil)
+         |> put_flash(:info, "User blocked.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not block user.")}
+    end
+  end
+
+  def handle_event("unblock_user", %{"user-id" => user_id_str}, socket) do
+    user = socket.assigns.current_scope.user
+    target_id = String.to_integer(user_id_str)
+
+    case Accounts.unblock_user(user.id, target_id) do
+      {:ok, _} ->
+        {:noreply,
+         socket
+         |> assign(:blocked_ids, MapSet.delete(socket.assigns.blocked_ids, target_id))
+         |> put_flash(:info, "User unblocked.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not unblock user.")}
+    end
+  end
+
   ## Deferred Channel Loading (skeleton screens)
 
   @impl true
+  def handle_info(:raid_mode_activated, socket) do
+    {:noreply,
+     socket
+     |> assign(:raid_alert, true)
+     |> put_flash(:error, "Raid detected! Raid mode has been activated — new joins are blocked.")}
+  end
+
+  def handle_info(:raid_mode_deactivated, socket) do
+    {:noreply,
+     socket
+     |> assign(:raid_alert, false)
+     |> put_flash(:info, "Raid mode has been deactivated.")}
+  end
+
   def handle_info({:load_channel_data, server_id, channel_id}, socket) do
     user = socket.assigns.current_scope.user
 
@@ -1781,6 +2185,30 @@ defmodule ChatAppWeb.ChatLive do
   defp upload_error_to_string(:too_many_files), do: "Only one file per message"
   defp upload_error_to_string(:not_accepted), do: "File type not supported"
   defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
+
+  defp check_timeout(server, _user) when is_nil(server), do: :ok
+
+  defp check_timeout(server, user) do
+    case Moderation.get_active_timeout(server.id, user.id) do
+      nil -> :ok
+      timeout -> {:error, :timed_out, timeout}
+    end
+  end
+
+  defp check_automod(_content, nil), do: :ok
+
+  defp check_automod(content, server) do
+    case Moderation.check_automod(content, server.id) do
+      {:ok, :pass} -> :ok
+      {:blocked, rule} -> {:error, :automod_blocked, rule}
+      {:flagged, _rule} -> :ok
+    end
+  end
+
+  defp format_duration(seconds) when seconds < 60, do: "#{seconds} seconds"
+  defp format_duration(seconds) when seconds < 3600, do: "#{div(seconds, 60)} minutes"
+  defp format_duration(seconds) when seconds < 86400, do: "#{div(seconds, 3600)} hours"
+  defp format_duration(seconds), do: "#{div(seconds, 86400)} days"
 
   def highlight_mentions(content, members \\ []) do
     member_map =

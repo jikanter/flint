@@ -11,24 +11,26 @@ defmodule ChatApp.Chat.Permissions do
   @manage_messages 1 <<< 2
   @manage_members 1 <<< 3
   @administrator 1 <<< 4
+  @moderate 1 <<< 5
 
   def send_messages, do: @send_messages
   def manage_channels, do: @manage_channels
   def manage_messages, do: @manage_messages
   def manage_members, do: @manage_members
   def administrator, do: @administrator
+  def moderate, do: @moderate
 
   @doc "All non-admin permission flags."
   def all do
     @send_messages ||| @manage_channels ||| @manage_messages ||| @manage_members |||
-      @administrator
+      @administrator ||| @moderate
   end
 
   @doc "Default permissions for each built-in role."
   def defaults(:owner), do: @administrator
 
   def defaults(:admin),
-    do: @manage_channels ||| @manage_messages ||| @manage_members ||| @send_messages
+    do: @manage_channels ||| @manage_messages ||| @manage_members ||| @send_messages ||| @moderate
 
   def defaults(:member), do: @send_messages
 
@@ -44,7 +46,8 @@ defmodule ChatApp.Chat.Permissions do
       {@manage_channels, :manage_channels},
       {@manage_messages, :manage_messages},
       {@manage_members, :manage_members},
-      {@administrator, :administrator}
+      {@administrator, :administrator},
+      {@moderate, :moderate}
     ]
 
     for {bit, name} <- flags, (permissions &&& bit) != 0, do: name

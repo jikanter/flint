@@ -5,19 +5,52 @@ defmodule ChatApp.DirectMessages do
 
   import Ecto.Query
   alias ChatApp.Repo
+  alias ChatApp.{Accounts, Chat}
   alias ChatApp.Chat.{Conversation, ConversationMember, Message}
 
   ## Conversations
 
   def find_or_create_dm(user1_id, user2_id) do
-    # Find existing DM between these two users
-    case find_dm(user1_id, user2_id) do
-      %Conversation{} = conv ->
-        {:ok, conv}
+    # Check blocks in both directions
+    if Accounts.blocked?(user1_id, user2_id) or Accounts.blocked?(user2_id, user1_id) do
+      {:error, :blocked}
+    else
+      # Check DM policy of target user
+      case check_dm_policy(user1_id, user2_id) do
+        :ok ->
+          case find_dm(user1_id, user2_id) do
+            %Conversation{} = conv -> {:ok, conv}
+            nil -> create_dm(user1_id, user2_id)
+          end
 
-      nil ->
-        create_dm(user1_id, user2_id)
+        {:error, _} = error ->
+          error
+      end
     end
+  end
+
+  defp check_dm_policy(sender_id, receiver_id) do
+    receiver = Accounts.get_user!(receiver_id)
+
+    case receiver.dm_policy do
+      "everyone" ->
+        :ok
+
+      "server_members" ->
+        if shares_server?(sender_id, receiver_id), do: :ok, else: {:error, :dm_policy_denied}
+
+      "nobody" ->
+        {:error, :dm_policy_denied}
+    end
+  end
+
+  defp shares_server?(user1_id, user2_id) do
+    from(m1 in Chat.Membership,
+      join: m2 in Chat.Membership,
+      on: m1.server_id == m2.server_id,
+      where: m1.user_id == ^user1_id and m2.user_id == ^user2_id
+    )
+    |> Repo.exists?()
   end
 
   defp find_dm(user1_id, user2_id) do
@@ -103,22 +136,30 @@ defmodule ChatApp.DirectMessages do
   end
 
   def create_message(attrs, conversation, user) do
-    %Message{}
-    |> Message.changeset(attrs)
-    |> Ecto.Changeset.put_change(:conversation_id, conversation.id)
-    |> Ecto.Changeset.put_change(:user_id, user.id)
-    |> Repo.insert()
-    |> case do
-      {:ok, message} ->
-        # Touch conversation updated_at so it sorts to top
-        conversation
-        |> Ecto.Changeset.change(%{updated_at: DateTime.utc_now(:second)})
-        |> Repo.update()
+    # Check if either party has blocked the other
+    conversation = Repo.preload(conversation, conversation_members: :user)
+    other = other_user(conversation, user.id)
 
-        {:ok, Repo.preload(message, @dm_preloads)}
+    if other && (Accounts.blocked?(user.id, other.id) || Accounts.blocked?(other.id, user.id)) do
+      {:error, :blocked}
+    else
+      %Message{}
+      |> Message.changeset(attrs)
+      |> Ecto.Changeset.put_change(:conversation_id, conversation.id)
+      |> Ecto.Changeset.put_change(:user_id, user.id)
+      |> Repo.insert()
+      |> case do
+        {:ok, message} ->
+          # Touch conversation updated_at so it sorts to top
+          conversation
+          |> Ecto.Changeset.change(%{updated_at: DateTime.utc_now(:second)})
+          |> Repo.update()
 
-      error ->
-        error
+          {:ok, Repo.preload(message, @dm_preloads)}
+
+        error ->
+          error
+      end
     end
   end
 
