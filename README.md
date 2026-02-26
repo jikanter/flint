@@ -1,18 +1,20 @@
-# ChatApp
+# Flint
 
-To start your Phoenix server:
+Flint Monorepo
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+Subdirectories contain
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+- [Docs](./docs) : documentation
+- [Desktop](./desktop) : desktop application
+- [Mobile](./mobile) : mobile application
+- [Marketing](./marketing) : marketing resources
+- [Data](./data) : data infrastructure
+- [Ops](./ops) : ops and infrastructure
+- [Assets](./assets) : assets and creative
 
-Ready to run in production? Please [check our deployment guides](https://hexdocs.pm/phoenix/deployment.html).
+# Installation
 
-## Learn more
+* Run the desktop application with `cd desktop && npx tauri dev`
+* Start Phoenix endpoint with `source .envrc && mix phx.server` or inside IEx with `iex -S mix phx.server`
+* Visit the app at [`localhost:4000`](http://localhost:4000) from your browser.
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://hexdocs.pm/phoenix/overview.html
-* Docs: https://hexdocs.pm/phoenix
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
