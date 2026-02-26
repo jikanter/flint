@@ -246,16 +246,16 @@ UX/brand alignment + rich text and content embedding.
 
 ### Phase 27: Infrastructure & Quality [DONE]
 
-Production readiness, bug fixes, and desktop app hardening. Remaining infrastructure items (deployment, S3, caching, tests) redistributed to Phases 30-35.
+Production readiness, bug fixes, and desktop app hardening. Remaining items (deployment, S3, rate limiting, search upgrade, tests, accessibility) redistributed to Phases 30-35.
 
 **Bug Fixes**
-- [x] Fix user link branding (already resolved — no remaining blurple references)
+- [x] Fix user link branding (no remaining blurple references)
 - [x] Fix chat box — text not clearing after send (push_event + InsertEmoji hook reset)
-- [x] Fix @mentions — now clickable links to user profiles (highlight_mentions/2 with member lookup)
+- [x] Fix @mentions — clickable links to user profiles (highlight_mentions/2 with member lookup)
 - [x] Fix image upload — normalized path construction to relative paths + mkdir_p
 
 **Desktop App Polish**
-- [x] Badge count selector hardened (data-badge-type attribute instead of brittle CSS selector)
+- [x] Badge count selector hardened (data-badge-type attribute)
 - [x] PTT state machine robustness (restore previous mute state on release)
 - [x] Notification mock completeness (addEventListener/removeEventListener stubs)
 - [x] Offline error boundary (Flint-branded reconnecting overlay with retry)
