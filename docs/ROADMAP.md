@@ -31,6 +31,8 @@ Phase 30 (Safety) ─── PRE-LAUNCH BLOCKER
   │     └── Phase 33 (Engagement)  [after 32A infrastructure]
   ├── Phase 34 (Developer Platform)[after 30 + 32A]
   └── Phase 35 (Enterprise Safety) [after 30 + 34]
+Phase 36 (Ux) --- Pre-Launch UX updates [after 30-36]
+
 ```
 
 ## Shared Infrastructure (build once, used across phases)
@@ -56,6 +58,7 @@ Phase 30 (Safety) ─── PRE-LAUNCH BLOCKER
 | 33 | Engagement Layer | TODO | [phase-33.md](phases/phase-33.md) |
 | 34 | Developer Platform | TODO | [phase-34.md](phases/phase-34.md) |
 | 35 | Advanced Safety & Enterprise | TODO | [phase-35.md](phases/phase-35.md) |
+| 36 | Pre-launch Ux Updates | TODO | [phase-36.md](phases/phase-36.md) |
 
 ---
 
