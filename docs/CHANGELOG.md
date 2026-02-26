@@ -210,6 +210,24 @@ Native desktop experience via Tauri v2 WebView shell pointing at the Phoenix ser
 - [x] VoiceChat hook PTT interface (`window.__flintVoice` with setMuted/isMuted)
 - [x] App icons generated from Flint spark SVG (icns, ico, PNG sizes)
 
+### Phase 24: Voice & Video Upgrades [DONE]
+
+Replaced P2P WebRTC mesh with server-side SFU using ex_webrtc. Room/Peer GenServer tree, RNNoise WASM noise suppression, camera video, screen sharing, simulcast, and per-channel bitrate config.
+
+- [x] SFU integration (ex_webrtc) — dependency added, Peer GenServer started
+- [x] TURN server (Rel, Elixir TURN) — IceConfig module with env-based config, time-limited credentials
+- [x] Room/RoomSupervisor GenServer tree
+- [x] VoiceChat hook rewrite (P2P → SFU)
+- [x] Noise suppression (RNNoise via WASM)
+- [x] Screen sharing (WebRTC getDisplayMedia)
+- [x] Camera video streams
+- [x] Video grid layout (CSS Grid)
+- [x] Bandwidth-adaptive quality (simulcast)
+- [x] Voice quality indicator (RTT/ping display)
+- [x] VAD sensitivity slider
+- [x] ICE restart & reconnection
+- [x] Per-channel bitrate configuration
+
 ### Phase 26: Message Enhancements & UX Refresh [DONE]
 
 UX/brand alignment + rich text and content embedding.
@@ -225,6 +243,27 @@ UX/brand alignment + rich text and content embedding.
 - [x] Message history pagination (cursor-based, IntersectionObserver sentinel, scroll-position preservation)
 - [x] Custom emoji uploads (per-server, admin upload UI, `:name:` syntax rendering, emoji picker section)
 - [x] Message edit history (version table, clickable "(edited)" indicator, inline history popover)
+
+### Phase 27: Infrastructure & Quality [DONE]
+
+Production readiness, bug fixes, and desktop app hardening. Remaining infrastructure items (deployment, S3, caching, tests) redistributed to Phases 30-35.
+
+**Bug Fixes**
+- [x] Fix user link branding (already resolved — no remaining blurple references)
+- [x] Fix chat box — text not clearing after send (push_event + InsertEmoji hook reset)
+- [x] Fix @mentions — now clickable links to user profiles (highlight_mentions/2 with member lookup)
+- [x] Fix image upload — normalized path construction to relative paths + mkdir_p
+
+**Desktop App Polish**
+- [x] Badge count selector hardened (data-badge-type attribute instead of brittle CSS selector)
+- [x] PTT state machine robustness (restore previous mute state on release)
+- [x] Notification mock completeness (addEventListener/removeEventListener stubs)
+- [x] Offline error boundary (Flint-branded reconnecting overlay with retry)
+- [x] Deep link validation (whitelist allowed prefixes, reject path traversal)
+- [x] Tray status sync to server (emit event to WebView → LiveView Presence update)
+- [x] Splash/loading screen (Flint-branded with ember glow animation)
+- [x] Desktop logging (log crate + strategic debug/info statements)
+- [x] Sidebar observer improved (MutationObserver instead of polling interval)
 
 ### Phase 28: Foundation Polish [DONE]
 
