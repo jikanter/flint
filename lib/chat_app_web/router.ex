@@ -28,6 +28,22 @@ defmodule ChatAppWeb.Router do
     get "/", PageController, :home
   end
 
+  # Well-known files for Universal Links (iOS) and App Links (Android)
+  scope "/.well-known", ChatAppWeb do
+    pipe_through :api
+
+    get "/apple-app-site-association", WellKnownController, :apple_app_site_association
+    get "/assetlinks.json", WellKnownController, :assetlinks
+  end
+
+  # Mobile API endpoints (device token registration)
+  scope "/api/mobile", ChatAppWeb do
+    pipe_through [:api, :fetch_session, :fetch_current_scope_for_user, :require_authenticated_user_api]
+
+    post "/device_tokens", MobileController, :register_device
+    delete "/device_tokens", MobileController, :unregister_device
+  end
+
   # Stripe webhooks - must be outside browser pipeline (no CSRF)
   scope "/webhooks", ChatAppWeb do
     pipe_through :stripe_webhook

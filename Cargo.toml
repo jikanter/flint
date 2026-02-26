@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = [
+    "desktop/src-tauri",
+    "mobile/src-tauri",
+    "shared/flint-core",
+]

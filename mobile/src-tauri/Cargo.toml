@@ -1,0 +1,22 @@
+[package]
+name = "flint-mobile"
+version = "0.1.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+flint-core = { path = "../../shared/flint-core" }
+tauri = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-haptics = "2"
+tauri-plugin-biometric = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+
+[lib]
+name = "flint_mobile_lib"
+crate-type = ["staticlib", "cdylib", "lib"]
