@@ -49,6 +49,8 @@ defmodule ChatApp.Accounts.UserNotifier do
   end
 
   defp deliver_magic_link_instructions(user, url) do
+    deep_link_url = to_deep_link(url)
+
     deliver(user.email, "Log in instructions", """
 
     ==============================
@@ -59,6 +61,10 @@ defmodule ChatApp.Accounts.UserNotifier do
 
     #{url}
 
+    Using the Flint desktop app? Click here instead:
+
+    #{deep_link_url}
+
     If you didn't request this email, please ignore this.
 
     ==============================
@@ -66,6 +72,8 @@ defmodule ChatApp.Accounts.UserNotifier do
   end
 
   defp deliver_confirmation_instructions(user, url) do
+    deep_link_url = to_deep_link(url)
+
     deliver(user.email, "Confirmation instructions", """
 
     ==============================
@@ -76,9 +84,18 @@ defmodule ChatApp.Accounts.UserNotifier do
 
     #{url}
 
+    Using the Flint desktop app? Click here instead:
+
+    #{deep_link_url}
+
     If you didn't create an account with us, please ignore this.
 
     ==============================
     """)
+  end
+
+  defp to_deep_link(url) do
+    path = URI.parse(url).path
+    "flint://" <> String.trim_leading(path, "/")
   end
 end
