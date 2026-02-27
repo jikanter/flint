@@ -33,7 +33,19 @@ defmodule ChatApp.Chat.Server do
 
   def changeset(server, attrs) do
     server
-    |> cast(attrs, [:name, :icon_url, :anti_raid_enabled, :raid_mode_active, :discoverable, :category, :description, :banner_url, :welcome_config, :rules_text, :onboarding_config])
+    |> cast(attrs, [
+      :name,
+      :icon_url,
+      :anti_raid_enabled,
+      :raid_mode_active,
+      :discoverable,
+      :category,
+      :description,
+      :banner_url,
+      :welcome_config,
+      :rules_text,
+      :onboarding_config
+    ])
     |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 100)
     |> validate_length(:description, max: 500)

@@ -23,6 +23,9 @@ defmodule ChatApp.Chat.ChannelOverride do
     override
     |> cast(attrs, [:allow, :deny, :channel_id, :role_id, :user_id])
     |> validate_required([:channel_id])
-    |> check_constraint(:role_id, name: :role_or_user_required, message: "exactly one of role or user must be set")
+    |> check_constraint(:role_id,
+      name: :role_or_user_required,
+      message: "exactly one of role or user must be set"
+    )
   end
 end

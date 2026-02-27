@@ -24,7 +24,9 @@ defmodule ChatApp.Accounts.OAuth do
     %ConnectedAccount{}
     |> ConnectedAccount.changeset(Map.put(attrs, :user_id, user_id))
     |> Repo.insert(
-      on_conflict: {:replace, [:provider_username, :access_token, :refresh_token, :token_expires_at, :updated_at]},
+      on_conflict:
+        {:replace,
+         [:provider_username, :access_token, :refresh_token, :token_expires_at, :updated_at]},
       conflict_target: [:provider, :user_id]
     )
   end

@@ -29,7 +29,9 @@ defmodule ChatApp.Repo.Migrations.CreateConnectedAccountsAndShop do
 
     create table(:user_decorations) do
       add :user_id, references(:users, on_delete: :delete_all), null: false
-      add :avatar_decoration_id, references(:avatar_decorations, on_delete: :delete_all), null: false
+
+      add :avatar_decoration_id, references(:avatar_decorations, on_delete: :delete_all),
+        null: false
 
       timestamps(type: :utc_datetime)
     end

@@ -44,7 +44,10 @@ defmodule ChatApp.Chat.DiscoveryTest do
       {s, _} = server_fixture(user, %{name: "Elixir Hub"})
 
       s
-      |> Ecto.Changeset.change(%{discoverable: true, description: "A community for Elixir developers"})
+      |> Ecto.Changeset.change(%{
+        discoverable: true,
+        description: "A community for Elixir developers"
+      })
       |> ChatApp.Repo.update!()
 
       results = Chat.list_discoverable_servers(search: "Elixir")

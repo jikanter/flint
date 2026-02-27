@@ -96,11 +96,11 @@ defmodule ChatAppWeb.ShopLive do
                 <%= if item.image_url do %>
                   <img src={item.image_url} class="w-full h-32 object-cover rounded mb-3" />
                 <% end %>
-                <h3 class="font-bold text-flint-text"><%= item.name %></h3>
-                <p class="text-flint-muted text-sm mt-1"><%= item.description %></p>
+                <h3 class="font-bold text-flint-text">{item.name}</h3>
+                <p class="text-flint-muted text-sm mt-1">{item.description}</p>
                 <div class="flex items-center justify-between mt-3">
                   <span class="text-flint-ember font-bold">
-                    $<%= :erlang.float_to_binary(item.price_cents / 100, decimals: 2) %>
+                    ${:erlang.float_to_binary(item.price_cents / 100, decimals: 2)}
                   </span>
                   <%= if item.id in @owned_item_ids do %>
                     <span class="text-green-400 text-sm font-medium">Owned</span>
@@ -123,8 +123,8 @@ defmodule ChatAppWeb.ShopLive do
                 <div class="w-20 h-20 mx-auto mb-3 relative">
                   <img src={decoration.image_url} class="w-full h-full object-contain" />
                 </div>
-                <h3 class="font-bold text-flint-text text-sm"><%= decoration.name %></h3>
-                <p class="text-flint-muted text-xs"><%= decoration.category %></p>
+                <h3 class="font-bold text-flint-text text-sm">{decoration.name}</h3>
+                <p class="text-flint-muted text-xs">{decoration.category}</p>
                 <div class="mt-3">
                   <%= if decoration.id in @owned_decoration_ids do %>
                     <button
@@ -136,7 +136,7 @@ defmodule ChatAppWeb.ShopLive do
                     </button>
                   <% else %>
                     <span class="text-flint-ember text-sm font-bold">
-                      $<%= :erlang.float_to_binary(decoration.price_cents / 100, decimals: 2) %>
+                      ${:erlang.float_to_binary(decoration.price_cents / 100, decimals: 2)}
                     </span>
                   <% end %>
                 </div>

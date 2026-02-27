@@ -261,7 +261,13 @@ defmodule ChatApp.Billing do
   Uses connected account with 90/10 revenue split.
   """
   def subscribe_to_server(%User{} = user, %CreatorTier{} = tier, opts \\ []) do
-    success_url = Keyword.get(opts, :success_url, "#{base_url()}/chat/servers/#{tier.server_id}?subscribed=true")
+    success_url =
+      Keyword.get(
+        opts,
+        :success_url,
+        "#{base_url()}/chat/servers/#{tier.server_id}?subscribed=true"
+      )
+
     cancel_url = Keyword.get(opts, :cancel_url, "#{base_url()}/chat/servers/#{tier.server_id}")
 
     # Get the server owner's connected account
@@ -402,7 +408,8 @@ defmodule ChatApp.Billing do
                     Accounts.update_user_subscription(user, %{
                       subscription_status: "active",
                       subscription_plan: plan,
-                      subscription_expires_at: DateTime.from_unix!(subscription.current_period_end)
+                      subscription_expires_at:
+                        DateTime.from_unix!(subscription.current_period_end)
                     })
 
                   {:error, _} ->

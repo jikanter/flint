@@ -8,7 +8,9 @@ defmodule ChatApp.Workers.LinkPreviewWorker do
   alias ChatApp.Chat.LinkPreviewFetcher
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"message_id" => message_id, "channel_id" => channel_id, "url" => url}}) do
+  def perform(%Oban.Job{
+        args: %{"message_id" => message_id, "channel_id" => channel_id, "url" => url}
+      }) do
     case LinkPreviewFetcher.fetch_og_metadata(url) do
       {:ok, metadata} ->
         case Chat.create_link_preview(message_id, url, metadata) do

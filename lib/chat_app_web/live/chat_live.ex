@@ -108,6 +108,10 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:quick_switcher_selected_index, 0)
       |> assign(:shortcuts_help_open, false)
       |> assign(:context_menu, nil)
+      # Developer Platform: Slash commands
+      |> assign(:slash_command_suggestions, [])
+      |> assign(:show_slash_commands, false)
+      |> assign(:server_slash_commands, [])
       # Phase 33 Wave 1: GIF, Status, Nicknames
       |> assign(:gif_picker_open, false)
       |> assign(:gif_results, [])
@@ -318,6 +322,9 @@ defmodule ChatAppWeb.ChatLive do
         |> assign(:raid_alert, server.raid_mode_active)
         |> assign(:categories, categories)
         |> assign(:notification_levels, Chat.notification_levels_for_server(user.id, server.id))
+        |> assign(:server_slash_commands, ChatApp.Developers.list_slash_commands(server.id))
+        |> assign(:slash_command_suggestions, [])
+        |> assign(:show_slash_commands, false)
         |> stream(:messages, messages, reset: true)
       end
 
@@ -441,11 +448,92 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
-  ## Events
+  ## Slash Commands
 
+  @impl true
+  def handle_event("select_slash_command", %{"name" => name}, socket) do
+    # When user selects a slash command from autocomplete, execute it
+    command = Enum.find(socket.assigns.server_slash_commands, &(&1.name == name))
+
+    if command do
+      execute_slash_command(command, socket)
+    else
+      {:noreply, assign(socket, show_slash_commands: false, slash_command_suggestions: [])}
+    end
+  end
+
+  defp execute_slash_command(command, socket) do
+    user = socket.assigns.current_scope.user
+    channel = socket.assigns.channel
+
+    # POST to handler_url with context
+    payload =
+      Jason.encode!(%{
+        command: command.name,
+        user_id: user.id,
+        channel_id: channel.id,
+        server_id: channel.server_id
+      })
+
+    Task.start(fn ->
+      :httpc.request(
+        :post,
+        {String.to_charlist(command.handler_url), [{~c"content-type", ~c"application/json"}],
+         ~c"application/json", String.to_charlist(payload)},
+        [{:timeout, 10_000}],
+        []
+      )
+    end)
+
+    {:noreply,
+     socket
+     |> assign(:show_slash_commands, false)
+     |> assign(:slash_command_suggestions, [])
+     |> put_flash(:info, "Command /#{command.name} executed")}
+  end
+
+  @impl true
+  def handle_event("component_interaction", params, socket) do
+    user = socket.assigns.current_scope.user
+    message_id = params["message-id"]
+    custom_id = params["custom-id"]
+    interaction_type = params["type"]
+    value = params["value"]
+
+    # Broadcast interaction to bots via PubSub
+    message = Chat.get_message(String.to_integer(message_id))
+
+    if message && message.user.bot do
+      Phoenix.PubSub.broadcast(ChatApp.PubSub, "interaction:#{message.user_id}", %{
+        type: "INTERACTION_CREATE",
+        custom_id: custom_id,
+        interaction_type: interaction_type,
+        value: value,
+        user_id: user.id,
+        message_id: message.id,
+        channel_id: message.channel_id
+      })
+    end
+
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_event("send_message", %{"message" => message_params}, socket) do
     user = socket.assigns.current_scope.user
     channel = socket.assigns.channel
+
+    # Check for slash command
+    content = message_params["content"] || ""
+
+    if String.starts_with?(content, "/") and socket.assigns.server do
+      command_name = content |> String.trim_leading("/") |> String.split(" ") |> hd()
+
+      case Enum.find(socket.assigns.server_slash_commands, &(&1.name == command_name)) do
+        nil -> :ok
+        command -> execute_slash_command(command, socket)
+      end
+    end
 
     membership = socket.assigns.membership
     server = socket.assigns.server
@@ -1553,6 +1641,7 @@ defmodule ChatAppWeb.ChatLive do
 
   def handle_event("toggle_quick_switcher", _, socket) do
     open = !socket.assigns.quick_switcher_open
+
     {:noreply,
      socket
      |> assign(:quick_switcher_open, open)
@@ -1601,6 +1690,7 @@ defmodule ChatAppWeb.ChatLive do
       %{type: "channel", id: id} ->
         # Find the server for this channel
         channel = Chat.get_channel!(id)
+
         {:noreply,
          socket
          |> assign(:quick_switcher_open, false)
@@ -1626,6 +1716,7 @@ defmodule ChatAppWeb.ChatLive do
 
       %{type: "channel", id: id} ->
         channel = Chat.get_channel!(id)
+
         {:noreply,
          socket
          |> assign(:quick_switcher_open, false)
@@ -1654,7 +1745,11 @@ defmodule ChatAppWeb.ChatLive do
         Chat.mark_channel_read(socket.assigns.current_scope.user.id, socket.assigns.channel.id)
         unread_counts = Map.put(socket.assigns.unread_counts, socket.assigns.channel.id, 0)
         mention_counts = Map.put(socket.assigns.mention_counts, socket.assigns.channel.id, 0)
-        {:noreply, socket |> assign(:unread_counts, unread_counts) |> assign(:mention_counts, mention_counts)}
+
+        {:noreply,
+         socket
+         |> assign(:unread_counts, unread_counts)
+         |> assign(:mention_counts, mention_counts)}
 
       true ->
         {:noreply, socket}
@@ -1673,12 +1768,16 @@ defmodule ChatAppWeb.ChatLive do
       case Chat.list_messages(socket.assigns.channel.id, limit: 20) do
         messages when is_list(messages) ->
           last_own = Enum.find(messages, fn m -> m.user_id == user.id end)
+
           if last_own do
             edit_form = to_form(Message.changeset(last_own, %{}))
-            {:noreply, socket |> assign(:editing_message_id, last_own.id) |> assign(:edit_form, edit_form)}
+
+            {:noreply,
+             socket |> assign(:editing_message_id, last_own.id) |> assign(:edit_form, edit_form)}
           else
             {:noreply, socket}
           end
+
         _ ->
           {:noreply, socket}
       end
@@ -1949,11 +2048,15 @@ defmodule ChatAppWeb.ChatLive do
               _ -> nil
             end
 
-          Chat.create_poll(message, %{
-            question: params["question"],
-            multiple_choice: params["multiple_choice"] == "true",
-            expires_at: expires_at
-          }, options)
+          Chat.create_poll(
+            message,
+            %{
+              question: params["question"],
+              multiple_choice: params["multiple_choice"] == "true",
+              expires_at: expires_at
+            },
+            options
+          )
 
           {:noreply, assign(socket, :poll_form_open, false)}
 
@@ -2069,7 +2172,11 @@ defmodule ChatAppWeb.ChatLive do
   def handle_event("clear_status", _, socket) do
     user = socket.assigns.current_scope.user
 
-    case Accounts.update_user_status(user, %{status_text: nil, status_emoji: nil, status_expires_at: nil}) do
+    case Accounts.update_user_status(user, %{
+           status_text: nil,
+           status_emoji: nil,
+           status_expires_at: nil
+         }) do
       {:ok, updated_user} ->
         {:noreply,
          socket
@@ -2084,7 +2191,8 @@ defmodule ChatAppWeb.ChatLive do
   ## Nicknames
 
   def handle_event("open_nickname_modal", %{"member-id" => member_id}, socket) do
-    {:noreply, assign(socket, nickname_modal_open: true, nickname_member_id: String.to_integer(member_id))}
+    {:noreply,
+     assign(socket, nickname_modal_open: true, nickname_member_id: String.to_integer(member_id))}
   end
 
   def handle_event("close_nickname_modal", _, socket) do
@@ -2120,21 +2228,50 @@ defmodule ChatAppWeb.ChatLive do
   ## Voice Chat Events
 
   # Voice events — delegated to VoiceHandlers
-  def handle_event("join_voice" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("leave_voice" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("toggle_mute" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("toggle_deafen" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("voice_speaking" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("voice_connection_state" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("sdp_answer" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("ice_candidate" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("camera_toggled" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("screen_share_toggled" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("noise_suppression_toggled" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("voice_ping" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("voice_reconnecting" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("voice_reconnected" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
-  def handle_event("voice_reconnect_failed" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("join_voice" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("leave_voice" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("toggle_mute" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("toggle_deafen" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("voice_speaking" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("voice_connection_state" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("sdp_answer" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("ice_candidate" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("camera_toggled" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("screen_share_toggled" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("noise_suppression_toggled" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("voice_ping" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("voice_reconnecting" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("voice_reconnected" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
+
+  def handle_event("voice_reconnect_failed" = ev, params, socket),
+    do: VoiceHandlers.handle_voice_event(ev, params, socket)
 
   ## User Profile Popover
 
@@ -2338,12 +2475,22 @@ defmodule ChatAppWeb.ChatLive do
   end
 
   # Voice info — delegated to VoiceHandlers
-  def handle_info({:voice_offer, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
-  def handle_info({:voice_ice_candidate, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
-  def handle_info({:voice_peer_joined, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
-  def handle_info({:voice_peer_left, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
+  def handle_info({:voice_offer, _} = msg, socket),
+    do: VoiceHandlers.handle_voice_info(msg, socket)
 
-  def handle_info(%Phoenix.Socket.Broadcast{topic: "voice:" <> _, event: "presence_diff"} = msg, socket) do
+  def handle_info({:voice_ice_candidate, _} = msg, socket),
+    do: VoiceHandlers.handle_voice_info(msg, socket)
+
+  def handle_info({:voice_peer_joined, _} = msg, socket),
+    do: VoiceHandlers.handle_voice_info(msg, socket)
+
+  def handle_info({:voice_peer_left, _} = msg, socket),
+    do: VoiceHandlers.handle_voice_info(msg, socket)
+
+  def handle_info(
+        %Phoenix.Socket.Broadcast{topic: "voice:" <> _, event: "presence_diff"} = msg,
+        socket
+      ) do
     VoiceHandlers.handle_voice_info(msg, socket)
   end
 
@@ -2418,6 +2565,7 @@ defmodule ChatAppWeb.ChatLive do
   def channel_sidebar_item(assigns) do
     # Pull needed values from the parent assigns passed through
     parent = assigns.assigns
+
     assigns =
       assigns
       |> Map.put(:editing_channel_id, parent.editing_channel_id)
@@ -2445,7 +2593,9 @@ defmodule ChatAppWeb.ChatLive do
           />
           <div class="flex gap-1 mt-0.5 text-xs text-flint-muted">
             <button type="submit" class="text-flint-ember hover:underline">save</button>
-            <button type="button" phx-click="cancel_edit_channel" class="hover:underline">cancel</button>
+            <button type="button" phx-click="cancel_edit_channel" class="hover:underline">
+              cancel
+            </button>
           </div>
         </.form>
       <% else %>
@@ -2466,14 +2616,21 @@ defmodule ChatAppWeb.ChatLive do
           <span
             :if={@channel.nsfw}
             class="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400 font-bold leading-none"
-          >NSFW</span>
+          >
+            NSFW
+          </span>
           <span
             :if={Map.get(@mention_counts, @channel.id, 0) > 0}
             data-badge-type="mention"
             class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
-          >{Map.get(@mention_counts, @channel.id, 0)}</span>
+          >
+            {Map.get(@mention_counts, @channel.id, 0)}
+          </span>
           <span
-            :if={Map.get(@mention_counts, @channel.id, 0) == 0 && Map.get(@unread_counts, @channel.id, 0) > 0}
+            :if={
+              Map.get(@mention_counts, @channel.id, 0) == 0 &&
+                Map.get(@unread_counts, @channel.id, 0) > 0
+            }
             class="ml-auto w-2 h-2 rounded-full bg-white"
           />
         </.link>
@@ -2481,17 +2638,45 @@ defmodule ChatAppWeb.ChatLive do
           :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
           class="hidden group-hover/ch:flex items-center pr-1 gap-0.5"
         >
-          <button phx-click="move_channel" phx-value-id={@channel.id} phx-value-direction="up" class="text-flint-muted hover:text-flint-text p-0.5" title="Move Up">
+          <button
+            phx-click="move_channel"
+            phx-value-id={@channel.id}
+            phx-value-direction="up"
+            class="text-flint-muted hover:text-flint-text p-0.5"
+            title="Move Up"
+          >
             <.icon name="hero-chevron-up" class="size-3" />
           </button>
-          <button phx-click="move_channel" phx-value-id={@channel.id} phx-value-direction="down" class="text-flint-muted hover:text-flint-text p-0.5" title="Move Down">
+          <button
+            phx-click="move_channel"
+            phx-value-id={@channel.id}
+            phx-value-direction="down"
+            class="text-flint-muted hover:text-flint-text p-0.5"
+            title="Move Down"
+          >
             <.icon name="hero-chevron-down" class="size-3" />
           </button>
-          <button phx-click="edit_channel" phx-value-id={@channel.id} class="text-flint-muted hover:text-flint-text p-0.5" title="Edit">
+          <button
+            phx-click="edit_channel"
+            phx-value-id={@channel.id}
+            class="text-flint-muted hover:text-flint-text p-0.5"
+            title="Edit"
+          >
             <.icon name="hero-pencil-square" class="size-3" />
           </button>
           <button
-            phx-click={JS.push("request_confirm", value: %{title: "Delete Channel", message: "Delete ##{@channel.name}? This cannot be undone.", event: "delete_channel", params: %{id: @channel.id}, danger: "true"}) |> show("#confirm-modal")}
+            phx-click={
+              JS.push("request_confirm",
+                value: %{
+                  title: "Delete Channel",
+                  message: "Delete ##{@channel.name}? This cannot be undone.",
+                  event: "delete_channel",
+                  params: %{id: @channel.id},
+                  danger: "true"
+                }
+              )
+              |> show("#confirm-modal")
+            }
             class="text-flint-muted hover:text-red-400 p-0.5"
             title="Delete"
           >

@@ -9,6 +9,7 @@ defmodule ChatApp.Chat.Message do
     field :attachment_filename, :string
     field :attachment_content_type, :string
     field :pinned_at, :utc_datetime
+    field :components, {:array, :map}, default: []
 
     belongs_to :user, ChatApp.Accounts.User
     belongs_to :pinned_by, ChatApp.Accounts.User
@@ -32,7 +33,8 @@ defmodule ChatApp.Chat.Message do
       :attachment_url,
       :attachment_filename,
       :attachment_content_type,
-      :reply_to_id
+      :reply_to_id,
+      :components
     ])
     |> validate_content_or_attachment()
     |> validate_length(:content, max: 4000)

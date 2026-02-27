@@ -94,6 +94,9 @@ defmodule ChatApp.WebPush do
   end
 
   defp pad_to_32(bin) when byte_size(bin) > 32, do: binary_part(bin, byte_size(bin) - 32, 32)
-  defp pad_to_32(bin) when byte_size(bin) < 32, do: :binary.copy(<<0>>, 32 - byte_size(bin)) <> bin
+
+  defp pad_to_32(bin) when byte_size(bin) < 32,
+    do: :binary.copy(<<0>>, 32 - byte_size(bin)) <> bin
+
   defp pad_to_32(bin), do: bin
 end

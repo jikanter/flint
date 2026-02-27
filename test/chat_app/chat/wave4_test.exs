@@ -62,7 +62,10 @@ defmodule ChatApp.Chat.Wave4Test do
       assert Chat.list_categories(server.id) == []
     end
 
-    test "channels_grouped_by_category returns grouped channels", %{server: server, channel: channel} do
+    test "channels_grouped_by_category returns grouped channels", %{
+      server: server,
+      channel: channel
+    } do
       {:ok, cat} = Chat.create_category(%{name: "Group A", position: 0}, server.id)
       {:ok, ch2} = Chat.create_channel(%{name: "categorized", type: "text"}, server)
       {:ok, _} = Chat.update_channel(ch2, %{category_id: cat.id})
@@ -85,7 +88,10 @@ defmodule ChatApp.Chat.Wave4Test do
 
     test "validates category name max length" do
       long_name = String.duplicate("a", 51)
-      changeset = ChatApp.Chat.ChannelCategory.changeset(%ChatApp.Chat.ChannelCategory{}, %{name: long_name})
+
+      changeset =
+        ChatApp.Chat.ChannelCategory.changeset(%ChatApp.Chat.ChannelCategory{}, %{name: long_name})
+
       refute changeset.valid?
       assert errors_on(changeset)[:name]
     end
@@ -167,7 +173,9 @@ defmodule ChatApp.Chat.Wave4Test do
           deny: Permissions.send_messages()
         })
 
-      {:ok, updated} = Chat.update_channel_override(override, %{allow: Permissions.manage_messages()})
+      {:ok, updated} =
+        Chat.update_channel_override(override, %{allow: Permissions.manage_messages()})
+
       assert updated.allow == Permissions.manage_messages()
     end
   end
@@ -228,7 +236,11 @@ defmodule ChatApp.Chat.Wave4Test do
   ## Effective Channel Permissions (integration)
 
   describe "effective_channel_permissions/3" do
-    test "returns role permissions when no overrides exist", %{user: user, server: server, channel: channel} do
+    test "returns role permissions when no overrides exist", %{
+      user: user,
+      server: server,
+      channel: channel
+    } do
       perms = Chat.effective_channel_permissions(user.id, server.id, channel.id)
       # Owner has administrator
       assert Permissions.has?(perms, Permissions.administrator())
@@ -258,7 +270,11 @@ defmodule ChatApp.Chat.Wave4Test do
       assert Enum.any?(results, fn m -> m.content =~ "hello" end)
     end
 
-    test "has:file filter returns messages with attachments", %{server: server, channel: channel, user: user} do
+    test "has:file filter returns messages with attachments", %{
+      server: server,
+      channel: channel,
+      user: user
+    } do
       {:ok, _} = Chat.create_message(%{content: "no attachment here"}, channel, user)
 
       {:ok, _} =
@@ -272,7 +288,11 @@ defmodule ChatApp.Chat.Wave4Test do
       assert Enum.all?(results, fn m -> m.attachment_url != nil end)
     end
 
-    test "has:link filter returns messages with URLs", %{server: server, channel: channel, user: user} do
+    test "has:link filter returns messages with URLs", %{
+      server: server,
+      channel: channel,
+      user: user
+    } do
       {:ok, _} = Chat.create_message(%{content: "no link here"}, channel, user)
       {:ok, _} = Chat.create_message(%{content: "check https://example.com"}, channel, user)
 
@@ -298,7 +318,10 @@ defmodule ChatApp.Chat.Wave4Test do
     test "combined operators work together", %{server: server, channel: channel, user: user} do
       {:ok, _} =
         Chat.create_message(
-          %{content: "combo test with link https://example.com", attachment_url: "/uploads/f.png"},
+          %{
+            content: "combo test with link https://example.com",
+            attachment_url: "/uploads/f.png"
+          },
           channel,
           user
         )
@@ -310,7 +333,11 @@ defmodule ChatApp.Chat.Wave4Test do
       assert hd(results).attachment_url != nil
     end
 
-    test "empty query after operator extraction uses ilike fallback", %{server: server, channel: channel, user: user} do
+    test "empty query after operator extraction uses ilike fallback", %{
+      server: server,
+      channel: channel,
+      user: user
+    } do
       {:ok, _} =
         Chat.create_message(
           %{content: "anything", attachment_url: "/uploads/file.png"},

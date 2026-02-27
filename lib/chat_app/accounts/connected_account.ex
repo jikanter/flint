@@ -19,7 +19,15 @@ defmodule ChatApp.Accounts.ConnectedAccount do
 
   def changeset(account, attrs) do
     account
-    |> cast(attrs, [:provider, :provider_uid, :provider_username, :access_token, :refresh_token, :token_expires_at, :user_id])
+    |> cast(attrs, [
+      :provider,
+      :provider_uid,
+      :provider_username,
+      :access_token,
+      :refresh_token,
+      :token_expires_at,
+      :user_id
+    ])
     |> validate_required([:provider, :provider_uid, :user_id])
     |> validate_inclusion(:provider, @providers)
     |> unique_constraint([:provider, :user_id])

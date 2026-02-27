@@ -209,6 +209,10 @@ defmodule ChatApp.Chat do
     |> Repo.one()
   end
 
+  def get_membership_by_id!(id) do
+    Repo.get!(Membership, id) |> Repo.preload([:user, :role])
+  end
+
   def member?(user_id, server_id) do
     from(m in Membership, where: m.user_id == ^user_id and m.server_id == ^server_id)
     |> Repo.exists?()
@@ -385,7 +389,12 @@ defmodule ChatApp.Chat do
 
   ## Messages
 
-  @message_preloads [[user: :avatar_decoration], :reactions, :link_previews, reply_to: [user: :avatar_decoration]]
+  @message_preloads [
+    [user: :avatar_decoration],
+    :reactions,
+    :link_previews,
+    reply_to: [user: :avatar_decoration]
+  ]
 
   def list_messages(channel_id, opts \\ []) do
     limit = Keyword.get(opts, :limit, 50)
@@ -418,8 +427,20 @@ defmodule ChatApp.Chat do
     |> Ecto.Changeset.put_change(:user_id, user.id)
     |> Repo.insert()
     |> case do
-      {:ok, message} -> {:ok, Repo.preload(message, @message_preloads)}
-      error -> error
+      {:ok, message} ->
+        message = Repo.preload(message, @message_preloads)
+
+        ChatApp.Developers.dispatch_event(channel.server_id, "message.create", %{
+          id: message.id,
+          channel_id: channel.id,
+          content: message.content,
+          author_id: user.id
+        })
+
+        {:ok, message}
+
+      error ->
+        error
     end
   end
 
@@ -572,7 +593,12 @@ defmodule ChatApp.Chat do
           where: fragment("search_vector @@ to_tsquery('english', ?)", ^tsquery),
           order_by: [desc: m.inserted_at],
           limit: ^limit,
-          preload: [[user: :avatar_decoration], :reactions, :channel, reply_to: [user: :avatar_decoration]]
+          preload: [
+            [user: :avatar_decoration],
+            :reactions,
+            :channel,
+            reply_to: [user: :avatar_decoration]
+          ]
         )
       else
         # Fallback for very short queries or operator-only queries
@@ -585,7 +611,12 @@ defmodule ChatApp.Chat do
           where: ilike(m.content, ^search_term),
           order_by: [desc: m.inserted_at],
           limit: ^limit,
-          preload: [[user: :avatar_decoration], :reactions, :channel, reply_to: [user: :avatar_decoration]]
+          preload: [
+            [user: :avatar_decoration],
+            :reactions,
+            :channel,
+            reply_to: [user: :avatar_decoration]
+          ]
         )
       end
 
@@ -1251,7 +1282,12 @@ defmodule ChatApp.Chat do
       where: m.forum_post_id == ^post_id,
       order_by: [asc: m.inserted_at],
       limit: ^limit,
-      preload: [[user: :avatar_decoration], :reactions, :link_previews, reply_to: [user: :avatar_decoration]]
+      preload: [
+        [user: :avatar_decoration],
+        :reactions,
+        :link_previews,
+        reply_to: [user: :avatar_decoration]
+      ]
     )
     |> Repo.all()
   end
@@ -1264,8 +1300,17 @@ defmodule ChatApp.Chat do
     |> Ecto.Changeset.put_change(:user_id, user.id)
     |> Repo.insert()
     |> case do
-      {:ok, message} -> {:ok, Repo.preload(message, [[user: :avatar_decoration], :reactions, :link_previews, reply_to: [user: :avatar_decoration]])}
-      error -> error
+      {:ok, message} ->
+        {:ok,
+         Repo.preload(message, [
+           [user: :avatar_decoration],
+           :reactions,
+           :link_previews,
+           reply_to: [user: :avatar_decoration]
+         ])}
+
+      error ->
+        error
     end
   end
 

@@ -1,0 +1,261 @@
+<div class="min-h-screen bg-flint-server">
+  <div class="max-w-4xl mx-auto px-4 py-8">
+    <h1 class="text-3xl font-bold text-flint-text font-display mb-2">Developer Portal</h1>
+    <p class="text-flint-muted mb-8">Manage your API tokens, bots, and OAuth applications.</p>
+
+    <%!-- Tab navigation --%>
+    <div class="flex gap-1 mb-8 border-b border-flint-input">
+      <button
+        :for={
+          {id, label} <- [
+            {"tokens", "API Tokens"},
+            {"bots", "Bots"},
+            {"oauth", "OAuth Apps"}
+          ]
+        }
+        phx-click="switch_tab"
+        phx-value-tab={id}
+        class={[
+          "px-4 py-2 text-sm font-medium border-b-2 -mb-px transition cursor-pointer",
+          if(@tab == id,
+            do: "border-flint-ember text-flint-ember",
+            else: "border-transparent text-flint-muted hover:text-flint-text"
+          )
+        ]}
+      >
+        {label}
+      </button>
+    </div>
+
+    <%!-- New token alert --%>
+    <%= if @new_token do %>
+      <div class="mb-6 bg-flint-ember/10 border border-flint-ember/30 rounded-lg p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-semibold text-flint-ember">New API Token</span>
+          <button
+            phx-click="dismiss_token"
+            class="text-flint-muted hover:text-flint-text cursor-pointer"
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </div>
+        <p class="text-xs text-flint-muted mb-2">
+          Copy this token now. You won't be able to see it again.
+        </p>
+        <code class="block bg-flint-input rounded p-2 text-sm text-flint-text break-all select-all">
+          {@new_token}
+        </code>
+      </div>
+    <% end %>
+
+    <%!-- New client secret alert --%>
+    <%= if @new_client_secret do %>
+      <div class="mb-6 bg-flint-ember/10 border border-flint-ember/30 rounded-lg p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-semibold text-flint-ember">Client Secret</span>
+          <button
+            phx-click="dismiss_secret"
+            class="text-flint-muted hover:text-flint-text cursor-pointer"
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </div>
+        <p class="text-xs text-flint-muted mb-2">
+          Copy this client secret now. You won't be able to see it again.
+        </p>
+        <code class="block bg-flint-input rounded p-2 text-sm text-flint-text break-all select-all">
+          {@new_client_secret}
+        </code>
+      </div>
+    <% end %>
+
+    <%!-- API Tokens tab --%>
+    <div :if={@tab == "tokens"}>
+      <div class="bg-flint-channel rounded-lg p-6 mb-6">
+        <h2 class="text-lg font-semibold text-flint-text mb-4">Create API Token</h2>
+        <form phx-submit="create_token" class="space-y-4">
+          <div>
+            <label class="block text-sm text-flint-muted mb-1">Token Name</label>
+            <input
+              type="text"
+              name="name"
+              required
+              placeholder="My Bot Token"
+              class="w-full bg-flint-input text-flint-text rounded px-3 py-2 text-sm border border-flint-muted/20 focus:border-flint-ember focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-sm text-flint-muted mb-1">Scopes (comma-separated)</label>
+            <input
+              type="text"
+              name="scopes"
+              value="read,write"
+              class="w-full bg-flint-input text-flint-text rounded px-3 py-2 text-sm border border-flint-muted/20 focus:border-flint-ember focus:outline-none"
+            />
+            <p class="text-xs text-flint-muted mt-1">Available: read, write, admin</p>
+          </div>
+          <button
+            type="submit"
+            class="px-4 py-2 bg-flint-ember text-white rounded font-medium text-sm hover:bg-flint-ember/90 transition cursor-pointer"
+          >
+            Create Token
+          </button>
+        </form>
+      </div>
+
+      <div class="space-y-3">
+        <h2 class="text-lg font-semibold text-flint-text">Your Tokens</h2>
+        <%= if @tokens == [] do %>
+          <p class="text-flint-muted text-sm">No API tokens yet.</p>
+        <% end %>
+        <div
+          :for={token <- @tokens}
+          class="bg-flint-channel rounded-lg p-4 flex items-center justify-between"
+        >
+          <div>
+            <span class="text-flint-text font-medium">{token.name}</span>
+            <div class="flex gap-2 mt-1">
+              <span
+                :for={scope <- token.scopes}
+                class="text-xs bg-flint-input px-2 py-0.5 rounded text-flint-muted"
+              >
+                {scope}
+              </span>
+            </div>
+            <p class="text-xs text-flint-muted mt-1">
+              Created {Calendar.strftime(token.inserted_at, "%b %d, %Y")}
+              <%= if token.last_used_at do %>
+                · Last used {Calendar.strftime(token.last_used_at, "%b %d, %Y")}
+              <% end %>
+            </p>
+          </div>
+          <button
+            phx-click="revoke_token"
+            phx-value-id={token.id}
+            class="text-red-400 hover:text-red-300 text-sm cursor-pointer"
+          >
+            Revoke
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <%!-- Bots tab --%>
+    <div :if={@tab == "bots"}>
+      <div class="bg-flint-channel rounded-lg p-6 mb-6">
+        <h2 class="text-lg font-semibold text-flint-text mb-4">Create Bot</h2>
+        <form phx-submit="create_bot" class="flex gap-3">
+          <input
+            type="text"
+            name="username"
+            required
+            placeholder="my_bot"
+            class="flex-1 bg-flint-input text-flint-text rounded px-3 py-2 text-sm border border-flint-muted/20 focus:border-flint-ember focus:outline-none"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2 bg-flint-ember text-white rounded font-medium text-sm hover:bg-flint-ember/90 transition cursor-pointer"
+          >
+            Create Bot
+          </button>
+        </form>
+      </div>
+
+      <div class="space-y-3">
+        <h2 class="text-lg font-semibold text-flint-text">Your Bots</h2>
+        <%= if @bots == [] do %>
+          <p class="text-flint-muted text-sm">No bots yet.</p>
+        <% end %>
+        <div
+          :for={bot <- @bots}
+          class="bg-flint-channel rounded-lg p-4 flex items-center justify-between"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-flint-ember/20 flex items-center justify-center text-flint-ember font-bold">
+              {String.first(bot.username || "B")}
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-flint-text font-medium">{bot.username}</span>
+                <span class="text-[10px] font-bold bg-flint-ember/20 text-flint-ember px-1.5 py-0.5 rounded">
+                  BOT
+                </span>
+              </div>
+              <p class="text-xs text-flint-muted">
+                ID: {bot.id} · Created {Calendar.strftime(bot.inserted_at, "%b %d, %Y")}
+              </p>
+            </div>
+          </div>
+          <button
+            phx-click="delete_bot"
+            phx-value-id={bot.id}
+            class="text-red-400 hover:text-red-300 text-sm cursor-pointer"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <%!-- OAuth Apps tab --%>
+    <div :if={@tab == "oauth"}>
+      <div class="bg-flint-channel rounded-lg p-6 mb-6">
+        <h2 class="text-lg font-semibold text-flint-text mb-4">Create OAuth Application</h2>
+        <form phx-submit="create_oauth_app" class="space-y-4">
+          <div>
+            <label class="block text-sm text-flint-muted mb-1">Application Name</label>
+            <input
+              type="text"
+              name="name"
+              required
+              placeholder="My App"
+              class="w-full bg-flint-input text-flint-text rounded px-3 py-2 text-sm border border-flint-muted/20 focus:border-flint-ember focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-sm text-flint-muted mb-1">
+              Redirect URIs (one per line)
+            </label>
+            <textarea
+              name="redirect_uris"
+              rows="3"
+              required
+              placeholder="https://myapp.com/callback"
+              class="w-full bg-flint-input text-flint-text rounded px-3 py-2 text-sm border border-flint-muted/20 focus:border-flint-ember focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            class="px-4 py-2 bg-flint-ember text-white rounded font-medium text-sm hover:bg-flint-ember/90 transition cursor-pointer"
+          >
+            Create Application
+          </button>
+        </form>
+      </div>
+
+      <div class="space-y-3">
+        <h2 class="text-lg font-semibold text-flint-text">Your Applications</h2>
+        <%= if @oauth_apps == [] do %>
+          <p class="text-flint-muted text-sm">No OAuth applications yet.</p>
+        <% end %>
+        <div :for={app <- @oauth_apps} class="bg-flint-channel rounded-lg p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-flint-text font-medium">{app.name}</span>
+          </div>
+          <div class="text-xs space-y-1">
+            <p class="text-flint-muted">
+              Client ID:
+              <code class="bg-flint-input px-1 rounded text-flint-text">{app.client_id}</code>
+            </p>
+            <p class="text-flint-muted">
+              Redirect URIs: {Enum.join(app.redirect_uris, ", ")}
+            </p>
+            <p class="text-flint-muted">
+              Created {Calendar.strftime(app.inserted_at, "%b %d, %Y")}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

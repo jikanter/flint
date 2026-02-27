@@ -69,7 +69,9 @@ defmodule ChatAppWeb.UserProfileLive do
     # Consume uploaded avatar
     uploaded_avatars =
       consume_uploaded_entries(socket, :avatar, fn %{path: path}, entry ->
-        filename = "avatars/#{profile_user.id}-#{System.unique_integer([:positive])}-#{entry.client_name}"
+        filename =
+          "avatars/#{profile_user.id}-#{System.unique_integer([:positive])}-#{entry.client_name}"
+
         {:ok, url} = ChatApp.Uploads.store(path, filename, entry.client_type)
         {:ok, url}
       end)

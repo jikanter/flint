@@ -21,9 +21,10 @@ defmodule ChatApp.Voice.Stage do
   end
 
   def add_speaker(state, user_id) do
-    %{state |
-      speakers: MapSet.put(state.speakers, user_id),
-      raise_hand: MapSet.delete(state.raise_hand, user_id)
+    %{
+      state
+      | speakers: MapSet.put(state.speakers, user_id),
+        raise_hand: MapSet.delete(state.raise_hand, user_id)
     }
   end
 

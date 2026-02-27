@@ -20,7 +20,15 @@ defmodule ChatApp.Chat.Event do
 
   def changeset(event, attrs) do
     event
-    |> cast(attrs, [:title, :description, :start_time, :end_time, :location, :image_url, :channel_id])
+    |> cast(attrs, [
+      :title,
+      :description,
+      :start_time,
+      :end_time,
+      :location,
+      :image_url,
+      :channel_id
+    ])
     |> validate_required([:title, :start_time])
     |> validate_length(:title, max: 200)
     |> validate_length(:location, max: 200)

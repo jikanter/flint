@@ -54,7 +54,10 @@ defmodule ChatApp.Shop do
   ## Avatar Decorations
 
   def list_avatar_decorations do
-    from(ad in AvatarDecoration, where: ad.active == true, order_by: [asc: ad.category, asc: ad.name])
+    from(ad in AvatarDecoration,
+      where: ad.active == true,
+      order_by: [asc: ad.category, asc: ad.name]
+    )
     |> Repo.all()
   end
 

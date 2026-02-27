@@ -52,7 +52,8 @@ defmodule ChatApp.Analytics do
     %ServerDailyStat{}
     |> ServerDailyStat.changeset(attrs)
     |> Repo.insert(
-      on_conflict: {:replace, [:member_count, :messages_count, :active_users, :joins, :leaves, :updated_at]},
+      on_conflict:
+        {:replace, [:member_count, :messages_count, :active_users, :joins, :leaves, :updated_at]},
       conflict_target: [:server_id, :date]
     )
   end

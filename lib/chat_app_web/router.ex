@@ -22,6 +22,13 @@ defmodule ChatAppWeb.Router do
     plug ChatAppWeb.Plugs.RawBodyReader
   end
 
+  pipeline :api_v1 do
+    plug :accepts, ["json"]
+    plug ChatAppWeb.Plugs.CORS
+    plug ChatAppWeb.Plugs.ApiAuth
+    plug ChatAppWeb.Plugs.ApiRateLimit
+  end
+
   scope "/", ChatAppWeb do
     pipe_through :browser
 
@@ -38,7 +45,12 @@ defmodule ChatAppWeb.Router do
 
   # Mobile API endpoints (device token registration)
   scope "/api/mobile", ChatAppWeb do
-    pipe_through [:api, :fetch_session, :fetch_current_scope_for_user, :require_authenticated_user_api]
+    pipe_through [
+      :api,
+      :fetch_session,
+      :fetch_current_scope_for_user,
+      :require_authenticated_user_api
+    ]
 
     post "/device_tokens", MobileController, :register_device
     delete "/device_tokens", MobileController, :unregister_device
@@ -46,7 +58,12 @@ defmodule ChatAppWeb.Router do
 
   # Web push subscription API
   scope "/api/push", ChatAppWeb do
-    pipe_through [:api, :fetch_session, :fetch_current_scope_for_user, :require_authenticated_user_api]
+    pipe_through [
+      :api,
+      :fetch_session,
+      :fetch_current_scope_for_user,
+      :require_authenticated_user_api
+    ]
 
     post "/subscribe", WebPushController, :subscribe
     delete "/subscribe", WebPushController, :unsubscribe
@@ -57,6 +74,50 @@ defmodule ChatAppWeb.Router do
     pipe_through :stripe_webhook
 
     post "/stripe", StripeWebhookController, :handle
+  end
+
+  # Developer Platform API v1
+  scope "/api/v1", ChatAppWeb.Api do
+    pipe_through :api_v1
+
+    # Read endpoints
+    get "/users/me", UserController, :me
+    get "/servers", ServerController, :index
+    get "/servers/:id", ServerController, :show
+    get "/servers/:server_id/channels", ChannelController, :index
+    get "/servers/:server_id/members", MemberController, :index
+    get "/channels/:channel_id/messages", MessageController, :index
+
+    # Write endpoints (require "write" scope)
+    post "/servers/:server_id/channels", ChannelController, :create
+    post "/channels/:channel_id/messages", MessageController, :create
+    patch "/channels/:channel_id/messages/:id", MessageController, :update
+    delete "/channels/:channel_id/messages/:id", MessageController, :delete
+    patch "/servers/:server_id/members/:id", MemberController, :update
+
+    # Webhook management (admin only)
+    get "/servers/:server_id/webhooks", WebhookController, :index
+    post "/servers/:server_id/webhooks", WebhookController, :create
+    delete "/servers/:server_id/webhooks/:id", WebhookController, :delete
+
+    # Slash commands
+    get "/servers/:server_id/commands", SlashCommandController, :index
+    post "/servers/:server_id/commands", SlashCommandController, :create
+    delete "/servers/:server_id/commands/:id", SlashCommandController, :delete
+  end
+
+  # OAuth2 token exchange (no auth required - uses client credentials)
+  scope "/api/v1/oauth", ChatAppWeb.Api do
+    pipe_through :api
+
+    post "/token", OauthTokenController, :create
+  end
+
+  # OpenAPI spec (public, no auth required)
+  scope "/api/v1", ChatAppWeb.Api do
+    pipe_through :api
+
+    get "/openapi.json", OpenApiController, :show
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
@@ -99,6 +160,9 @@ defmodule ChatAppWeb.Router do
       live "/pricing", PricingLive
       live "/onboarding", OnboardingLive
       live "/discover", DiscoverLive
+      live "/oauth/authorize", OauthAuthorizeLive
+      live "/developers", DeveloperPortalLive
+      live "/apps", AppDirectoryLive
       live "/shop", ShopLive
     end
 

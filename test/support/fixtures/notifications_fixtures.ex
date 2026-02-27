@@ -5,7 +5,10 @@ defmodule ChatApp.NotificationsFixtures do
 
   alias ChatApp.Notifications
 
-  def unique_device_token, do: "token_#{System.unique_integer([:positive])}_#{:crypto.strong_rand_bytes(16) |> Base.encode16()}"
+  def unique_device_token,
+    do:
+      "token_#{System.unique_integer([:positive])}_#{:crypto.strong_rand_bytes(16) |> Base.encode16()}"
+
   def unique_device_id, do: "device_#{System.unique_integer([:positive])}"
 
   def valid_device_token_attributes(attrs \\ %{}) do

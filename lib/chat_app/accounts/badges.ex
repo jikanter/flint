@@ -5,7 +5,11 @@ defmodule ChatApp.Accounts.Badges do
   """
 
   @badges %{
-    "early_adopter" => %{name: "Early Adopter", icon: "🌟", description: "Joined during early access"},
+    "early_adopter" => %{
+      name: "Early Adopter",
+      icon: "🌟",
+      description: "Joined during early access"
+    },
     "pro" => %{name: "Pro Subscriber", icon: "💎", description: "Active Pro subscription"},
     "verified" => %{name: "Verified", icon: "✓", description: "Verified account"},
     "moderator" => %{name: "Moderator", icon: "🛡️", description: "Platform moderator"},
