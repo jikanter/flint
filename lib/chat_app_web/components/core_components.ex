@@ -487,7 +487,13 @@ defmodule ChatAppWeb.CoreComponents do
 
   def confirm_modal(assigns) do
     ~H"""
-    <div id={@id} role="dialog" aria-modal="true" aria-label={@title} class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+    <div
+      id={@id}
+      role="dialog"
+      aria-modal="true"
+      aria-label={@title}
+      class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+    >
       <div class="bg-flint-channel rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
         <h3 class="font-display text-lg font-bold text-flint-text mb-2">{@title}</h3>
         <p class="text-flint-muted text-sm mb-6">{@message}</p>

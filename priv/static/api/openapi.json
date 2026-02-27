@@ -1,0 +1,698 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Flint Developer API",
+    "description": "REST API for the Flint chat platform. Manage servers, channels, messages, members, webhooks, slash commands, and more.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Flint Developer Support",
+      "url": "https://getflint.chat/developers"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://getflint.chat/api/v1",
+      "description": "Production"
+    },
+    {
+      "url": "http://localhost:4000/api/v1",
+      "description": "Local development"
+    }
+  ],
+  "security": [
+    { "BearerToken": [] }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API token or OAuth2 access token"
+      }
+    },
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "username": { "type": "string", "nullable": true },
+          "email": { "type": "string" },
+          "avatar_url": { "type": "string", "nullable": true },
+          "bot": { "type": "boolean" },
+          "custom_status": { "type": "string", "nullable": true }
+        }
+      },
+      "Server": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "icon_url": { "type": "string", "nullable": true },
+          "invite_code": { "type": "string" },
+          "owner_id": { "type": "integer" }
+        }
+      },
+      "Channel": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["text", "voice"] },
+          "topic": { "type": "string", "nullable": true },
+          "position": { "type": "integer" },
+          "server_id": { "type": "integer" }
+        }
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "content": { "type": "string" },
+          "channel_id": { "type": "integer" },
+          "author": { "$ref": "#/components/schemas/User" },
+          "components": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MessageComponent" }
+          },
+          "inserted_at": { "type": "string", "format": "date-time" },
+          "edited_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "user": { "$ref": "#/components/schemas/User" },
+          "role": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "name": { "type": "string" },
+              "color": { "type": "string" }
+            }
+          },
+          "server_id": { "type": "integer" },
+          "joined_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Webhook": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "url": { "type": "string", "format": "uri" },
+          "events": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "active": { "type": "boolean" },
+          "server_id": { "type": "integer" },
+          "inserted_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SlashCommand": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "options": { "type": "object" },
+          "handler_url": { "type": "string", "format": "uri" },
+          "bot_id": { "type": "integer" },
+          "server_id": { "type": "integer" }
+        }
+      },
+      "MessageComponent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["button", "select"]
+          },
+          "label": { "type": "string" },
+          "custom_id": { "type": "string" },
+          "style": { "type": "string", "enum": ["primary", "secondary", "danger"] },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": { "type": "string" },
+                "value": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" },
+          "errors": { "type": "object" }
+        }
+      }
+    },
+    "parameters": {
+      "serverId": {
+        "name": "server_id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer" }
+      },
+      "channelId": {
+        "name": "channel_id",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "integer" }
+      }
+    }
+  },
+  "paths": {
+    "/users/me": {
+      "get": {
+        "summary": "Get current user",
+        "tags": ["Users"],
+        "operationId": "getCurrentUser",
+        "responses": {
+          "200": {
+            "description": "Current authenticated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/User" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthorized" }
+        }
+      }
+    },
+    "/servers": {
+      "get": {
+        "summary": "List user's servers",
+        "tags": ["Servers"],
+        "operationId": "listServers",
+        "responses": {
+          "200": {
+            "description": "List of servers the user is a member of",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Server" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/servers/{id}": {
+      "get": {
+        "summary": "Get a server",
+        "tags": ["Servers"],
+        "operationId": "getServer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Server" }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "description": "Not a member of this server" },
+          "404": { "description": "Server not found" }
+        }
+      }
+    },
+    "/servers/{server_id}/channels": {
+      "get": {
+        "summary": "List channels in a server",
+        "tags": ["Channels"],
+        "operationId": "listChannels",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "responses": {
+          "200": {
+            "description": "List of channels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Channel" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a channel",
+        "tags": ["Channels"],
+        "operationId": "createChannel",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "type": { "type": "string", "enum": ["text", "voice"], "default": "text" },
+                  "topic": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Channel created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Channel" }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "description": "Missing manage_channels permission" },
+          "422": { "description": "Validation error" }
+        }
+      }
+    },
+    "/servers/{server_id}/members": {
+      "get": {
+        "summary": "List server members",
+        "tags": ["Members"],
+        "operationId": "listMembers",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "responses": {
+          "200": {
+            "description": "List of members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Member" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/servers/{server_id}/members/{id}": {
+      "patch": {
+        "summary": "Update a member's role",
+        "tags": ["Members"],
+        "operationId": "updateMember",
+        "parameters": [
+          { "$ref": "#/components/parameters/serverId" },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["role_id"],
+                "properties": {
+                  "role_id": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Member updated" },
+          "403": { "description": "Missing manage_members permission" }
+        }
+      }
+    },
+    "/channels/{channel_id}/messages": {
+      "get": {
+        "summary": "List messages in a channel",
+        "tags": ["Messages"],
+        "operationId": "listMessages",
+        "parameters": [
+          { "$ref": "#/components/parameters/channelId" },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "default": 50, "maximum": 100 }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Cursor: return messages before this ID",
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Message" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Send a message",
+        "tags": ["Messages"],
+        "operationId": "createMessage",
+        "parameters": [{ "$ref": "#/components/parameters/channelId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["content"],
+                "properties": {
+                  "content": { "type": "string" },
+                  "components": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/MessageComponent" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "$ref": "#/components/schemas/Message" }
+                  }
+                }
+              }
+            }
+          },
+          "403": { "description": "Missing send_messages permission" },
+          "422": { "description": "Validation error" }
+        }
+      }
+    },
+    "/channels/{channel_id}/messages/{id}": {
+      "patch": {
+        "summary": "Edit a message",
+        "tags": ["Messages"],
+        "operationId": "updateMessage",
+        "parameters": [
+          { "$ref": "#/components/parameters/channelId" },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["content"],
+                "properties": {
+                  "content": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Message updated" },
+          "403": { "description": "Not the message author" }
+        }
+      },
+      "delete": {
+        "summary": "Delete a message",
+        "tags": ["Messages"],
+        "operationId": "deleteMessage",
+        "parameters": [
+          { "$ref": "#/components/parameters/channelId" },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "204": { "description": "Message deleted" },
+          "403": { "description": "Not the message author and missing manage_messages permission" }
+        }
+      }
+    },
+    "/servers/{server_id}/webhooks": {
+      "get": {
+        "summary": "List webhooks for a server",
+        "tags": ["Webhooks"],
+        "operationId": "listWebhooks",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "responses": {
+          "200": {
+            "description": "List of webhooks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Webhook" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a webhook",
+        "tags": ["Webhooks"],
+        "operationId": "createWebhook",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url", "events"],
+                "properties": {
+                  "url": { "type": "string", "format": "uri", "description": "HTTPS webhook URL" },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "message.create", "message.update", "message.delete",
+                        "member.join", "member.leave",
+                        "channel.create", "channel.update", "channel.delete"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Webhook created" },
+          "403": { "description": "Missing admin permission" }
+        }
+      }
+    },
+    "/servers/{server_id}/webhooks/{id}": {
+      "delete": {
+        "summary": "Delete a webhook",
+        "tags": ["Webhooks"],
+        "operationId": "deleteWebhook",
+        "parameters": [
+          { "$ref": "#/components/parameters/serverId" },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "204": { "description": "Webhook deleted" },
+          "404": { "description": "Webhook not found" }
+        }
+      }
+    },
+    "/servers/{server_id}/commands": {
+      "get": {
+        "summary": "List slash commands for a server",
+        "tags": ["Slash Commands"],
+        "operationId": "listCommands",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "responses": {
+          "200": {
+            "description": "List of slash commands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SlashCommand" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a slash command",
+        "tags": ["Slash Commands"],
+        "operationId": "createCommand",
+        "parameters": [{ "$ref": "#/components/parameters/serverId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "description", "handler_url", "bot_id"],
+                "properties": {
+                  "name": { "type": "string", "pattern": "^[a-z0-9_-]+$" },
+                  "description": { "type": "string" },
+                  "handler_url": { "type": "string", "format": "uri" },
+                  "bot_id": { "type": "integer" },
+                  "options": { "type": "object" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Command created" },
+          "403": { "description": "Not the bot owner" }
+        }
+      }
+    },
+    "/servers/{server_id}/commands/{id}": {
+      "delete": {
+        "summary": "Delete a slash command",
+        "tags": ["Slash Commands"],
+        "operationId": "deleteCommand",
+        "parameters": [
+          { "$ref": "#/components/parameters/serverId" },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "204": { "description": "Command deleted" },
+          "403": { "description": "Not the bot owner" },
+          "404": { "description": "Command not found" }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "summary": "Exchange authorization code for access token",
+        "tags": ["OAuth2"],
+        "operationId": "exchangeToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["grant_type", "code", "client_id", "client_secret", "redirect_uri"],
+                "properties": {
+                  "grant_type": { "type": "string", "enum": ["authorization_code"] },
+                  "code": { "type": "string" },
+                  "client_id": { "type": "string" },
+                  "client_secret": { "type": "string" },
+                  "redirect_uri": { "type": "string", "format": "uri" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Access token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": { "type": "string" },
+                    "token_type": { "type": "string", "enum": ["Bearer"] },
+                    "expires_in": { "type": "integer" },
+                    "scope": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid grant" }
+        }
+      }
+    }
+  },
+  "tags": [
+    { "name": "Users", "description": "User account operations" },
+    { "name": "Servers", "description": "Server (guild) management" },
+    { "name": "Channels", "description": "Channel management within servers" },
+    { "name": "Messages", "description": "Send and manage messages" },
+    { "name": "Members", "description": "Server member management" },
+    { "name": "Webhooks", "description": "Outgoing webhook management" },
+    { "name": "Slash Commands", "description": "Bot slash command registration" },
+    { "name": "OAuth2", "description": "OAuth2 authorization flow" }
+  ],
+  "externalDocs": {
+    "description": "Flint Developer Documentation",
+    "url": "https://getflint.chat/developers"
+  }
+}

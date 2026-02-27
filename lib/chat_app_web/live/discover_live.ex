@@ -54,7 +54,10 @@ defmodule ChatAppWeb.DiscoverLive do
           <h1 class="text-3xl font-bold" style="font-family: 'Instrument Serif', serif;">
             Discover Servers
           </h1>
-          <.link navigate={~p"/chat"} class="text-sm text-[var(--flint-text-muted)] hover:text-[var(--flint-ember)]">
+          <.link
+            navigate={~p"/chat"}
+            class="text-sm text-[var(--flint-text-muted)] hover:text-[var(--flint-ember)]"
+          >
             Back to chat
           </.link>
         </div>
@@ -63,17 +66,22 @@ defmodule ChatAppWeb.DiscoverLive do
         <div class="flex gap-4 mb-8">
           <form phx-change="search" class="flex-1">
             <input
-              type="text" name="search" value={@search}
+              type="text"
+              name="search"
+              value={@search}
               placeholder="Search servers..."
               phx-debounce="300"
               class="w-full px-4 py-2 rounded-lg bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)]"
             />
           </form>
           <form phx-change="filter">
-            <select name="category" class="px-4 py-2 rounded-lg bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)]">
+            <select
+              name="category"
+              class="px-4 py-2 rounded-lg bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)]"
+            >
               <option value="">All Categories</option>
               <%= for cat <- @categories do %>
-                <option value={cat} selected={@category == cat}><%= String.capitalize(cat) %></option>
+                <option value={cat} selected={@category == cat}>{String.capitalize(cat)}</option>
               <% end %>
             </select>
           </form>
@@ -90,7 +98,10 @@ defmodule ChatAppWeb.DiscoverLive do
             <%= for server <- @servers do %>
               <div class="rounded-xl bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] overflow-hidden hover:border-[var(--flint-ember)] transition-colors">
                 <%= if server.banner_url do %>
-                  <div class="h-24 bg-cover bg-center" style={"background-image: url(#{server.banner_url})"} />
+                  <div
+                    class="h-24 bg-cover bg-center"
+                    style={"background-image: url(#{server.banner_url})"}
+                  />
                 <% else %>
                   <div class="h-24 bg-gradient-to-br from-[var(--flint-ember)] to-[var(--flint-bg-tertiary)]" />
                 <% end %>
@@ -100,24 +111,31 @@ defmodule ChatAppWeb.DiscoverLive do
                       <img src={server.icon_url} class="w-10 h-10 rounded-full" />
                     <% else %>
                       <div class="w-10 h-10 rounded-full bg-[var(--flint-ember)] flex items-center justify-center text-white font-bold">
-                        <%= String.first(server.name) %>
+                        {String.first(server.name)}
                       </div>
                     <% end %>
                     <div>
-                      <h3 class="font-semibold text-sm"><%= server.name %></h3>
-                      <p class="text-xs text-[var(--flint-text-muted)]"><%= server.member_count %> members</p>
+                      <h3 class="font-semibold text-sm">{server.name}</h3>
+                      <p class="text-xs text-[var(--flint-text-muted)]">
+                        {server.member_count} members
+                      </p>
                     </div>
                   </div>
                   <%= if server.description do %>
-                    <p class="text-xs text-[var(--flint-text-secondary)] mb-3 line-clamp-2"><%= server.description %></p>
+                    <p class="text-xs text-[var(--flint-text-secondary)] mb-3 line-clamp-2">
+                      {server.description}
+                    </p>
                   <% end %>
                   <%= if server.category do %>
                     <span class="inline-block text-xs bg-[var(--flint-bg-tertiary)] text-[var(--flint-text-muted)] px-2 py-0.5 rounded-full mb-3">
-                      <%= String.capitalize(server.category) %>
+                      {String.capitalize(server.category)}
                     </span>
                   <% end %>
-                  <button phx-click="join" phx-value-server-id={server.id}
-                    class="w-full py-2 rounded-lg bg-[var(--flint-ember)] text-white text-sm font-medium hover:opacity-90">
+                  <button
+                    phx-click="join"
+                    phx-value-server-id={server.id}
+                    class="w-full py-2 rounded-lg bg-[var(--flint-ember)] text-white text-sm font-medium hover:opacity-90"
+                  >
                     Join
                   </button>
                 </div>

@@ -71,7 +71,9 @@ defmodule ChatAppWeb.PricingLive do
         <%!-- Free Plan --%>
         <div class="rounded-xl border border-[var(--flint-border)] bg-[var(--flint-bg-secondary)] p-6">
           <h2 class="text-xl font-semibold mb-1">Free</h2>
-          <p class="text-3xl font-bold mb-4">$0<span class="text-sm text-[var(--flint-text-muted)]">/mo</span></p>
+          <p class="text-3xl font-bold mb-4">
+            $0<span class="text-sm text-[var(--flint-text-muted)]">/mo</span>
+          </p>
           <ul class="space-y-2 text-sm text-[var(--flint-text-secondary)]">
             <li>8 MB file uploads</li>
             <li>10 custom emoji per server</li>
@@ -89,7 +91,9 @@ defmodule ChatAppWeb.PricingLive do
             Popular
           </div>
           <h2 class="text-xl font-semibold mb-1">Pro Monthly</h2>
-          <p class="text-3xl font-bold mb-4">$9.99<span class="text-sm text-[var(--flint-text-muted)]">/mo</span></p>
+          <p class="text-3xl font-bold mb-4">
+            $9.99<span class="text-sm text-[var(--flint-text-muted)]">/mo</span>
+          </p>
           <ul class="space-y-2 text-sm text-[var(--flint-text-secondary)]">
             <li>50 MB file uploads</li>
             <li>50 custom emoji per server</li>
@@ -98,12 +102,18 @@ defmodule ChatAppWeb.PricingLive do
             <li>Server insights</li>
           </ul>
           <%= if @is_pro do %>
-            <button phx-click="manage" class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-bg-tertiary)] text-sm hover:opacity-80">
+            <button
+              phx-click="manage"
+              class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-bg-tertiary)] text-sm hover:opacity-80"
+            >
               Manage Subscription
             </button>
           <% else %>
-            <button phx-click="checkout" phx-value-plan="pro_monthly"
-              class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-ember)] text-white text-sm font-medium hover:opacity-90">
+            <button
+              phx-click="checkout"
+              phx-value-plan="pro_monthly"
+              class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-ember)] text-white text-sm font-medium hover:opacity-90"
+            >
               Upgrade
             </button>
           <% end %>
@@ -112,26 +122,37 @@ defmodule ChatAppWeb.PricingLive do
         <%!-- Pro Annual --%>
         <div class="rounded-xl border border-[var(--flint-border)] bg-[var(--flint-bg-secondary)] p-6">
           <h2 class="text-xl font-semibold mb-1">Pro Annual</h2>
-          <p class="text-3xl font-bold mb-4">$7.99<span class="text-sm text-[var(--flint-text-muted)]">/mo</span></p>
+          <p class="text-3xl font-bold mb-4">
+            $7.99<span class="text-sm text-[var(--flint-text-muted)]">/mo</span>
+          </p>
           <p class="text-xs text-[var(--flint-text-muted)] -mt-3 mb-4">$95.88 billed annually</p>
           <ul class="space-y-2 text-sm text-[var(--flint-text-secondary)]">
             <li>Everything in Pro Monthly</li>
             <li>Save 20%</li>
           </ul>
           <%= if @is_pro do %>
-            <button phx-click="manage" class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-bg-tertiary)] text-sm hover:opacity-80">
+            <button
+              phx-click="manage"
+              class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-bg-tertiary)] text-sm hover:opacity-80"
+            >
               Manage Subscription
             </button>
           <% else %>
-            <button phx-click="checkout" phx-value-plan="pro_annual"
-              class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-bg-tertiary)] text-sm font-medium hover:opacity-80">
+            <button
+              phx-click="checkout"
+              phx-value-plan="pro_annual"
+              class="mt-6 w-full py-2 rounded-lg bg-[var(--flint-bg-tertiary)] text-sm font-medium hover:opacity-80"
+            >
               Upgrade
             </button>
           <% end %>
         </div>
       </div>
 
-      <.link navigate={~p"/chat"} class="mt-8 text-sm text-[var(--flint-text-muted)] hover:text-[var(--flint-ember)]">
+      <.link
+        navigate={~p"/chat"}
+        class="mt-8 text-sm text-[var(--flint-text-muted)] hover:text-[var(--flint-ember)]"
+      >
         Back to chat
       </.link>
     </div>

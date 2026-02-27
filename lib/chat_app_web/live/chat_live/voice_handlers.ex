@@ -186,7 +186,10 @@ defmodule ChatAppWeb.ChatLive.VoiceHandlers do
     {:noreply, push_event(socket, "sdp_offer", %{sdp: sdp.sdp})}
   end
 
-  def handle_voice_info({:voice_ice_candidate, %{user_id: _user_id, candidate: candidate}}, socket) do
+  def handle_voice_info(
+        {:voice_ice_candidate, %{user_id: _user_id, candidate: candidate}},
+        socket
+      ) do
     {:noreply,
      push_event(socket, "ice_candidate", %{
        candidate: %{
@@ -329,5 +332,4 @@ defmodule ChatAppWeb.ChatLive.VoiceHandlers do
 
     Map.put(voice_users, channel_id, users)
   end
-
 end

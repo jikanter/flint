@@ -1,5 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-theme={if assigns[:current_scope] && assigns[:current_scope].user && assigns[:current_scope].user.theme == "light", do: "flint-light", else: "flint"}>
+<html
+  lang="en"
+  data-theme={
+    if assigns[:current_scope] && assigns[:current_scope].user &&
+         assigns[:current_scope].user.theme == "light", do: "flint-light", else: "flint"
+  }
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />

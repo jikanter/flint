@@ -16,7 +16,14 @@ defmodule ChatApp.Billing.ServerSubscription do
 
   def changeset(subscription, attrs) do
     subscription
-    |> cast(attrs, [:user_id, :server_id, :creator_tier_id, :stripe_subscription_id, :status, :current_period_end])
+    |> cast(attrs, [
+      :user_id,
+      :server_id,
+      :creator_tier_id,
+      :stripe_subscription_id,
+      :status,
+      :current_period_end
+    ])
     |> validate_required([:user_id, :server_id, :status])
     |> unique_constraint([:user_id, :server_id])
     |> foreign_key_constraint(:user_id)

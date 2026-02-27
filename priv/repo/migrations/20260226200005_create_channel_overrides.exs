@@ -16,7 +16,8 @@ defmodule ChatApp.Repo.Migrations.CreateChannelOverrides do
 
     # Check constraint: exactly one of role_id or user_id must be set
     create constraint(:channel_overrides, :role_or_user_required,
-      check: "(role_id IS NOT NULL AND user_id IS NULL) OR (role_id IS NULL AND user_id IS NOT NULL)"
-    )
+             check:
+               "(role_id IS NOT NULL AND user_id IS NULL) OR (role_id IS NULL AND user_id IS NOT NULL)"
+           )
   end
 end

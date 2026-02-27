@@ -15,6 +15,8 @@ defmodule ChatAppWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  socket "/gateway", ChatAppWeb.GatewaySocket, websocket: true
+
   # Health check for load balancers (before all other plugs)
   plug ChatAppWeb.Plugs.HealthCheck
 

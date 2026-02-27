@@ -18,7 +18,16 @@ defmodule ChatApp.Billing.CreatorTier do
 
   def changeset(tier, attrs) do
     tier
-    |> cast(attrs, [:name, :description, :price_cents, :currency, :stripe_price_id, :position, :active, :server_id])
+    |> cast(attrs, [
+      :name,
+      :description,
+      :price_cents,
+      :currency,
+      :stripe_price_id,
+      :position,
+      :active,
+      :server_id
+    ])
     |> validate_required([:name, :price_cents, :server_id])
     |> validate_number(:price_cents, greater_than: 0)
     |> validate_length(:name, max: 100)

@@ -34,6 +34,13 @@ defmodule ChatApp.Accounts.User do
     field :referral_code, :string
     field :referred_by_id, :id
 
+    # Bot accounts
+    field :bot, :boolean, default: false
+    belongs_to :bot_owner, ChatApp.Accounts.User
+
+    # Rich presence
+    field :custom_status, :string
+
     timestamps(type: :utc_datetime)
   end
 
@@ -170,7 +177,12 @@ defmodule ChatApp.Accounts.User do
   """
   def subscription_changeset(user, attrs) do
     user
-    |> cast(attrs, [:stripe_customer_id, :subscription_status, :subscription_plan, :subscription_expires_at])
+    |> cast(attrs, [
+      :stripe_customer_id,
+      :subscription_status,
+      :subscription_plan,
+      :subscription_expires_at
+    ])
     |> unique_constraint(:stripe_customer_id)
   end
 
@@ -181,6 +193,22 @@ defmodule ChatApp.Accounts.User do
     user
     |> cast(attrs, [:email_digest])
     |> validate_inclusion(:email_digest, ~w(daily weekly off))
+  end
+
+  @doc """
+  A changeset for creating bot accounts.
+  """
+  def bot_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:username, :avatar_url, :about_me, :bot, :bot_owner_id])
+    |> validate_required([:username, :bot, :bot_owner_id])
+    |> validate_length(:username, min: 2, max: 32)
+    |> validate_format(:username, ~r/^[a-zA-Z0-9_]+$/,
+      message: "only letters, numbers, and underscores"
+    )
+    |> unsafe_validate_unique(:username, ChatApp.Repo)
+    |> unique_constraint(:username)
+    |> unique_constraint(:email)
   end
 
   @doc """

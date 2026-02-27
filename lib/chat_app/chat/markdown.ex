@@ -33,7 +33,10 @@ defmodule ChatApp.Chat.Markdown do
   # Splits HTML on code/pre boundaries to avoid transforming code content.
   defp render_spoilers(html) do
     # Split on code and pre blocks, only apply spoilers to non-code parts
-    parts = Regex.split(~r/(<code[^>]*>.*?<\/code>|<pre[^>]*>.*?<\/pre>)/s, html, include_captures: true)
+    parts =
+      Regex.split(~r/(<code[^>]*>.*?<\/code>|<pre[^>]*>.*?<\/pre>)/s, html,
+        include_captures: true
+      )
 
     Enum.map(parts, fn part ->
       if Regex.match?(~r/^<(code|pre)/i, part) do

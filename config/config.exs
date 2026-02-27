@@ -84,7 +84,7 @@ config :hammer,
 # Configure Oban background jobs
 config :chat_app, Oban,
   repo: ChatApp.Repo,
-  queues: [default: 10, mailers: 5, media: 3, notifications: 5],
+  queues: [default: 10, mailers: 5, media: 3, notifications: 5, webhooks: 10],
   plugins: [
     Oban.Plugins.Pruner,
     {Oban.Plugins.Cron,

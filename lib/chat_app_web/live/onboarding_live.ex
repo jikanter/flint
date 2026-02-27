@@ -121,13 +121,19 @@ defmodule ChatAppWeb.OnboardingLive do
         <%!-- Step 1: Welcome --%>
         <%= if @step == 1 do %>
           <div class="text-center">
-            <h1 class="text-4xl font-bold text-[var(--flint-text-primary)] mb-2" style="font-family: 'Instrument Serif', serif;">
+            <h1
+              class="text-4xl font-bold text-[var(--flint-text-primary)] mb-2"
+              style="font-family: 'Instrument Serif', serif;"
+            >
               Welcome to Flint
             </h1>
             <p class="text-[var(--flint-text-secondary)] mb-8">
               Let's get you set up in just a few steps.
             </p>
-            <button phx-click="next" class="px-8 py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90">
+            <button
+              phx-click="next"
+              class="px-8 py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90"
+            >
               Get Started
             </button>
           </div>
@@ -142,19 +148,29 @@ defmodule ChatAppWeb.OnboardingLive do
             <form phx-submit="save_profile" phx-change="update_username" class="space-y-6">
               <div class="flex justify-center">
                 <.live_file_input upload={@uploads.avatar} class="hidden" />
-                <label for={@uploads.avatar.ref} class="cursor-pointer w-20 h-20 rounded-full bg-[var(--flint-bg-tertiary)] flex items-center justify-center text-[var(--flint-text-muted)] hover:opacity-80">
+                <label
+                  for={@uploads.avatar.ref}
+                  class="cursor-pointer w-20 h-20 rounded-full bg-[var(--flint-bg-tertiary)] flex items-center justify-center text-[var(--flint-text-muted)] hover:opacity-80"
+                >
                   <span class="text-3xl">+</span>
                 </label>
               </div>
               <div>
                 <label class="block text-sm text-[var(--flint-text-secondary)] mb-1">Username</label>
                 <input
-                  type="text" name="username" value={@username}
+                  type="text"
+                  name="username"
+                  value={@username}
                   class="w-full px-4 py-2 rounded-lg bg-[var(--flint-bg-tertiary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)]"
-                  required minlength="2" maxlength="32"
+                  required
+                  minlength="2"
+                  maxlength="32"
                 />
               </div>
-              <button type="submit" class="w-full py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90">
+              <button
+                type="submit"
+                class="w-full py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90"
+              >
                 Continue
               </button>
             </form>
@@ -170,15 +186,24 @@ defmodule ChatAppWeb.OnboardingLive do
 
             <%= if is_nil(@action) do %>
               <div class="space-y-4">
-                <button phx-click="choose_create" class="w-full py-4 rounded-xl bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)] hover:border-[var(--flint-ember)] text-left px-6">
+                <button
+                  phx-click="choose_create"
+                  class="w-full py-4 rounded-xl bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)] hover:border-[var(--flint-ember)] text-left px-6"
+                >
                   <div class="font-semibold">Create a server</div>
                   <div class="text-sm text-[var(--flint-text-muted)]">Start your own community</div>
                 </button>
-                <button phx-click="choose_join" class="w-full py-4 rounded-xl bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)] hover:border-[var(--flint-ember)] text-left px-6">
+                <button
+                  phx-click="choose_join"
+                  class="w-full py-4 rounded-xl bg-[var(--flint-bg-secondary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)] hover:border-[var(--flint-ember)] text-left px-6"
+                >
                   <div class="font-semibold">Join a server</div>
                   <div class="text-sm text-[var(--flint-text-muted)]">Enter an invite code</div>
                 </button>
-                <button phx-click="skip" class="w-full py-2 text-sm text-[var(--flint-text-muted)] hover:text-[var(--flint-ember)]">
+                <button
+                  phx-click="skip"
+                  class="w-full py-2 text-sm text-[var(--flint-text-muted)] hover:text-[var(--flint-ember)]"
+                >
                   Skip for now
                 </button>
               </div>
@@ -187,15 +212,23 @@ defmodule ChatAppWeb.OnboardingLive do
             <%= if @action == :create do %>
               <form phx-submit="create_server" class="space-y-4">
                 <div>
-                  <label class="block text-sm text-[var(--flint-text-secondary)] mb-1">Server Name</label>
+                  <label class="block text-sm text-[var(--flint-text-secondary)] mb-1">
+                    Server Name
+                  </label>
                   <input
-                    type="text" name="name"
+                    type="text"
+                    name="name"
                     class="w-full px-4 py-2 rounded-lg bg-[var(--flint-bg-tertiary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)]"
-                    required minlength="1" maxlength="100"
+                    required
+                    minlength="1"
+                    maxlength="100"
                     placeholder="My Awesome Server"
                   />
                 </div>
-                <button type="submit" class="w-full py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90">
+                <button
+                  type="submit"
+                  class="w-full py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90"
+                >
                   Create Server
                 </button>
               </form>
@@ -204,14 +237,21 @@ defmodule ChatAppWeb.OnboardingLive do
             <%= if @action == :join do %>
               <form phx-submit="join_server" class="space-y-4">
                 <div>
-                  <label class="block text-sm text-[var(--flint-text-secondary)] mb-1">Invite Code</label>
+                  <label class="block text-sm text-[var(--flint-text-secondary)] mb-1">
+                    Invite Code
+                  </label>
                   <input
-                    type="text" name="code"
+                    type="text"
+                    name="code"
                     class="w-full px-4 py-2 rounded-lg bg-[var(--flint-bg-tertiary)] border border-[var(--flint-border)] text-[var(--flint-text-primary)]"
-                    required placeholder="Enter invite code"
+                    required
+                    placeholder="Enter invite code"
                   />
                 </div>
-                <button type="submit" class="w-full py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90">
+                <button
+                  type="submit"
+                  class="w-full py-3 bg-[var(--flint-ember)] text-white rounded-lg font-medium hover:opacity-90"
+                >
                   Join Server
                 </button>
               </form>

@@ -199,6 +199,10 @@ defmodule ChatApp.Chat do
     |> Repo.one()
   end
 
+  def get_membership_by_id!(id) do
+    Repo.get!(Membership, id) |> Repo.preload([:user, :role])
+  end
+
   def member?(user_id, server_id) do
     from(m in Membership, where: m.user_id == ^user_id and m.server_id == ^server_id)
     |> Repo.exists?()
@@ -402,8 +406,20 @@ defmodule ChatApp.Chat do
     |> Ecto.Changeset.put_change(:user_id, user.id)
     |> Repo.insert()
     |> case do
-      {:ok, message} -> {:ok, Repo.preload(message, @message_preloads)}
-      error -> error
+      {:ok, message} ->
+        message = Repo.preload(message, @message_preloads)
+
+        ChatApp.Developers.dispatch_event(channel.server_id, "message.create", %{
+          id: message.id,
+          channel_id: channel.id,
+          content: message.content,
+          author_id: user.id
+        })
+
+        {:ok, message}
+
+      error ->
+        error
     end
   end
 

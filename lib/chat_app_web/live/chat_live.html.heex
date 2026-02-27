@@ -92,7 +92,8 @@
         <%!-- Channel list --%>
         <div class="flex-1 overflow-y-auto px-2 py-3">
           <%!-- Uncategorized text channels --%>
-          <% uncategorized_text = Enum.filter(@channels, fn c -> c.type == "text" && is_nil(c.category_id) end) %>
+          <% uncategorized_text =
+            Enum.filter(@channels, fn c -> c.type == "text" && is_nil(c.category_id) end) %>
           <div :if={uncategorized_text != [] || @categories == []} class="mb-2">
             <div class="flex items-center justify-between px-1 mb-1">
               <span class="text-xs font-semibold uppercase text-flint-muted">
@@ -123,14 +124,20 @@
                   class="flex items-center gap-1 text-xs font-semibold uppercase text-flint-muted hover:text-flint-text"
                 >
                   <.icon
-                    name={if MapSet.member?(@collapsed_categories, category.id), do: "hero-chevron-right", else: "hero-chevron-down"}
+                    name={
+                      if MapSet.member?(@collapsed_categories, category.id),
+                        do: "hero-chevron-right",
+                        else: "hero-chevron-down"
+                    }
                     class="size-3"
                   />
                   {category.name}
                 </button>
                 <div class="flex items-center gap-0.5">
                   <button
-                    :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                    :if={
+                      has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())
+                    }
                     phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
                     class="text-flint-muted hover:text-flint-text hidden group-hover/cat:block"
                     title="Create Channel"
@@ -138,12 +145,15 @@
                     <.icon name="hero-plus" class="size-3.5" />
                   </button>
                   <button
-                    :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                    :if={
+                      has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())
+                    }
                     phx-click={
                       JS.push("request_confirm",
                         value: %{
                           title: "Delete Category",
-                          message: "Delete \"#{category.name}\"? Channels will become uncategorized.",
+                          message:
+                            "Delete \"#{category.name}\"? Channels will become uncategorized.",
                           event: "delete_category",
                           params: %{id: category.id}
                         }
@@ -365,9 +375,16 @@
           <button
             phx-click="toggle_theme"
             class="text-flint-muted hover:text-flint-text p-1"
-            title={if @current_scope.user.theme == "light", do: "Switch to Dark", else: "Switch to Light"}
+            title={
+              if @current_scope.user.theme == "light",
+                do: "Switch to Dark",
+                else: "Switch to Light"
+            }
           >
-            <.icon name={if @current_scope.user.theme == "light", do: "hero-moon", else: "hero-sun"} class="size-4" />
+            <.icon
+              name={if @current_scope.user.theme == "light", do: "hero-moon", else: "hero-sun"}
+              class="size-4"
+            />
           </button>
           <.link
             href={~p"/users/settings"}
@@ -395,7 +412,12 @@
   <%!-- /Sidebar drawer --%>
 
   <%!-- Main chat area --%>
-  <main id="main-content" phx-hook="SwipeNav" class="flex-1 bg-flint-chat flex flex-col min-w-0" role="main">
+  <main
+    id="main-content"
+    phx-hook="SwipeNav"
+    class="flex-1 bg-flint-chat flex flex-col min-w-0"
+    role="main"
+  >
     <%= if @channel do %>
       <%!-- Channel header --%>
       <div class="h-12 px-4 flex items-center gap-2 shadow-md border-b border-black/20 shrink-0">
@@ -441,16 +463,36 @@
           <%!-- Notification level --%>
           <div class="relative group/notif">
             <button class="text-flint-muted hover:text-flint-text" title="Notification Settings">
-              <.icon name={if(Map.get(@notification_levels, @channel && @channel.id) == "none", do: "hero-bell-slash", else: "hero-bell")} class="size-5" />
+              <.icon
+                name={
+                  if(Map.get(@notification_levels, @channel && @channel.id) == "none",
+                    do: "hero-bell-slash",
+                    else: "hero-bell"
+                  )
+                }
+                class="size-5"
+              />
             </button>
             <div class="absolute right-0 top-full mt-1 bg-flint-channel border border-flint-input rounded-lg shadow-xl py-1 min-w-[140px] hidden group-hover/notif:block z-10">
-              <button phx-click="set_notification_level" phx-value-level="all" class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id, "all") == "all", do: "text-flint-ember", else: "text-flint-text")}>
+              <button
+                phx-click="set_notification_level"
+                phx-value-level="all"
+                class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id, "all") == "all", do: "text-flint-ember", else: "text-flint-text")}
+              >
                 All Messages
               </button>
-              <button phx-click="set_notification_level" phx-value-level="mentions" class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id) == "mentions", do: "text-flint-ember", else: "text-flint-text")}>
+              <button
+                phx-click="set_notification_level"
+                phx-value-level="mentions"
+                class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id) == "mentions", do: "text-flint-ember", else: "text-flint-text")}
+              >
                 Mentions Only
               </button>
-              <button phx-click="set_notification_level" phx-value-level="none" class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id) == "none", do: "text-flint-ember", else: "text-flint-text")}>
+              <button
+                phx-click="set_notification_level"
+                phx-value-level="none"
+                class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id) == "none", do: "text-flint-ember", else: "text-flint-text")}
+              >
                 Muted
               </button>
             </div>
@@ -801,6 +843,11 @@
                       >
                         {message.user.username || message.user.email}
                       </button>
+                      <%= if message.user.bot do %>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-flint-ember/20 text-flint-ember ml-1">
+                          BOT
+                        </span>
+                      <% end %>
                       <span class="text-xs text-flint-muted">
                         {Calendar.strftime(message.inserted_at, "%m/%d/%Y %I:%M %p")}
                       </span>
@@ -969,6 +1016,48 @@
                           )
                         )}
                       </div>
+                      <%!-- Message components (buttons, selects from bots) --%>
+                      <%= if message.components != [] do %>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                          <%= for component <- message.components do %>
+                            <%= case component["type"] do %>
+                              <% "button" -> %>
+                                <button
+                                  phx-click="component_interaction"
+                                  phx-value-message-id={message.id}
+                                  phx-value-custom-id={component["custom_id"]}
+                                  phx-value-type="button"
+                                  class={[
+                                    "px-3 py-1.5 rounded text-sm font-medium transition",
+                                    if(component["style"] == "primary",
+                                      do: "bg-flint-ember text-white hover:bg-flint-ember/90",
+                                      else:
+                                        "bg-flint-input text-flint-text hover:bg-flint-muted/30"
+                                    )
+                                  ]}
+                                >
+                                  {component["label"]}
+                                </button>
+                              <% "select" -> %>
+                                <select
+                                  phx-change="component_interaction"
+                                  phx-value-message-id={message.id}
+                                  phx-value-custom-id={component["custom_id"]}
+                                  phx-value-type="select"
+                                  class="bg-flint-input text-flint-text text-sm rounded px-3 py-1.5 border border-flint-muted/20"
+                                >
+                                  <option value="">
+                                    {component["placeholder"] || "Select..."}
+                                  </option>
+                                  <%= for opt <- component["options"] || [] do %>
+                                    <option value={opt["value"]}>{opt["label"]}</option>
+                                  <% end %>
+                                </select>
+                              <% _ -> %>
+                            <% end %>
+                          <% end %>
+                        </div>
+                      <% end %>
                       <%!-- Edit history popover --%>
                       <div
                         :if={@edit_history_message_id == message.id}
@@ -1149,7 +1238,10 @@
                 <% end %>
 
                 <%!-- Slow mode indicator --%>
-                <div :if={@channel && @channel.slowmode_seconds > 0} class="flex items-center gap-2 px-4 py-1 text-xs text-flint-muted bg-flint-input/30 rounded-t-lg">
+                <div
+                  :if={@channel && @channel.slowmode_seconds > 0}
+                  class="flex items-center gap-2 px-4 py-1 text-xs text-flint-muted bg-flint-input/30 rounded-t-lg"
+                >
                   <.icon name="hero-clock" class="size-3.5" />
                   <span>Slow mode: {format_duration(@channel.slowmode_seconds)}</span>
                 </div>
@@ -1176,6 +1268,26 @@
                     </button>
                   </div>
                 <% end %>
+
+                <%!-- Slash command autocomplete popup --%>
+                <div
+                  :if={@slash_command_suggestions != [] and @show_slash_commands}
+                  class="absolute bottom-full left-0 right-0 mb-1 bg-flint-channel border border-flint-input rounded-lg shadow-xl overflow-hidden z-20"
+                >
+                  <div class="p-2 text-xs text-flint-muted uppercase font-semibold">
+                    Slash Commands
+                  </div>
+                  <%= for cmd <- @slash_command_suggestions do %>
+                    <button
+                      phx-click="select_slash_command"
+                      phx-value-name={cmd.name}
+                      class="w-full text-left px-3 py-2 hover:bg-flint-input flex items-center gap-2 cursor-pointer"
+                    >
+                      <span class="text-flint-ember font-mono">/{cmd.name}</span>
+                      <span class="text-flint-muted text-sm">{cmd.description}</span>
+                    </button>
+                  <% end %>
+                </div>
 
                 <.form
                   for={@message_form}
@@ -1251,13 +1363,19 @@
         >
         </div>
         <%!-- Member list sidebar --%>
-        <aside aria-label="Members" class={[
-          "w-60 min-w-60 bg-flint-channel border-l border-black/20 overflow-y-auto p-3 z-40",
-          "fixed inset-y-0 right-0 lg:relative lg:inset-auto",
-          "transition-transform duration-300 ease-in-out",
-          "lg:translate-x-0",
-          if(@mobile_members_open, do: "translate-x-0", else: "translate-x-full lg:translate-x-0")
-        ]}>
+        <aside
+          aria-label="Members"
+          class={[
+            "w-60 min-w-60 bg-flint-channel border-l border-black/20 overflow-y-auto p-3 z-40",
+            "fixed inset-y-0 right-0 lg:relative lg:inset-auto",
+            "transition-transform duration-300 ease-in-out",
+            "lg:translate-x-0",
+            if(@mobile_members_open,
+              do: "translate-x-0",
+              else: "translate-x-full lg:translate-x-0"
+            )
+          ]}
+        >
           <% online_members =
             Enum.filter(@members, fn m -> MapSet.member?(@online_user_ids, m.user_id) end) %>
           <% offline_members =
@@ -1280,9 +1398,10 @@
                   MapSet.member?(@online_user_ids, m.user_id)
                 end) %>
               <%= for member <- online_in_role do %>
-                <% member_speaking? = Enum.any?(@voice_users, fn {_ch, users} ->
-                  Enum.any?(users, fn vu -> vu.user_id == member.user_id && vu[:speaking] end)
-                end) %>
+                <% member_speaking? =
+                  Enum.any?(@voice_users, fn {_ch, users} ->
+                    Enum.any?(users, fn vu -> vu.user_id == member.user_id && vu[:speaking] end)
+                  end) %>
                 <div
                   class="flex items-center gap-2 px-1 py-1 rounded hover:bg-flint-hover/50 group/member"
                   data-context-type="user"
@@ -1309,17 +1428,30 @@
                     </div>
                   </button>
                   <div class="flex-1 min-w-0">
-                    <button
-                      phx-click="show_user_popover"
-                      phx-value-user-id={member.user_id}
-                      class="text-sm truncate block hover:underline cursor-pointer"
-                      style={"color: #{role.color}"}
-                    >
-                      {member.user.username || member.user.email}
-                    </button>
+                    <div class="flex items-center gap-1">
+                      <button
+                        phx-click="show_user_popover"
+                        phx-value-user-id={member.user_id}
+                        class="text-sm truncate block hover:underline cursor-pointer"
+                        style={"color: #{role.color}"}
+                      >
+                        {member.user.username || member.user.email}
+                      </button>
+                      <%= if member.user.bot do %>
+                        <span class="inline-flex items-center px-1 py-0 rounded text-[9px] font-bold bg-flint-ember/20 text-flint-ember">
+                          BOT
+                        </span>
+                      <% end %>
+                    </div>
                     <span :if={role.name != "member"} class="text-[10px] text-flint-muted">
                       {role.name}
                     </span>
+                    <p
+                      :if={member.user.custom_status && member.user.custom_status != ""}
+                      class="text-[10px] text-flint-muted/70 truncate"
+                    >
+                      {member.user.custom_status}
+                    </p>
                   </div>
                   <%!-- Role management controls --%>
                   <div
@@ -1417,16 +1549,29 @@
                     </div>
                   </button>
                   <div class="flex-1 min-w-0">
-                    <button
-                      phx-click="show_user_popover"
-                      phx-value-user-id={member.user_id}
-                      class="text-sm truncate block hover:underline cursor-pointer"
-                      style={"color: #{role.color}"}
-                    >
-                      {member.user.username || member.user.email}
-                    </button>
+                    <div class="flex items-center gap-1">
+                      <button
+                        phx-click="show_user_popover"
+                        phx-value-user-id={member.user_id}
+                        class="text-sm truncate block hover:underline cursor-pointer"
+                        style={"color: #{role.color}"}
+                      >
+                        {member.user.username || member.user.email}
+                      </button>
+                      <%= if member.user.bot do %>
+                        <span class="inline-flex items-center px-1 py-0 rounded text-[9px] font-bold bg-flint-ember/20 text-flint-ember">
+                          BOT
+                        </span>
+                      <% end %>
+                    </div>
                     <span :if={role.name != "member"} class="text-[10px] text-flint-muted">
                       {role.name}
+                    </span>
+                    <span
+                      :if={member.user.custom_status}
+                      class="text-[10px] text-flint-muted truncate block"
+                    >
+                      {member.user.custom_status}
                     </span>
                   </div>
                   <%!-- Role management controls for offline members too --%>
@@ -1996,7 +2141,9 @@
 
         <%!-- Channel Categories --%>
         <div class="mb-6">
-          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Channel Categories</h3>
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+            Channel Categories
+          </h3>
           <div class="space-y-1 mb-3">
             <%= for cat <- @categories do %>
               <div class="flex items-center justify-between bg-flint-input rounded px-3 py-1.5">
@@ -2030,7 +2177,10 @@
               class="flex-1 bg-flint-input text-flint-text text-sm rounded px-3 py-1.5 border-0 placeholder-flint-muted"
               required
             />
-            <button type="submit" class="px-3 py-1.5 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80">
+            <button
+              type="submit"
+              class="px-3 py-1.5 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+            >
               Create
             </button>
           </form>
@@ -2608,11 +2758,22 @@
           <div class="text-center py-6">
             <p class="text-flint-muted text-sm mb-4">Type at least 2 characters to search.</p>
             <div class="text-left max-w-xs mx-auto space-y-1.5">
-              <p class="text-xs font-semibold text-flint-muted uppercase mb-2">Search operators</p>
-              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">has:file</code> — messages with attachments</p>
-              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">has:link</code> — messages with links</p>
-              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">before:2026-01-01</code> — before a date</p>
-              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">after:2026-01-01</code> — after a date</p>
+              <p class="text-xs font-semibold text-flint-muted uppercase mb-2">
+                Search operators
+              </p>
+              <p class="text-xs text-flint-muted">
+                <code class="bg-flint-input px-1 rounded">has:file</code>
+                — messages with attachments
+              </p>
+              <p class="text-xs text-flint-muted">
+                <code class="bg-flint-input px-1 rounded">has:link</code> — messages with links
+              </p>
+              <p class="text-xs text-flint-muted">
+                <code class="bg-flint-input px-1 rounded">before:2026-01-01</code> — before a date
+              </p>
+              <p class="text-xs text-flint-muted">
+                <code class="bg-flint-input px-1 rounded">after:2026-01-01</code> — after a date
+              </p>
             </div>
           </div>
         <% end %>
@@ -2740,7 +2901,10 @@
           autofocus
         />
       </div>
-      <div :if={@quick_switcher_results != []} class="max-h-64 overflow-y-auto border-t border-flint-input">
+      <div
+        :if={@quick_switcher_results != []}
+        class="max-h-64 overflow-y-auto border-t border-flint-input"
+      >
         <%= for {result, idx} <- Enum.with_index(@quick_switcher_results) do %>
           <button
             phx-click="quick_switcher_select"
@@ -2760,12 +2924,20 @@
           </button>
         <% end %>
       </div>
-      <div :if={@quick_switcher_query != "" && @quick_switcher_results == []} class="px-4 py-6 text-center text-flint-muted text-sm border-t border-flint-input">
+      <div
+        :if={@quick_switcher_query != "" && @quick_switcher_results == []}
+        class="px-4 py-6 text-center text-flint-muted text-sm border-t border-flint-input"
+      >
         No results found
       </div>
       <div class="px-4 py-2 border-t border-flint-input text-flint-muted text-xs flex items-center gap-4">
-        <span><kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">&uarr;&darr;</kbd> navigate</span>
-        <span><kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">Enter</kbd> select</span>
+        <span>
+          <kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">&uarr;&darr;</kbd>
+          navigate
+        </span>
+        <span>
+          <kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">Enter</kbd> select
+        </span>
         <span><kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">Esc</kbd> close</span>
       </div>
     </div>
@@ -2781,26 +2953,50 @@
     phx-click-away="close_context_menu"
   >
     <%= if @context_menu.type == "message" do %>
-      <button phx-click="reply_to" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+      <button
+        phx-click="reply_to"
+        phx-value-id={@context_menu.id}
+        class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2"
+      >
         <.icon name="hero-arrow-uturn-left" class="size-4" /> Reply
       </button>
-      <button phx-click="edit_message" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+      <button
+        phx-click="edit_message"
+        phx-value-id={@context_menu.id}
+        class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2"
+      >
         <.icon name="hero-pencil-square" class="size-4" /> Edit
       </button>
-      <button phx-click="pin_message" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+      <button
+        phx-click="pin_message"
+        phx-value-id={@context_menu.id}
+        class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2"
+      >
         <.icon name="hero-bookmark" class="size-4" /> Pin Message
       </button>
       <div class="border-t border-flint-input my-1"></div>
-      <button phx-click="delete_message" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2">
+      <button
+        phx-click="delete_message"
+        phx-value-id={@context_menu.id}
+        class="w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2"
+      >
         <.icon name="hero-trash" class="size-4" /> Delete
       </button>
     <% end %>
     <%= if @context_menu.type == "user" do %>
-      <button phx-click="show_user_popover" phx-value-user-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+      <button
+        phx-click="show_user_popover"
+        phx-value-user-id={@context_menu.id}
+        class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2"
+      >
         <.icon name="hero-user" class="size-4" /> View Profile
       </button>
     <% end %>
-    <button :if={@server} phx-click="mark_server_read" class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+    <button
+      :if={@server}
+      phx-click="mark_server_read"
+      class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2"
+    >
       <.icon name="hero-check-circle" class="size-4" /> Mark Server as Read
     </button>
   </div>
@@ -2816,12 +3012,17 @@
     class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
     phx-click="toggle_shortcuts_help"
   >
-    <div class="bg-flint-channel rounded-lg shadow-2xl w-full max-w-md mx-4 p-6" phx-click-away="toggle_shortcuts_help">
+    <div
+      class="bg-flint-channel rounded-lg shadow-2xl w-full max-w-md mx-4 p-6"
+      phx-click-away="toggle_shortcuts_help"
+    >
       <h2 class="font-display text-xl font-bold text-flint-text mb-4">Keyboard Shortcuts</h2>
       <div class="space-y-3 text-sm">
         <div class="flex justify-between">
           <span class="text-flint-text">Quick Switcher</span>
-          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">Ctrl/Cmd + K</kbd>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">
+            Ctrl/Cmd + K
+          </kbd>
         </div>
         <div class="flex justify-between">
           <span class="text-flint-text">Close / Mark Read</span>
@@ -2829,18 +3030,25 @@
         </div>
         <div class="flex justify-between">
           <span class="text-flint-text">Edit Last Message</span>
-          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">&uarr; (empty input)</kbd>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">
+            &uarr; (empty input)
+          </kbd>
         </div>
         <div class="flex justify-between">
           <span class="text-flint-text">Search</span>
-          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">Ctrl/Cmd + F</kbd>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">
+            Ctrl/Cmd + F
+          </kbd>
         </div>
         <div class="flex justify-between">
           <span class="text-flint-text">This Help</span>
           <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">?</kbd>
         </div>
       </div>
-      <button phx-click="toggle_shortcuts_help" class="mt-6 w-full py-2 bg-flint-input text-flint-text rounded-lg hover:bg-flint-hover transition-colors text-sm">
+      <button
+        phx-click="toggle_shortcuts_help"
+        class="mt-6 w-full py-2 bg-flint-input text-flint-text rounded-lg hover:bg-flint-hover transition-colors text-sm"
+      >
         Close
       </button>
     </div>

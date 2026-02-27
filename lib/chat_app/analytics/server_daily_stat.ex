@@ -17,7 +17,15 @@ defmodule ChatApp.Analytics.ServerDailyStat do
 
   def changeset(stat, attrs) do
     stat
-    |> cast(attrs, [:server_id, :date, :member_count, :messages_count, :active_users, :joins, :leaves])
+    |> cast(attrs, [
+      :server_id,
+      :date,
+      :member_count,
+      :messages_count,
+      :active_users,
+      :joins,
+      :leaves
+    ])
     |> validate_required([:server_id, :date])
     |> unique_constraint([:server_id, :date])
   end
