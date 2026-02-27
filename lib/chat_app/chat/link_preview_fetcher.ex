@@ -35,29 +35,16 @@ defmodule ChatApp.Chat.LinkPreviewFetcher do
       |> Enum.take(@max_previews_per_message)
 
     for url <- urls do
-      Task.Supervisor.start_child(ChatApp.TaskSupervisor, fn ->
-        case fetch_og_metadata(url) do
-          {:ok, metadata} ->
-            case ChatApp.Chat.create_link_preview(message.id, url, metadata) do
-              {:ok, _preview} ->
-                Phoenix.PubSub.broadcast(
-                  ChatApp.PubSub,
-                  "channel:#{message.channel_id}",
-                  {:link_preview_ready, message.id}
-                )
-
-              {:error, _} ->
-                :ok
-            end
-
-          {:error, reason} ->
-            Logger.debug("Link preview fetch failed for #{url}: #{inspect(reason)}")
-        end
-      end)
+      ChatApp.Workers.LinkPreviewWorker.new(%{
+        message_id: message.id,
+        channel_id: message.channel_id,
+        url: url
+      })
+      |> Oban.insert()
     end
   end
 
-  defp fetch_og_metadata(url) do
+  def fetch_og_metadata(url) do
     case Req.get(url, receive_timeout: @fetch_timeout, redirect: true, max_redirects: 3) do
       {:ok, %{status: 200, body: body}} when is_binary(body) ->
         {:ok, parse_og_tags(body)}
@@ -104,7 +91,7 @@ defmodule ChatApp.Chat.LinkPreviewFetcher do
     end
   end
 
-  defp safe_url?(url) do
+  def safe_url?(url) do
     uri = URI.parse(url)
 
     uri.scheme in ["http", "https"] and

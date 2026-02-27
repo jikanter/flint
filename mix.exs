@@ -74,7 +74,13 @@ defmodule ChatApp.MixProject do
       # Rate limiting
       {:hammer, "~> 6.0"},
       # 2FA TOTP
-      {:nimble_totp, "~> 1.0"}
+      {:nimble_totp, "~> 1.0"},
+      # Background jobs
+      {:oban, "~> 2.17"},
+      # S3 cloud storage
+      {:ex_aws, "~> 2.5"},
+      {:ex_aws_s3, "~> 2.5"},
+      {:sweet_xml, "~> 0.7"}
     ]
   end
 

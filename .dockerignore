@@ -1,0 +1,15 @@
+_build/
+.git/
+node_modules/
+test/
+desktop/
+mobile/
+marketing/
+.claude/
+.elixir_ls/
+deps/
+*.md
+.env*
+.envrc
+.gitignore
+docker-compose*

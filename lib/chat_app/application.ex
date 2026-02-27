@@ -10,6 +10,7 @@ defmodule ChatApp.Application do
     children = [
       ChatAppWeb.Telemetry,
       ChatApp.Repo,
+      {Oban, Application.fetch_env!(:chat_app, Oban)},
       {DNSCluster, query: Application.get_env(:chat_app, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: ChatApp.PubSub},
       {Task.Supervisor, name: ChatApp.TaskSupervisor},

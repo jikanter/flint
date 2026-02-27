@@ -44,6 +44,14 @@ defmodule ChatAppWeb.Router do
     delete "/device_tokens", MobileController, :unregister_device
   end
 
+  # Web push subscription API
+  scope "/api/push", ChatAppWeb do
+    pipe_through [:api, :fetch_session, :fetch_current_scope_for_user, :require_authenticated_user_api]
+
+    post "/subscribe", WebPushController, :subscribe
+    delete "/subscribe", WebPushController, :unsubscribe
+  end
+
   # Stripe webhooks - must be outside browser pipeline (no CSRF)
   scope "/webhooks", ChatAppWeb do
     pipe_through :stripe_webhook
@@ -88,6 +96,9 @@ defmodule ChatAppWeb.Router do
       live "/profile/:user_id", UserProfileLive
       live "/dm", DmLive
       live "/dm/:conversation_id", DmLive
+      live "/pricing", PricingLive
+      live "/onboarding", OnboardingLive
+      live "/discover", DiscoverLive
     end
   end
 

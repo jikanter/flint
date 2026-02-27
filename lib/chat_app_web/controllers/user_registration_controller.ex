@@ -3,8 +3,16 @@ defmodule ChatAppWeb.UserRegistrationController do
 
   alias ChatApp.Accounts
   alias ChatApp.Accounts.User
+  alias ChatApp.Referrals
 
-  def new(conn, _params) do
+  def new(conn, params) do
+    # Store referral code in session if present
+    conn =
+      case params["ref"] do
+        nil -> conn
+        code -> put_session(conn, :referral_code, code)
+      end
+
     changeset = Accounts.change_user_email(%User{})
     render(conn, :new, changeset: changeset)
   end
@@ -19,6 +27,9 @@ defmodule ChatAppWeb.UserRegistrationController do
             if dob = parse_dob(user_params) do
               Accounts.encrypt_dob(user, dob)
             end
+
+            # Track referral if present
+            apply_referral(conn, user)
 
             {:ok, _} =
               Accounts.deliver_login_instructions(
@@ -52,6 +63,8 @@ defmodule ChatAppWeb.UserRegistrationController do
         # If DOB is not provided, allow registration (existing flow)
         case Accounts.register_user(user_params) do
           {:ok, user} ->
+            apply_referral(conn, user)
+
             {:ok, _} =
               Accounts.deliver_login_instructions(
                 user,
@@ -90,4 +103,22 @@ defmodule ChatAppWeb.UserRegistrationController do
   end
 
   defp parse_dob(_), do: nil
+
+  defp apply_referral(conn, user) do
+    case get_session(conn, :referral_code) do
+      nil ->
+        :ok
+
+      code ->
+        case Referrals.get_user_by_referral_code(code) do
+          nil ->
+            :ok
+
+          referrer ->
+            user
+            |> Ecto.Changeset.change(%{referred_by_id: referrer.id})
+            |> ChatApp.Repo.update()
+        end
+    end
+  end
 end

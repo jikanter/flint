@@ -15,6 +15,9 @@ defmodule ChatAppWeb.Endpoint do
     websocket: [connect_info: [session: @session_options]],
     longpoll: [connect_info: [session: @session_options]]
 
+  # Health check for load balancers (before all other plugs)
+  plug ChatAppWeb.Plugs.HealthCheck
+
   # Serve at "/" the static files from "priv/static" directory.
   #
   # When code reloading is disabled (e.g., in production),

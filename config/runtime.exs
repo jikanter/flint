@@ -105,23 +105,53 @@ if config_env() == :prod do
   #
   # Check `Plug.SSL` for all available options in `force_ssl`.
 
-  # ## Configuring the mailer
-  #
-  # In production you need to configure the mailer to use a different adapter.
-  # Here is an example configuration for Mailgun:
-  #
-  #     config :chat_app, ChatApp.Mailer,
-  #       adapter: Swoosh.Adapters.Mailgun,
-  #       api_key: System.get_env("MAILGUN_API_KEY"),
-  #       domain: System.get_env("MAILGUN_DOMAIN")
-  #
-  # Most non-SMTP adapters require an API client. Swoosh supports Req, Hackney,
-  # and Finch out-of-the-box. This configuration is typically done at
-  # compile-time in your config/prod.exs:
-  #
-  #     config :swoosh, :api_client, Swoosh.ApiClient.Req
-  #
-  # See https://hexdocs.pm/swoosh/Swoosh.html#module-installation for details.
+  # Production mailer configuration
+  mail_adapter = System.get_env("MAIL_ADAPTER", "mailgun")
+
+  case mail_adapter do
+    "mailgun" ->
+      config :chat_app, ChatApp.Mailer,
+        adapter: Swoosh.Adapters.Mailgun,
+        api_key: System.get_env("MAIL_API_KEY") || raise("MAIL_API_KEY is required"),
+        domain: System.get_env("MAIL_DOMAIN") || raise("MAIL_DOMAIN is required")
+
+    "postmark" ->
+      config :chat_app, ChatApp.Mailer,
+        adapter: Swoosh.Adapters.Postmark,
+        api_key: System.get_env("MAIL_API_KEY") || raise("MAIL_API_KEY is required")
+
+    _ ->
+      config :chat_app, ChatApp.Mailer, adapter: Swoosh.Adapters.Local
+  end
+
+  config :swoosh, :api_client, Swoosh.ApiClient.Req
+
+  # S3 cloud storage configuration
+  if bucket = System.get_env("S3_BUCKET") do
+    config :chat_app, :upload_adapter, :s3
+    config :chat_app, :s3_bucket, bucket
+    config :chat_app, :cdn_host, System.get_env("CDN_HOST")
+
+    config :ex_aws,
+      region: System.get_env("AWS_REGION", "us-east-1"),
+      access_key_id: System.get_env("AWS_ACCESS_KEY_ID"),
+      secret_access_key: System.get_env("AWS_SECRET_ACCESS_KEY")
+  end
+
+  # VAPID keys for web push notifications
+  if vapid_public = System.get_env("VAPID_PUBLIC_KEY") do
+    config :chat_app, :vapid,
+      public_key: vapid_public,
+      private_key: System.get_env("VAPID_PRIVATE_KEY") || raise("VAPID_PRIVATE_KEY is required"),
+      subject: "mailto:support@#{host}"
+  end
+
+  # Stripe price IDs for subscriptions
+  if System.get_env("STRIPE_PRICE_PRO_MONTHLY") do
+    config :chat_app, :stripe_prices,
+      pro_monthly: System.get_env("STRIPE_PRICE_PRO_MONTHLY"),
+      pro_annual: System.get_env("STRIPE_PRICE_PRO_ANNUAL")
+  end
 end
 
 # Voice/TURN configuration (optional — falls back to STUN-only if not set)

@@ -31,6 +31,9 @@ config :chat_app, ChatApp.Mailer, adapter: Swoosh.Adapters.Test
 # Disable swoosh api client as it is only required for production adapters
 config :swoosh, :api_client, false
 
+# Inline Oban jobs in tests for synchronous execution
+config :chat_app, Oban, testing: :inline
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

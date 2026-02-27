@@ -19,7 +19,7 @@ defmodule ChatAppWeb do
 
   def static_paths,
     do:
-      ~w(assets fonts images uploads favicon.ico favicon.svg apple-touch-icon.png site.webmanifest robots.txt)
+      ~w(assets fonts images uploads favicon.ico favicon.svg apple-touch-icon.png site.webmanifest robots.txt sw.js)
 
   def router do
     quote do

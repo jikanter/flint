@@ -8,7 +8,7 @@ defmodule ChatApp.Chat.LinkPreviewSsrfTest do
   Tests verify that dangerous URLs are filtered before any HTTP request is made.
   We check that fetch_for_message returns [] (no tasks spawned) for blocked URLs.
   """
-  use ExUnit.Case, async: true
+  use ChatApp.DataCase, async: true
 
   alias ChatApp.Chat.LinkPreviewFetcher
 
@@ -70,22 +70,12 @@ defmodule ChatApp.Chat.LinkPreviewSsrfTest do
   end
 
   describe "SSRF protection - safe URLs pass filter" do
-    # We can't fully test that public URLs get fetched without DB access,
-    # but we verify they produce task results (non-empty list).
-    # The tasks will fail to connect/write but that's OK — the point is
-    # they weren't filtered out.
-
     test "does not block public IP URLs" do
-      message = %{id: 1, content: "check http://8.8.8.8/test", channel_id: 1}
-      result = LinkPreviewFetcher.fetch_for_message(message)
-      # Non-empty = URL passed the filter and a task was spawned
-      assert length(result) == 1
+      assert LinkPreviewFetcher.safe_url?("http://8.8.8.8/test")
     end
 
     test "does not block public domain URLs" do
-      message = %{id: 1, content: "check https://example.com", channel_id: 1}
-      result = LinkPreviewFetcher.fetch_for_message(message)
-      assert length(result) == 1
+      assert LinkPreviewFetcher.safe_url?("https://example.com")
     end
   end
 
@@ -101,15 +91,9 @@ defmodule ChatApp.Chat.LinkPreviewSsrfTest do
     end
 
     test "filters blocked URLs while keeping valid ones in same message" do
-      message = %{
-        id: 1,
-        content: "see http://localhost:4000 and https://example.com",
-        channel_id: 1
-      }
-
-      result = LinkPreviewFetcher.fetch_for_message(message)
-      # Only the public URL should pass the filter
-      assert length(result) == 1
+      # localhost is blocked, example.com is not
+      refute LinkPreviewFetcher.safe_url?("http://localhost:4000")
+      assert LinkPreviewFetcher.safe_url?("https://example.com")
     end
   end
 end

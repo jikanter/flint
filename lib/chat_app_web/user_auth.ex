@@ -240,15 +240,22 @@ defmodule ChatAppWeb.UserAuth do
   def on_mount(:ensure_authenticated, _params, session, socket) do
     socket = mount_current_scope(socket, session)
 
-    if socket.assigns.current_scope && socket.assigns.current_scope.user do
-      {:cont, socket}
-    else
-      socket =
-        socket
-        |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
-        |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
+    cond do
+      is_nil(socket.assigns.current_scope) or is_nil(socket.assigns.current_scope.user) ->
+        socket =
+          socket
+          |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
+          |> Phoenix.LiveView.redirect(to: ~p"/users/log-in")
 
-      {:halt, socket}
+        {:halt, socket}
+
+      # Redirect to onboarding if not completed (unless already on onboarding page)
+      not socket.assigns.current_scope.user.onboarding_completed and
+          socket.view != ChatAppWeb.OnboardingLive ->
+        {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/onboarding")}
+
+      true ->
+        {:cont, socket}
     end
   end
 

@@ -112,7 +112,7 @@ defmodule ChatAppWeb.ChatLive do
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
         max_entries: 1,
-        max_file_size: 8_000_000
+        max_file_size: ChatApp.FeatureGate.limit(user, :max_file_size)
       )
       |> allow_upload(:custom_emoji,
         accept: ~w(.png .jpg .jpeg .gif .webp),
@@ -460,13 +460,11 @@ defmodule ChatAppWeb.ChatLive do
 
             _ ->
               filename = "#{System.unique_integer([:positive])}-#{entry.client_name}"
-              dest = Path.join(["priv/static/uploads", filename])
-              File.mkdir_p!(Path.dirname(dest))
-              File.cp!(path, dest)
+              {:ok, url} = ChatApp.Uploads.store(path, filename, entry.client_type)
 
               {:ok,
                %{
-                 url: ~p"/uploads/#{filename}",
+                 url: url,
                  filename: entry.client_name,
                  content_type: entry.client_type
                }}
@@ -1504,12 +1502,9 @@ defmodule ChatAppWeb.ChatLive do
 
     uploaded_files =
       consume_uploaded_entries(socket, :custom_emoji, fn %{path: path}, entry ->
-        dest =
-          Path.join(["priv/static/uploads/emoji", "#{server.id}_#{name}_#{entry.client_name}"])
-
-        File.mkdir_p!(Path.dirname(dest))
-        File.cp!(path, dest)
-        {:ok, "/uploads/emoji/#{server.id}_#{name}_#{entry.client_name}"}
+        key = "emoji/#{server.id}_#{name}_#{entry.client_name}"
+        {:ok, url} = ChatApp.Uploads.store(path, key, entry.client_type)
+        {:ok, url}
       end)
 
     case uploaded_files do

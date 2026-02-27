@@ -7,6 +7,7 @@ defmodule ChatApp.Notifications do
   import Ecto.Query
   alias ChatApp.Repo
   alias ChatApp.Notifications.DeviceToken
+  alias ChatApp.Notifications.WebPushSubscription
 
   @doc """
   Registers a device token for push notifications.
@@ -95,5 +96,70 @@ defmodule ChatApp.Notifications do
       )
 
     {:ok, count}
+  end
+
+  ## Web Push Subscriptions
+
+  @doc """
+  Registers a web push subscription for a user.
+  Updates the existing subscription if the endpoint already exists.
+  """
+  def register_web_push(user_id, attrs) do
+    attrs = Map.put(attrs, :user_id, user_id)
+
+    %WebPushSubscription{}
+    |> WebPushSubscription.changeset(attrs)
+    |> Repo.insert(
+      on_conflict: {:replace, [:p256dh, :auth, :user_agent, :updated_at]},
+      conflict_target: [:endpoint]
+    )
+  end
+
+  @doc """
+  Lists all web push subscriptions for a user.
+  """
+  def list_web_push_subscriptions(user_id) do
+    Repo.all(from s in WebPushSubscription, where: s.user_id == ^user_id)
+  end
+
+  @doc """
+  Gets a single web push subscription by ID.
+  """
+  def get_web_push_subscription(id) do
+    Repo.get(WebPushSubscription, id)
+  end
+
+  @doc """
+  Deletes a web push subscription (used when endpoint returns 404/410).
+  """
+  def delete_web_push_subscription(%WebPushSubscription{} = sub) do
+    Repo.delete(sub)
+  end
+
+  @doc """
+  Unregisters a web push subscription by endpoint URL.
+  """
+  def unregister_web_push(endpoint) when is_binary(endpoint) do
+    {count, _} =
+      Repo.delete_all(from s in WebPushSubscription, where: s.endpoint == ^endpoint)
+
+    {:ok, count}
+  end
+
+  @doc """
+  Sends a web push notification to all of a user's subscriptions via Oban.
+  """
+  def send_web_push(user_id, payload) when is_map(payload) do
+    subscriptions = list_web_push_subscriptions(user_id)
+
+    for sub <- subscriptions do
+      ChatApp.Workers.WebPushWorker.new(%{
+        subscription_id: sub.id,
+        payload: payload
+      })
+      |> Oban.insert()
+    end
+
+    {:ok, length(subscriptions)}
   end
 end

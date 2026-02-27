@@ -81,6 +81,22 @@ config :chat_app, :clamd_port, 3310
 config :hammer,
   backend: {Hammer.Backend.ETS, [expiry_ms: 60_000 * 60, cleanup_interval_ms: 60_000 * 10]}
 
+# Configure Oban background jobs
+config :chat_app, Oban,
+  repo: ChatApp.Repo,
+  queues: [default: 10, mailers: 5, media: 3, notifications: 5],
+  plugins: [
+    Oban.Plugins.Pruner,
+    {Oban.Plugins.Cron,
+     crontab: [
+       {"0 9 * * *", ChatApp.Workers.DigestWorker},
+       {"0 2 * * *", ChatApp.Workers.StatsAggregationWorker}
+     ]}
+  ]
+
+# Upload adapter (:local in dev, :s3 in prod)
+config :chat_app, :upload_adapter, :local
+
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 

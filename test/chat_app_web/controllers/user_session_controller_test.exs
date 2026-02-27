@@ -178,9 +178,9 @@ defmodule ChatAppWeb.UserSessionControllerTest do
 
       assert Accounts.get_user!(user.id).confirmed_at
 
-      # Now do a logged in request
+      # Newly confirmed user gets redirected to onboarding
       conn = get(conn, ~p"/chat")
-      assert html_response(conn, 200) =~ "Select a server"
+      assert redirected_to(conn) == ~p"/onboarding"
     end
 
     test "emits error message when magic link is invalid", %{conn: conn} do

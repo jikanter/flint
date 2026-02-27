@@ -4,7 +4,7 @@ defmodule ChatApp.Accounts.UserNotifier do
   alias ChatApp.Mailer
   alias ChatApp.Accounts.User
 
-  # Delivers the email using the application mailer.
+  # Delivers the email using the application mailer (synchronous — for magic links).
   defp deliver(recipient, subject, body) do
     email =
       new()
@@ -16,6 +16,19 @@ defmodule ChatApp.Accounts.UserNotifier do
     with {:ok, _metadata} <- Mailer.deliver(email) do
       {:ok, email}
     end
+  end
+
+  @doc """
+  Enqueues an email for async delivery via Oban.
+  Use for non-critical emails like digests, notifications, etc.
+  """
+  def deliver_async(recipient, subject, body) do
+    ChatApp.Workers.EmailWorker.new(%{
+      to: recipient,
+      subject: subject,
+      text_body: body
+    })
+    |> Oban.insert()
   end
 
   @doc """

@@ -107,6 +107,30 @@ defmodule ChatApp.Accounts do
     |> Repo.update()
   end
 
+  ## Subscriptions
+
+  def update_user_stripe_customer(user, attrs) do
+    user
+    |> User.subscription_changeset(attrs)
+    |> Repo.update()
+  end
+
+  def update_user_subscription(user, attrs) do
+    user
+    |> User.subscription_changeset(attrs)
+    |> Repo.update()
+  end
+
+  def update_user_preferences(user, attrs) do
+    user
+    |> User.preferences_changeset(attrs)
+    |> Repo.update()
+  end
+
+  def get_user_by_stripe_customer_id(stripe_customer_id) do
+    Repo.get_by(User, stripe_customer_id: stripe_customer_id)
+  end
+
   ## Settings
 
   @doc """

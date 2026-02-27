@@ -20,6 +20,20 @@ defmodule ChatApp.Accounts.User do
     field :date_of_birth, :date, virtual: true
     field :theme, :string, default: "dark"
 
+    # Subscription fields
+    field :stripe_customer_id, :string
+    field :subscription_status, :string, default: "free"
+    field :subscription_plan, :string
+    field :subscription_expires_at, :utc_datetime
+    field :email_digest, :string, default: "weekly"
+
+    # Onboarding
+    field :onboarding_completed, :boolean, default: false
+
+    # Referrals
+    field :referral_code, :string
+    field :referred_by_id, :id
+
     timestamps(type: :utc_datetime)
   end
 
@@ -149,6 +163,24 @@ defmodule ChatApp.Accounts.User do
     |> validate_inclusion(:theme, ~w(dark light))
     |> unsafe_validate_unique(:username, ChatApp.Repo)
     |> unique_constraint(:username)
+  end
+
+  @doc """
+  Internal changeset for updating subscription data from Stripe webhooks.
+  """
+  def subscription_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:stripe_customer_id, :subscription_status, :subscription_plan, :subscription_expires_at])
+    |> unique_constraint(:stripe_customer_id)
+  end
+
+  @doc """
+  Changeset for user-editable preferences like email digest frequency.
+  """
+  def preferences_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:email_digest])
+    |> validate_inclusion(:email_digest, ~w(daily weekly off))
   end
 
   @doc """

@@ -9,6 +9,13 @@ defmodule ChatApp.Chat.Server do
     field :anti_raid_enabled, :boolean, default: false
     field :raid_mode_active, :boolean, default: false
 
+    # Discovery fields
+    field :discoverable, :boolean, default: false
+    field :category, :string
+    field :description, :string
+    field :member_count, :integer, default: 0
+    field :banner_url, :string
+
     belongs_to :owner, ChatApp.Accounts.User
     has_many :memberships, ChatApp.Chat.Membership
     has_many :channels, ChatApp.Chat.Channel
@@ -17,10 +24,16 @@ defmodule ChatApp.Chat.Server do
     timestamps(type: :utc_datetime)
   end
 
+  @categories ~w(gaming music art education technology science community other)
+
   def changeset(server, attrs) do
     server
-    |> cast(attrs, [:name, :icon_url, :anti_raid_enabled, :raid_mode_active])
+    |> cast(attrs, [:name, :icon_url, :anti_raid_enabled, :raid_mode_active, :discoverable, :category, :description, :banner_url])
     |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 100)
+    |> validate_length(:description, max: 500)
+    |> validate_inclusion(:category, @categories)
   end
+
+  def categories, do: @categories
 end

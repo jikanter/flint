@@ -41,6 +41,12 @@ defmodule ChatApp.AccountsFixtures do
     {:ok, {user, _expired_tokens}} =
       Accounts.login_user_by_magic_link(token)
 
+    # Mark onboarding as completed so tests aren't redirected
+    {:ok, user} =
+      user
+      |> Ecto.Changeset.change(%{onboarding_completed: true})
+      |> ChatApp.Repo.update()
+
     user
   end
 

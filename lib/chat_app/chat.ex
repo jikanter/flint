@@ -1025,4 +1025,80 @@ defmodule ChatApp.Chat do
   end
 
   def get_custom_emoji!(id), do: Repo.get!(CustomEmoji, id)
+
+  ## Server Discovery
+
+  @doc """
+  Lists discoverable servers, optionally filtered by category and search query.
+  """
+  def list_discoverable_servers(opts \\ []) do
+    category = Keyword.get(opts, :category)
+    search = Keyword.get(opts, :search)
+    limit = Keyword.get(opts, :limit, 50)
+
+    query =
+      from(s in Server,
+        where: s.discoverable == true,
+        order_by: [desc: s.member_count],
+        limit: ^limit
+      )
+
+    query =
+      if category do
+        from(s in query, where: s.category == ^category)
+      else
+        query
+      end
+
+    query =
+      if search && search != "" do
+        search_term = "%#{search}%"
+        from(s in query, where: ilike(s.name, ^search_term) or ilike(s.description, ^search_term))
+      else
+        query
+      end
+
+    Repo.all(query)
+  end
+
+  @doc """
+  Updates the member count for a server (call on join/leave).
+  """
+  def update_member_count(server_id) do
+    count = Repo.aggregate(from(m in Membership, where: m.server_id == ^server_id), :count)
+
+    from(s in Server, where: s.id == ^server_id)
+    |> Repo.update_all(set: [member_count: count])
+
+    count
+  end
+
+  ## Invite Tracking
+
+  @doc """
+  Returns invite statistics for a server.
+  """
+  def invite_stats(server_id) do
+    from(m in Membership,
+      where: m.server_id == ^server_id and not is_nil(m.invite_source),
+      group_by: m.invite_source,
+      select: {m.invite_source, count(m.id)}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
+  Returns the top inviters for a server.
+  """
+  def invite_leaderboard(server_id, limit \\ 10) do
+    from(m in Membership,
+      where: m.server_id == ^server_id and not is_nil(m.invited_by_id),
+      group_by: m.invited_by_id,
+      order_by: [desc: count(m.id)],
+      select: {m.invited_by_id, count(m.id)},
+      limit: ^limit
+    )
+    |> Repo.all()
+  end
 end
