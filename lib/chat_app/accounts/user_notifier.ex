@@ -107,6 +107,26 @@ defmodule ChatApp.Accounts.UserNotifier do
     """)
   end
 
+  @doc """
+  Deliver ban appeal link email to a banned user.
+  """
+  def deliver_ban_appeal_link(user, server_name, appeal_url) do
+    deliver_async(user.email, "You were banned from #{server_name}", """
+
+    ==============================
+
+    Hi #{user.username || user.email},
+
+    You have been banned from #{server_name} on Flint.
+
+    If you believe this was a mistake, you can submit an appeal:
+
+    #{appeal_url}
+
+    ==============================
+    """)
+  end
+
   defp to_deep_link(url) do
     path = URI.parse(url).path
     "flint://" <> String.trim_leading(path, "/")

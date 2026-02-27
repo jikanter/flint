@@ -17,6 +17,7 @@ defmodule ChatApp.Accounts.UserToken do
     field :context, :string
     field :sent_to, :string
     field :authenticated_at, :utc_datetime
+    field :login_ip, :string
     belongs_to :user, ChatApp.Accounts.User
 
     timestamps(type: :utc_datetime, updated_at: false)
@@ -41,10 +42,19 @@ defmodule ChatApp.Accounts.UserToken do
   and devices in the UI and allow users to explicitly expire any
   session they deem invalid.
   """
-  def build_session_token(user) do
+  def build_session_token(user, opts \\ []) do
     token = :crypto.strong_rand_bytes(@rand_size)
     dt = user.authenticated_at || DateTime.utc_now(:second)
-    {token, %UserToken{token: token, context: "session", user_id: user.id, authenticated_at: dt}}
+    ip = Keyword.get(opts, :ip)
+
+    {token,
+     %UserToken{
+       token: token,
+       context: "session",
+       user_id: user.id,
+       authenticated_at: dt,
+       login_ip: ip
+     }}
   end
 
   @doc """

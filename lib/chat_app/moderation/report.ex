@@ -30,8 +30,8 @@ defmodule ChatApp.Moderation.Report do
       :message_id,
       :reviewer_id
     ])
-    |> validate_required([:reason, :server_id, :reporter_id, :reported_user_id])
+    |> validate_required([:reason, :server_id, :reported_user_id])
     |> validate_inclusion(:status, ~w(pending resolved dismissed))
-    |> validate_inclusion(:reason, ~w(spam harassment nsfw threats other))
+    |> validate_inclusion(:reason, ~w(spam harassment nsfw threats other automod))
   end
 end

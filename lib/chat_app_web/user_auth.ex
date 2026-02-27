@@ -109,7 +109,8 @@ defmodule ChatAppWeb.UserAuth do
   # function will clear the session to avoid fixation attacks. See the
   # renew_session function to customize this behaviour.
   defp create_or_extend_session(conn, user, params) do
-    token = Accounts.generate_user_session_token(user)
+    ip = conn.remote_ip |> :inet.ntoa() |> to_string()
+    token = Accounts.generate_user_session_token(user, ip: ip)
     remember_me = get_session(conn, :user_remember_me)
 
     conn
@@ -237,6 +238,10 @@ defmodule ChatAppWeb.UserAuth do
 
   Used in `live_session` to protect LiveView routes and assign `current_scope`.
   """
+  def on_mount(:mount_current_scope, _params, session, socket) do
+    {:cont, mount_current_scope(socket, session)}
+  end
+
   def on_mount(:ensure_authenticated, _params, session, socket) do
     socket = mount_current_scope(socket, session)
 

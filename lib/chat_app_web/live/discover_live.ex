@@ -6,16 +6,26 @@ defmodule ChatAppWeb.DiscoverLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    servers = Chat.list_discoverable_servers()
+    user = socket.assigns.current_scope.user
 
-    socket =
-      socket
-      |> assign(:servers, servers)
-      |> assign(:category, nil)
-      |> assign(:search, "")
-      |> assign(:categories, Server.categories())
+    # Teen safety: block server discovery for users under 18
+    if ChatApp.Accounts.teen?(user) do
+      {:ok,
+       socket
+       |> put_flash(:error, "Server discovery is not available for users under 18.")
+       |> redirect(to: ~p"/chat")}
+    else
+      servers = Chat.list_discoverable_servers()
 
-    {:ok, socket}
+      socket =
+        socket
+        |> assign(:servers, servers)
+        |> assign(:category, nil)
+        |> assign(:search, "")
+        |> assign(:categories, Server.categories())
+
+      {:ok, socket}
+    end
   end
 
   @impl true

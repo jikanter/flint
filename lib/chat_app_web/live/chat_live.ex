@@ -508,8 +508,9 @@ defmodule ChatAppWeb.ChatLive do
     is_moderator =
       membership && Permissions.has?(membership.role.permissions, Permissions.moderate())
 
-    # Check pipeline: timeout → slow mode → rate limit → mention spam → automod
-    with :ok <- check_timeout(server, user),
+    # Check pipeline: verification → timeout → slow mode → rate limit → mention spam → automod
+    with :ok <- Chat.can_post_with_membership?(server, user, membership),
+         :ok <- check_timeout(server, user),
          :ok <- check_slowmode(channel, user, is_moderator),
          :ok <- RateLimiter.check_message_rate(user.id, channel.id),
          :ok <-
@@ -588,6 +589,9 @@ defmodule ChatAppWeb.ChatLive do
 
       # close infected check else
     else
+      {:error, :verification_required, msg} ->
+        {:noreply, put_flash(socket, :error, msg)}
+
       {:error, :rate_limited} ->
         {:noreply, put_flash(socket, :error, "You're sending messages too fast. Slow down.")}
 
@@ -1141,6 +1145,10 @@ defmodule ChatAppWeb.ChatLive do
           reports = Moderation.list_reports(server.id)
           assign(socket, :reports, reports)
 
+        "appeals" ->
+          appeals = Moderation.list_appeals(server.id)
+          assign(socket, :appeals, appeals)
+
         _ ->
           socket
       end
@@ -1304,6 +1312,35 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
+  ## Appeals
+
+  def handle_event("resolve_appeal", params, socket) do
+    membership = socket.assigns.membership
+
+    if membership && Permissions.has?(membership.role.permissions, Permissions.moderate()) do
+      user = socket.assigns.current_scope.user
+      appeal_id = String.to_integer(params["id"])
+      resolution = params["resolution"]
+
+      case Moderation.resolve_appeal(appeal_id, user.id, resolution) do
+        {:ok, _} ->
+          appeals = Moderation.list_appeals(socket.assigns.server.id)
+          bans = Chat.list_bans(socket.assigns.server.id)
+
+          {:noreply,
+           socket
+           |> assign(:appeals, appeals)
+           |> assign(:bans, bans)
+           |> put_flash(:info, "Appeal #{resolution}.")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not resolve appeal.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "You don't have permission to manage appeals.")}
+    end
+  end
+
   ## Purge Events
 
   def handle_event("purge_messages", params, socket) do
@@ -1425,6 +1462,107 @@ defmodule ChatAppWeb.ChatLive do
       end
     else
       {:noreply, put_flash(socket, :error, "Only the server owner can update settings.")}
+    end
+  end
+
+  def handle_event("boost_server", _, socket) do
+    server = socket.assigns.server
+    user = socket.assigns.current_scope.user
+
+    case Chat.boost_server(server, user) do
+      {:ok, updated_server} ->
+        {:noreply,
+         socket
+         |> assign(:server, updated_server)
+         |> put_flash(:info, "Server boosted!")}
+
+      {:error, :upgrade_required} ->
+        {:noreply, put_flash(socket, :error, "Boosting requires a Pro subscription.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "You've already boosted this server.")}
+    end
+  end
+
+  def handle_event("unboost_server", _, socket) do
+    server = socket.assigns.server
+    user = socket.assigns.current_scope.user
+
+    case Chat.unboost_server(server, user.id) do
+      {:ok, updated_server} ->
+        {:noreply,
+         socket
+         |> assign(:server, updated_server)
+         |> put_flash(:info, "Boost removed.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not remove boost.")}
+    end
+  end
+
+  def handle_event("update_verification_level", %{"level" => level_str}, socket) do
+    membership = socket.assigns.membership
+
+    if membership &&
+         Permissions.has?(membership.role.permissions, Permissions.administrator()) do
+      level = String.to_integer(level_str)
+
+      case Chat.update_server(socket.assigns.server, %{verification_level: level}) do
+        {:ok, updated_server} ->
+          {:noreply,
+           socket
+           |> assign(:server, updated_server)
+           |> put_flash(:info, "Verification level updated.")}
+
+        {:error, _changeset} ->
+          {:noreply, put_flash(socket, :error, "Failed to update verification level.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Insufficient permissions.")}
+    end
+  end
+
+  def handle_event("set_vanity_slug", %{"slug" => slug}, socket) do
+    membership = socket.assigns.membership
+    server = socket.assigns.server
+    owner = socket.assigns.current_scope.user
+
+    if membership && membership.role.name == "owner" do
+      slug = String.trim(slug)
+
+      if slug == "" do
+        case Chat.update_server(server, %{vanity_slug: nil}) do
+          {:ok, updated_server} ->
+            {:noreply,
+             socket
+             |> assign(:server, updated_server)
+             |> put_flash(:info, "Vanity URL removed.")}
+
+          {:error, _} ->
+            {:noreply, put_flash(socket, :error, "Failed to remove vanity URL.")}
+        end
+      else
+        case Chat.set_vanity_slug(server, slug, owner) do
+          {:ok, updated_server} ->
+            {:noreply,
+             socket
+             |> assign(:server, updated_server)
+             |> put_flash(:info, "Vanity URL set to /#{slug}")}
+
+          {:error, :upgrade_required} ->
+            {:noreply, put_flash(socket, :error, "Vanity URLs require a Pro subscription.")}
+
+          {:error, changeset} ->
+            msg =
+              changeset.errors
+              |> Enum.map(fn {field, {msg, _}} -> "#{field} #{msg}" end)
+              |> Enum.join(", ")
+
+            {:noreply, put_flash(socket, :error, "Failed: #{msg}")}
+        end
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Only the server owner can set vanity URLs.")}
     end
   end
 
@@ -1552,6 +1690,39 @@ defmodule ChatAppWeb.ChatLive do
       end
     else
       {:noreply, put_flash(socket, :error, "You don't have permission to unban members.")}
+    end
+  end
+
+  def handle_event("ip_ban_member", %{"membership_id" => membership_id}, socket) do
+    membership = socket.assigns.membership
+    server = socket.assigns.server
+
+    if has_permission?(membership, Permissions.moderate()) do
+      target = Enum.find(socket.assigns.members, &(to_string(&1.id) == membership_id))
+
+      if target do
+        ip = ChatApp.Accounts.get_user_latest_ip(target.user_id)
+
+        if ip do
+          case Chat.create_ip_ban(
+                 %{ip_address: ip},
+                 server.id,
+                 socket.assigns.current_scope.user.id
+               ) do
+            {:ok, _} ->
+              {:noreply, put_flash(socket, :info, "IP #{ip} banned from this server.")}
+
+            {:error, _} ->
+              {:noreply, put_flash(socket, :error, "Failed to IP ban (may already be banned).")}
+          end
+        else
+          {:noreply, put_flash(socket, :error, "No IP address found for this user.")}
+        end
+      else
+        {:noreply, put_flash(socket, :error, "Member not found.")}
+      end
+    else
+      {:noreply, put_flash(socket, :error, "Insufficient permissions.")}
     end
   end
 

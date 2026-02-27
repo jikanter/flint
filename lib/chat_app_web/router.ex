@@ -164,6 +164,7 @@ defmodule ChatAppWeb.Router do
       live "/developers", DeveloperPortalLive
       live "/apps", AppDirectoryLive
       live "/shop", ShopLive
+      live "/appeal/:ban_id", AppealLive
     end
 
     # OAuth callbacks (requires authentication)
@@ -179,5 +180,23 @@ defmodule ChatAppWeb.Router do
     delete "/users/log-out", UserSessionController, :delete
     get "/users/two-factor", TotpController, :challenge
     post "/users/two-factor", TotpController, :verify
+  end
+
+  # Public pages (no auth required)
+  scope "/", ChatAppWeb do
+    pipe_through [:browser]
+
+    live_session :public,
+      on_mount: [{ChatAppWeb.UserAuth, :mount_current_scope}] do
+      live "/dmca", DmcaLive
+      live "/transparency", TransparencyLive
+    end
+  end
+
+  # Vanity invite URLs — MUST be last to avoid intercepting other routes
+  scope "/", ChatAppWeb do
+    pipe_through [:browser]
+
+    get "/:slug", VanityInviteController, :show
   end
 end

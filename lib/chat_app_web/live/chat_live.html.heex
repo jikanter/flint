@@ -78,7 +78,32 @@
       <%= if @server do %>
         <%!-- Server name header --%>
         <div class="h-12 px-4 flex items-center font-semibold text-flint-text shadow-md border-b border-black/20 shrink-0">
-          <span class="flex-1 truncate">{@server.name}</span>
+          <span class="flex-1 truncate">
+            {@server.name}
+            <span
+              :if={@server.boost_count > 0}
+              class="ml-1 text-xs px-1.5 py-0.5 bg-purple-500/20 text-purple-400 rounded font-normal"
+              title={"Level #{ChatApp.Chat.boost_level(@server.boost_count)} • #{@server.boost_count} boosts"}
+            >
+              L{ChatApp.Chat.boost_level(@server.boost_count)}
+            </span>
+          </span>
+          <button
+            :if={@membership}
+            phx-click={
+              if ChatApp.Chat.user_boosted?(@server.id, @current_scope.user.id),
+                do: "unboost_server",
+                else: "boost_server"
+            }
+            class={"mr-2 text-xs px-2 py-1 rounded transition-colors #{if ChatApp.Chat.user_boosted?(@server.id, @current_scope.user.id), do: "bg-purple-500/20 text-purple-400", else: "text-flint-muted hover:text-purple-400"}"}
+            title={
+              if ChatApp.Chat.user_boosted?(@server.id, @current_scope.user.id),
+                do: "Remove boost",
+                else: "Boost this server"
+            }
+          >
+            <.icon name="hero-rocket-launch" class="size-4 inline" />
+          </button>
           <button
             :if={@membership && @membership.role.name == "owner"}
             phx-click={show("#server-settings-modal") |> JS.push("open_settings")}
@@ -2111,6 +2136,7 @@
         {"moderation", "Moderation"},
         {"automod", "AutoMod"},
         {"reports", "Reports"},
+        {"appeals", "Appeals"},
         {"audit_log", "Audit Log"}
       ] %>
       <%= for {tab_id, tab_label} <- tabs do %>
@@ -2333,6 +2359,70 @@
               Deactivate Raid Mode
             </button>
           </div>
+        </div>
+
+        <%!-- Verification Level --%>
+        <div
+          :if={
+            @membership &&
+              has_permission_for?(@membership, ChatApp.Chat.Permissions.administrator())
+          }
+          class="mb-6"
+        >
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">
+            Verification Level
+          </h3>
+          <p class="text-flint-muted text-xs mb-2">
+            Require users to meet criteria before posting messages.
+          </p>
+          <form phx-submit="update_verification_level" class="flex gap-2 items-center">
+            <select
+              name="level"
+              class="flex-1 bg-flint-input text-flint-text border-0 rounded px-3 py-2 text-sm"
+            >
+              <%= for {val, label} <- [{0, "None"}, {1, "Verified Email"}, {2, "Account Age (5 min)"}, {3, "Server Member (10 min)"}, {4, "Phone Verified"}] do %>
+                <option value={val} selected={val == @server.verification_level}>
+                  {label}
+                </option>
+              <% end %>
+            </select>
+            <button
+              type="submit"
+              class="px-3 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+            >
+              Save
+            </button>
+          </form>
+        </div>
+
+        <%!-- Vanity URL --%>
+        <div
+          :if={@membership && @membership.role && @membership.role.name == "owner"}
+          class="mb-6"
+        >
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Vanity URL</h3>
+          <p class="text-flint-muted text-xs mb-2">
+            Set a custom invite URL for your server. Requires Pro.
+          </p>
+          <form phx-submit="set_vanity_slug" class="flex gap-2 items-center">
+            <span class="text-flint-muted text-sm">/</span>
+            <input
+              type="text"
+              name="slug"
+              value={@server.vanity_slug}
+              placeholder="my-server"
+              pattern="[a-z0-9\-]+"
+              minlength="3"
+              maxlength="32"
+              class="flex-1 bg-flint-input text-flint-text text-sm rounded px-3 py-2 border-0 placeholder-flint-muted"
+            />
+            <button
+              type="submit"
+              class="px-3 py-2 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80"
+            >
+              Save
+            </button>
+          </form>
         </div>
 
         <%!-- Channel Categories --%>
@@ -2587,6 +2677,62 @@
               </div>
             <% end %>
           </div>
+        <% end %>
+      </div>
+
+      <%!-- Appeals Tab --%>
+      <div :if={@settings_tab == "appeals"}>
+        <h3 class="text-sm font-semibold uppercase text-flint-muted mb-3">Ban Appeals</h3>
+        <%= if assigns[:appeals] && @appeals != [] do %>
+          <div class="space-y-3">
+            <%= for appeal <- @appeals do %>
+              <div class="bg-flint-input rounded p-3">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-flint-text text-sm font-medium">
+                    {appeal.user.username || appeal.user.email}
+                  </span>
+                  <span class={"text-xs px-2 py-0.5 rounded #{case appeal.status do
+                    "pending" -> "bg-yellow-500/20 text-yellow-400"
+                    "upheld" -> "bg-red-500/20 text-red-400"
+                    "overturned" -> "bg-green-500/20 text-green-400"
+                    "reduced" -> "bg-blue-500/20 text-blue-400"
+                    _ -> "bg-flint-channel text-flint-muted"
+                  end}"}>
+                    {appeal.status}
+                  </span>
+                </div>
+                <p class="text-flint-muted text-xs mb-2">{appeal.reason}</p>
+                <div :if={appeal.status == "pending"} class="flex gap-2">
+                  <button
+                    phx-click="resolve_appeal"
+                    phx-value-id={appeal.id}
+                    phx-value-resolution="overturned"
+                    class="text-xs px-2 py-1 bg-green-600 text-white rounded hover:bg-green-700"
+                  >
+                    Overturn (Unban)
+                  </button>
+                  <button
+                    phx-click="resolve_appeal"
+                    phx-value-id={appeal.id}
+                    phx-value-resolution="reduced"
+                    class="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  >
+                    Reduce (Timeout)
+                  </button>
+                  <button
+                    phx-click="resolve_appeal"
+                    phx-value-id={appeal.id}
+                    phx-value-resolution="upheld"
+                    class="text-xs px-2 py-1 bg-red-600 text-white rounded hover:bg-red-700"
+                  >
+                    Uphold Ban
+                  </button>
+                </div>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <p class="text-flint-muted text-sm">No appeals to review.</p>
         <% end %>
       </div>
 
