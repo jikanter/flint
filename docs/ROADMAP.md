@@ -29,7 +29,7 @@ Phase 30 (Safety) ─── DONE ✓
   ├── Phase 31 (UX Parity)        DONE ✓
   ├── Phase 32 (Revenue & Growth)  DONE ✓
   │     └── Phase 33 (Engagement)  DONE ✓
-  ├── Phase 34 (Developer Platform)[after 30 + 32A]
+  ├── Phase 34 (Developer Platform) DONE ✓
   └── Phase 35 (Enterprise Safety) [after 30 + 34]
 Phase 36 (Ux) --- Pre-Launch UX updates [after 30-36]
 
@@ -55,8 +55,8 @@ Phase 36 (Ux) --- Pre-Launch UX updates [after 30-36]
 | 30 | Safety & Moderation | **DONE** | [phase-30.md](phases/phase-30.md) |
 | 31 | Core UX Parity | **DONE** | [phase-31.md](phases/phase-31.md) |
 | 32 | Revenue & Growth | **DONE** | [phase-32.md](phases/phase-32.md) |
-| 33 | Engagement Layer | TODO | [phase-33.md](phases/phase-33.md) |
-| 34 | Developer Platform | TODO | [phase-34.md](phases/phase-34.md) |
+| 33 | Engagement Layer | **DONE** | [phase-33.md](phases/phase-33.md) |
+| 34 | Developer Platform | **DONE** | [phase-34.md](phases/phase-34.md) |
 | 35 | Advanced Safety & Enterprise | TODO | [phase-35.md](phases/phase-35.md) |
 | 36 | Pre-launch Ux Updates | TODO | [phase-36.md](phases/phase-36.md) |
 
