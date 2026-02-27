@@ -1,4 +1,6 @@
 <Layouts.chat_layout flash={@flash}>
+  <div id="keyboard-shortcuts" phx-hook="KeyboardShortcuts" class="hidden" />
+  <div id="context-menu-hook" phx-hook="ContextMenu" class="hidden" />
   <div id="idle-detect" phx-hook="IdleDetect" class="hidden" />
   <div id="browser-notify" phx-hook="BrowserNotify" class="hidden" />
   <%!-- Sidebar backdrop (mobile only) --%>
@@ -9,8 +11,10 @@
   >
   </div>
   <%!-- Sidebar drawer --%>
-  <div
+  <nav
     id="sidebar-drawer"
+    role="navigation"
+    aria-label="Server and channel navigation"
     class={[
       "flex shrink-0 z-40",
       "fixed inset-y-0 left-0 md:relative md:inset-auto",
@@ -87,8 +91,9 @@
 
         <%!-- Channel list --%>
         <div class="flex-1 overflow-y-auto px-2 py-3">
-          <%!-- Text channels --%>
-          <div class="mb-2">
+          <%!-- Uncategorized text channels --%>
+          <% uncategorized_text = Enum.filter(@channels, fn c -> c.type == "text" && is_nil(c.category_id) end) %>
+          <div :if={uncategorized_text != [] || @categories == []} class="mb-2">
             <div class="flex items-center justify-between px-1 mb-1">
               <span class="text-xs font-semibold uppercase text-flint-muted">
                 Text Channels
@@ -102,127 +107,63 @@
                 <.icon name="hero-plus" class="size-4" />
               </button>
             </div>
-            <%= for channel <- @channels do %>
-              <div :if={channel.type == "text"} class="group/ch flex items-center rounded text-sm">
-                <%= if @editing_channel_id == channel.id do %>
-                  <.form
-                    for={@edit_channel_form}
-                    phx-submit="save_edit_channel"
-                    class="flex-1 px-1 py-0.5"
-                  >
-                    <.input
-                      field={@edit_channel_form[:name]}
-                      type="text"
-                      autocomplete="off"
-                      class="!bg-flint-input !border-flint-input !text-flint-text !py-0.5 !text-sm !px-1"
-                      phx-debounce="0"
-                      phx-mounted={JS.focus()}
-                    />
-                    <div class="flex gap-1 mt-0.5 text-xs text-flint-muted">
-                      <button type="submit" class="text-flint-ember hover:underline">
-                        save
-                      </button>
-                      <button
-                        type="button"
-                        phx-click="cancel_edit_channel"
-                        class="hover:underline"
-                      >
-                        cancel
-                      </button>
-                    </div>
-                  </.form>
-                <% else %>
-                  <.link
-                    navigate={~p"/chat/servers/#{@server.id}/channels/#{channel.id}"}
-                    class={"flex-1 flex items-center gap-1.5 px-2 py-1 " <>
-                    if(@channel && @channel.id == channel.id,
-                      do: "bg-flint-hover text-flint-text",
-                      else:
-                        if(Map.get(@unread_counts, channel.id, 0) > 0,
-                          do: "text-flint-text font-semibold hover:bg-flint-hover/50",
-                          else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
-                        )
-                    )}
-                  >
-                    <span class="text-flint-muted">#</span>
-                    <span class="flex-1 truncate">{channel.name}</span>
-                    <span
-                      :if={channel.nsfw}
-                      class="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400 font-bold leading-none"
-                    >
-                      NSFW
-                    </span>
-                    <span
-                      :if={Map.get(@mention_counts, channel.id, 0) > 0}
-                      data-badge-type="mention"
-                      class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
-                    >
-                      {Map.get(@mention_counts, channel.id, 0)}
-                    </span>
-                    <span
-                      :if={
-                        Map.get(@mention_counts, channel.id, 0) == 0 &&
-                          Map.get(@unread_counts, channel.id, 0) > 0
-                      }
-                      class="ml-auto w-2 h-2 rounded-full bg-white"
-                    >
-                    </span>
-                  </.link>
-                  <div
-                    :if={
-                      has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())
-                    }
-                    class="hidden group-hover/ch:flex items-center pr-1 gap-0.5"
-                  >
-                    <button
-                      phx-click="move_channel"
-                      phx-value-id={channel.id}
-                      phx-value-direction="up"
-                      class="text-flint-muted hover:text-flint-text p-0.5"
-                      title="Move Up"
-                    >
-                      <.icon name="hero-chevron-up" class="size-3" />
-                    </button>
-                    <button
-                      phx-click="move_channel"
-                      phx-value-id={channel.id}
-                      phx-value-direction="down"
-                      class="text-flint-muted hover:text-flint-text p-0.5"
-                      title="Move Down"
-                    >
-                      <.icon name="hero-chevron-down" class="size-3" />
-                    </button>
-                    <button
-                      phx-click="edit_channel"
-                      phx-value-id={channel.id}
-                      class="text-flint-muted hover:text-flint-text p-0.5"
-                      title="Edit"
-                    >
-                      <.icon name="hero-pencil-square" class="size-3" />
-                    </button>
-                    <button
-                      phx-click={
-                        JS.push("request_confirm",
-                          value: %{
-                            title: "Delete Channel",
-                            message: "Delete ##{channel.name}? This cannot be undone.",
-                            event: "delete_channel",
-                            params: %{id: channel.id},
-                            danger: "true"
-                          }
-                        )
-                        |> show("#confirm-modal")
-                      }
-                      class="text-flint-muted hover:text-red-400 p-0.5"
-                      title="Delete"
-                    >
-                      <.icon name="hero-trash" class="size-3" />
-                    </button>
-                  </div>
-                <% end %>
-              </div>
+            <%= for channel <- uncategorized_text do %>
+              <.channel_sidebar_item channel={channel} server={@server} assigns={assigns} />
             <% end %>
           </div>
+
+          <%!-- Categorized channels --%>
+          <%= for category <- @categories do %>
+            <% cat_channels = Enum.filter(@channels, fn c -> c.category_id == category.id end) %>
+            <div class="mb-2">
+              <div class="group/cat flex items-center justify-between px-1 mb-1">
+                <button
+                  phx-click="toggle_category"
+                  phx-value-id={category.id}
+                  class="flex items-center gap-1 text-xs font-semibold uppercase text-flint-muted hover:text-flint-text"
+                >
+                  <.icon
+                    name={if MapSet.member?(@collapsed_categories, category.id), do: "hero-chevron-right", else: "hero-chevron-down"}
+                    class="size-3"
+                  />
+                  {category.name}
+                </button>
+                <div class="flex items-center gap-0.5">
+                  <button
+                    :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                    phx-click={show("#create-channel-modal") |> JS.focus(to: "#channel_name")}
+                    class="text-flint-muted hover:text-flint-text hidden group-hover/cat:block"
+                    title="Create Channel"
+                  >
+                    <.icon name="hero-plus" class="size-3.5" />
+                  </button>
+                  <button
+                    :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+                    phx-click={
+                      JS.push("request_confirm",
+                        value: %{
+                          title: "Delete Category",
+                          message: "Delete \"#{category.name}\"? Channels will become uncategorized.",
+                          event: "delete_category",
+                          params: %{id: category.id}
+                        }
+                      )
+                      |> show("#confirm-modal")
+                    }
+                    class="text-flint-muted hover:text-red-400 hidden group-hover/cat:block"
+                    title="Delete Category"
+                  >
+                    <.icon name="hero-trash" class="size-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div :if={!MapSet.member?(@collapsed_categories, category.id)}>
+                <%= for channel <- cat_channels do %>
+                  <.channel_sidebar_item channel={channel} server={@server} assigns={assigns} />
+                <% end %>
+              </div>
+            </div>
+          <% end %>
 
           <%!-- Voice channels --%>
           <div class="mb-2">
@@ -421,6 +362,13 @@
             </div>
             <div class="text-xs text-flint-muted truncate">Online</div>
           </.link>
+          <button
+            phx-click="toggle_theme"
+            class="text-flint-muted hover:text-flint-text p-1"
+            title={if @current_scope.user.theme == "light", do: "Switch to Dark", else: "Switch to Light"}
+          >
+            <.icon name={if @current_scope.user.theme == "light", do: "hero-moon", else: "hero-sun"} class="size-4" />
+          </button>
           <.link
             href={~p"/users/settings"}
             class="text-flint-muted hover:text-flint-text p-1"
@@ -443,11 +391,11 @@
         </div>
       <% end %>
     </div>
-  </div>
+  </nav>
   <%!-- /Sidebar drawer --%>
 
   <%!-- Main chat area --%>
-  <div id="chat-main" phx-hook="SwipeNav" class="flex-1 bg-flint-chat flex flex-col min-w-0">
+  <main id="main-content" phx-hook="SwipeNav" class="flex-1 bg-flint-chat flex flex-col min-w-0" role="main">
     <%= if @channel do %>
       <%!-- Channel header --%>
       <div class="h-12 px-4 flex items-center gap-2 shadow-md border-b border-black/20 shrink-0">
@@ -490,6 +438,23 @@
               <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2z" />
             </svg>
           </button>
+          <%!-- Notification level --%>
+          <div class="relative group/notif">
+            <button class="text-flint-muted hover:text-flint-text" title="Notification Settings">
+              <.icon name={if(Map.get(@notification_levels, @channel && @channel.id) == "none", do: "hero-bell-slash", else: "hero-bell")} class="size-5" />
+            </button>
+            <div class="absolute right-0 top-full mt-1 bg-flint-channel border border-flint-input rounded-lg shadow-xl py-1 min-w-[140px] hidden group-hover/notif:block z-10">
+              <button phx-click="set_notification_level" phx-value-level="all" class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id, "all") == "all", do: "text-flint-ember", else: "text-flint-text")}>
+                All Messages
+              </button>
+              <button phx-click="set_notification_level" phx-value-level="mentions" class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id) == "mentions", do: "text-flint-ember", else: "text-flint-text")}>
+                Mentions Only
+              </button>
+              <button phx-click="set_notification_level" phx-value-level="none" class={"w-full text-left px-3 py-1.5 text-sm hover:bg-flint-hover/50 " <> if(Map.get(@notification_levels, @channel && @channel.id) == "none", do: "text-flint-ember", else: "text-flint-text")}>
+                Muted
+              </button>
+            </div>
+          </div>
           <%!-- Search --%>
           <button
             phx-click="open_search"
@@ -761,6 +726,9 @@
                 id="messages"
                 phx-update="stream"
                 phx-hook="ScrollBottom"
+                role="log"
+                aria-live="polite"
+                aria-label="Chat messages"
                 class="flex-1 overflow-y-auto px-4 py-2 space-y-1"
               >
                 <%!-- Channel welcome header (only when no more older messages) --%>
@@ -793,18 +761,26 @@
                   :for={{dom_id, message} <- @streams.messages}
                   id={dom_id}
                   tabindex="0"
+                  data-user-id={message.user_id}
+                  data-timestamp={DateTime.to_iso8601(message.inserted_at)}
+                  data-context-type="message"
+                  data-context-id={message.id}
                   phx-mounted={
                     JS.transition(
                       {"transition-all duration-150", "opacity-0 translate-y-1",
                        "opacity-100 translate-y-0"}
                     )
                   }
-                  class="flex items-start gap-3 py-1 hover:bg-flint-hover/30 focus:bg-flint-hover/30 focus:outline-none px-2 rounded group"
+                  class="message-row flex items-start gap-3 py-1 hover:bg-flint-hover/30 focus:bg-flint-hover/30 focus:outline-none px-2 rounded group"
                 >
+                  <%!-- Hover timestamp for compact messages --%>
+                  <span class="message-hover-time hidden mt-1">
+                    {Calendar.strftime(message.inserted_at, "%I:%M")}
+                  </span>
                   <button
                     phx-click="show_user_popover"
                     phx-value-user-id={message.user_id}
-                    class="w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold shrink-0 mt-0.5 hover:opacity-80 cursor-pointer overflow-hidden"
+                    class="message-avatar w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold shrink-0 mt-0.5 hover:opacity-80 cursor-pointer overflow-hidden"
                   >
                     <%= if message.user.avatar_url do %>
                       <img src={message.user.avatar_url} class="w-full h-full object-cover" />
@@ -813,7 +789,7 @@
                     <% end %>
                   </button>
                   <div class="min-w-0 flex-1">
-                    <div class="flex items-baseline gap-2">
+                    <div class="message-header flex items-baseline gap-2">
                       <%!-- Role-colored username --%>
                       <% member_for_msg =
                         Enum.find(@members, fn m -> m.user_id == message.user_id end) %>
@@ -1172,6 +1148,12 @@
                   <% end %>
                 <% end %>
 
+                <%!-- Slow mode indicator --%>
+                <div :if={@channel && @channel.slowmode_seconds > 0} class="flex items-center gap-2 px-4 py-1 text-xs text-flint-muted bg-flint-input/30 rounded-t-lg">
+                  <.icon name="hero-clock" class="size-3.5" />
+                  <span>Slow mode: {format_duration(@channel.slowmode_seconds)}</span>
+                </div>
+
                 <%!-- Reply preview bar --%>
                 <%= if @replying_to do %>
                   <div class="flex items-center gap-2 bg-flint-input/50 rounded-t-lg px-4 py-2 border-b border-flint-input">
@@ -1269,7 +1251,7 @@
         >
         </div>
         <%!-- Member list sidebar --%>
-        <div class={[
+        <aside aria-label="Members" class={[
           "w-60 min-w-60 bg-flint-channel border-l border-black/20 overflow-y-auto p-3 z-40",
           "fixed inset-y-0 right-0 lg:relative lg:inset-auto",
           "transition-transform duration-300 ease-in-out",
@@ -1298,13 +1280,20 @@
                   MapSet.member?(@online_user_ids, m.user_id)
                 end) %>
               <%= for member <- online_in_role do %>
-                <div class="flex items-center gap-2 px-1 py-1 rounded hover:bg-flint-hover/50 group/member">
+                <% member_speaking? = Enum.any?(@voice_users, fn {_ch, users} ->
+                  Enum.any?(users, fn vu -> vu.user_id == member.user_id && vu[:speaking] end)
+                end) %>
+                <div
+                  class="flex items-center gap-2 px-1 py-1 rounded hover:bg-flint-hover/50 group/member"
+                  data-context-type="user"
+                  data-context-id={member.user_id}
+                >
                   <button
                     phx-click="show_user_popover"
                     phx-value-user-id={member.user_id}
                     class="relative cursor-pointer"
                   >
-                    <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold overflow-hidden">
+                    <div class={"w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold overflow-hidden" <> if(member_speaking?, do: " voice-speaking-ring voice-speaking-pulse", else: "")}>
                       <%= if member.user.avatar_url do %>
                         <img
                           src={member.user.avatar_url}
@@ -1503,7 +1492,7 @@
               <% end %>
             <% end %>
           </div>
-        </div>
+        </aside>
 
         <%!-- Thread sidebar --%>
         <%= if @thread_parent do %>
@@ -1644,12 +1633,15 @@
         </div>
       </div>
     <% end %>
-  </div>
+  </main>
 </Layouts.chat_layout>
 
 <%!-- Create Server Modal --%>
 <div
   id="create-server-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Create a server"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
   phx-click-away={hide("#create-server-modal")}
@@ -1691,6 +1683,9 @@
 <%!-- Create Channel Modal --%>
 <div
   id="create-channel-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Create a channel"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
   phx-click-away={hide("#create-channel-modal")}
@@ -1748,6 +1743,9 @@
 <%!-- Server Settings Modal --%>
 <div
   id="server-settings-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Server settings"
   class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60"
   style="display: none;"
 >
@@ -1994,6 +1992,48 @@
               Deactivate Raid Mode
             </button>
           </div>
+        </div>
+
+        <%!-- Channel Categories --%>
+        <div class="mb-6">
+          <h3 class="text-sm font-semibold uppercase text-flint-muted mb-2">Channel Categories</h3>
+          <div class="space-y-1 mb-3">
+            <%= for cat <- @categories do %>
+              <div class="flex items-center justify-between bg-flint-input rounded px-3 py-1.5">
+                <span class="text-sm text-flint-text">{cat.name}</span>
+                <button
+                  phx-click={
+                    JS.push("request_confirm",
+                      value: %{
+                        title: "Delete Category",
+                        message: "Delete \"#{cat.name}\"? Channels will become uncategorized.",
+                        event: "delete_category",
+                        params: %{id: cat.id}
+                      }
+                    )
+                    |> show("#confirm-modal")
+                  }
+                  class="text-flint-muted hover:text-red-400"
+                  title="Delete"
+                >
+                  <.icon name="hero-trash" class="size-3.5" />
+                </button>
+              </div>
+            <% end %>
+            <div :if={@categories == []} class="text-xs text-flint-muted">No categories yet.</div>
+          </div>
+          <form phx-submit="create_category" class="flex gap-2">
+            <input
+              type="text"
+              name="name"
+              placeholder="New category name"
+              class="flex-1 bg-flint-input text-flint-text text-sm rounded px-3 py-1.5 border-0 placeholder-flint-muted"
+              required
+            />
+            <button type="submit" class="px-3 py-1.5 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/80">
+              Create
+            </button>
+          </form>
         </div>
 
         <%!-- Delete Server --%>
@@ -2458,6 +2498,9 @@
 <%= if @search_open && @server do %>
   <div
     id="search-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Search messages"
     class="fixed inset-0 z-50 flex items-end md:items-start md:justify-center md:pt-20 bg-black/60"
     phx-click="close_search"
   >
@@ -2562,9 +2605,16 @@
             </div>
           <% end %>
         <% else %>
-          <p class="text-flint-muted text-sm text-center py-8">
-            Type at least 2 characters to search.
-          </p>
+          <div class="text-center py-6">
+            <p class="text-flint-muted text-sm mb-4">Type at least 2 characters to search.</p>
+            <div class="text-left max-w-xs mx-auto space-y-1.5">
+              <p class="text-xs font-semibold text-flint-muted uppercase mb-2">Search operators</p>
+              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">has:file</code> — messages with attachments</p>
+              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">has:link</code> — messages with links</p>
+              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">before:2026-01-01</code> — before a date</p>
+              <p class="text-xs text-flint-muted"><code class="bg-flint-input px-1 rounded">after:2026-01-01</code> — after a date</p>
+            </div>
+          </div>
         <% end %>
       </div>
     </div>
@@ -2663,17 +2713,204 @@
   </div>
 <% end %>
 
+<%!-- Quick Switcher (Cmd/Ctrl+K) --%>
+<%= if @quick_switcher_open do %>
+  <div
+    id="quick-switcher"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Quick switcher"
+    class="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] bg-black/60"
+    phx-click="toggle_quick_switcher"
+  >
+    <div
+      class="bg-flint-channel rounded-lg shadow-2xl w-full max-w-lg mx-4 overflow-hidden"
+      phx-click-away="toggle_quick_switcher"
+    >
+      <div class="p-3">
+        <input
+          id="quick-switcher-input"
+          type="text"
+          value={@quick_switcher_query}
+          placeholder="Where would you like to go?"
+          class="w-full bg-flint-input text-flint-text border-0 rounded-lg px-4 py-3 text-lg focus:ring-2 focus:ring-flint-ember focus:outline-none placeholder-flint-muted"
+          phx-keyup="quick_switcher_search"
+          phx-key="*"
+          phx-keydown="quick_switcher_navigate"
+          autofocus
+        />
+      </div>
+      <div :if={@quick_switcher_results != []} class="max-h-64 overflow-y-auto border-t border-flint-input">
+        <%= for {result, idx} <- Enum.with_index(@quick_switcher_results) do %>
+          <button
+            phx-click="quick_switcher_select"
+            phx-value-index={idx}
+            class={"flex items-center gap-3 w-full px-4 py-2.5 text-left hover:bg-flint-hover/50 transition-colors " <> if(idx == @quick_switcher_selected_index, do: "bg-flint-hover/50", else: "")}
+          >
+            <span :if={result.type == "server"} class="text-flint-ember">
+              <.icon name="hero-server-stack" class="size-5" />
+            </span>
+            <span :if={result.type == "channel"} class="text-flint-muted">
+              <.icon name="hero-hashtag" class="size-5" />
+            </span>
+            <div>
+              <div class="text-flint-text text-sm font-medium">{result.name}</div>
+              <div :if={result.extra} class="text-flint-muted text-xs">{result.extra}</div>
+            </div>
+          </button>
+        <% end %>
+      </div>
+      <div :if={@quick_switcher_query != "" && @quick_switcher_results == []} class="px-4 py-6 text-center text-flint-muted text-sm border-t border-flint-input">
+        No results found
+      </div>
+      <div class="px-4 py-2 border-t border-flint-input text-flint-muted text-xs flex items-center gap-4">
+        <span><kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">&uarr;&darr;</kbd> navigate</span>
+        <span><kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">Enter</kbd> select</span>
+        <span><kbd class="bg-flint-input px-1.5 py-0.5 rounded text-[10px]">Esc</kbd> close</span>
+      </div>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Context Menu --%>
+<%= if @context_menu do %>
+  <div
+    id="context-menu"
+    class="fixed z-50 bg-flint-channel border border-flint-input rounded-lg shadow-xl py-1 min-w-[180px]"
+    style={"left: #{@context_menu.x}px; top: #{@context_menu.y}px;"}
+    phx-click-away="close_context_menu"
+  >
+    <%= if @context_menu.type == "message" do %>
+      <button phx-click="reply_to" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+        <.icon name="hero-arrow-uturn-left" class="size-4" /> Reply
+      </button>
+      <button phx-click="edit_message" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+        <.icon name="hero-pencil-square" class="size-4" /> Edit
+      </button>
+      <button phx-click="pin_message" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+        <.icon name="hero-bookmark" class="size-4" /> Pin Message
+      </button>
+      <div class="border-t border-flint-input my-1"></div>
+      <button phx-click="delete_message" phx-value-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10 flex items-center gap-2">
+        <.icon name="hero-trash" class="size-4" /> Delete
+      </button>
+    <% end %>
+    <%= if @context_menu.type == "user" do %>
+      <button phx-click="show_user_popover" phx-value-user-id={@context_menu.id} class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+        <.icon name="hero-user" class="size-4" /> View Profile
+      </button>
+    <% end %>
+    <button :if={@server} phx-click="mark_server_read" class="w-full text-left px-3 py-1.5 text-sm text-flint-text hover:bg-flint-hover/50 flex items-center gap-2">
+      <.icon name="hero-check-circle" class="size-4" /> Mark Server as Read
+    </button>
+  </div>
+<% end %>
+
+<%!-- Keyboard Shortcuts Help Modal --%>
+<%= if @shortcuts_help_open do %>
+  <div
+    id="shortcuts-help"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Keyboard shortcuts"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+    phx-click="toggle_shortcuts_help"
+  >
+    <div class="bg-flint-channel rounded-lg shadow-2xl w-full max-w-md mx-4 p-6" phx-click-away="toggle_shortcuts_help">
+      <h2 class="font-display text-xl font-bold text-flint-text mb-4">Keyboard Shortcuts</h2>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between">
+          <span class="text-flint-text">Quick Switcher</span>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">Ctrl/Cmd + K</kbd>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-flint-text">Close / Mark Read</span>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">Esc</kbd>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-flint-text">Edit Last Message</span>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">&uarr; (empty input)</kbd>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-flint-text">Search</span>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">Ctrl/Cmd + F</kbd>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-flint-text">This Help</span>
+          <kbd class="bg-flint-input text-flint-muted px-2 py-0.5 rounded text-xs">?</kbd>
+        </div>
+      </div>
+      <button phx-click="toggle_shortcuts_help" class="mt-6 w-full py-2 bg-flint-input text-flint-text rounded-lg hover:bg-flint-hover transition-colors text-sm">
+        Close
+      </button>
+    </div>
+  </div>
+<% end %>
+
 <script type="text/javascript">
-  // Jump-to-reply: scroll to the original message and briefly highlight it
+  // Jump-to-reply: scroll to the original message and flash-highlight it
   document.addEventListener("scroll-to-message", (e) => {
     const targetId = e.detail.id;
     const el = document.getElementById(targetId);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("bg-flint-ember/20");
-      setTimeout(() => el.classList.remove("bg-flint-ember/20"), 2000);
+      el.classList.remove("message-flash");
+      void el.offsetWidth; // force reflow to restart animation
+      el.classList.add("message-flash");
     }
   });
+
+  /**
+   * MessageGrouping — applies compact rendering when consecutive messages
+   * are from the same user within 5 minutes. Runs on DOM mutations to
+   * handle stream updates.
+   */
+  function applyMessageGrouping(container) {
+    const messages = container.querySelectorAll('.message-row[data-user-id]');
+    let prevUserId = null;
+    let prevTime = null;
+    let prevDate = null;
+
+    messages.forEach((msg) => {
+      const userId = msg.dataset.userId;
+      const ts = msg.dataset.timestamp;
+      if (!ts) return;
+
+      const msgDate = new Date(ts);
+      const dateStr = msgDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
+      // Date separator: inject one if the date changed
+      const existingDateSep = msg.previousElementSibling;
+      if (prevDate && dateStr !== prevDate) {
+        if (!existingDateSep || !existingDateSep.classList.contains('date-separator')) {
+          const sep = document.createElement('div');
+          sep.className = 'date-separator';
+          sep.textContent = dateStr;
+          msg.parentNode.insertBefore(sep, msg);
+        }
+      } else if (existingDateSep && existingDateSep.classList.contains('date-separator') && dateStr === prevDate) {
+        existingDateSep.remove();
+      }
+
+      // Compact grouping: same user within 5 minutes
+      const sameUser = userId === prevUserId;
+      const withinWindow = prevTime && (msgDate - prevTime) < 5 * 60 * 1000;
+
+      if (sameUser && withinWindow) {
+        msg.classList.add('message-compact');
+        const hoverTime = msg.querySelector('.message-hover-time');
+        if (hoverTime) hoverTime.classList.remove('hidden');
+      } else {
+        msg.classList.remove('message-compact');
+        const hoverTime = msg.querySelector('.message-hover-time');
+        if (hoverTime) hoverTime.classList.add('hidden');
+      }
+
+      prevUserId = userId;
+      prevTime = msgDate;
+      prevDate = dateStr;
+    });
+  }
 
   /**
    * InsertEmoji hook — listens for insert_emoji push events
@@ -2726,12 +2963,43 @@
   };
 
   /**
+   * Syntax highlighting — lazy-loads highlight.js and highlights
+   * code blocks inside the given container.
+   */
+  let _hljs = null;
+  function highlightCode(container) {
+    const blocks = container.querySelectorAll("pre > code:not([data-highlighted])");
+    if (blocks.length === 0) return;
+
+    const doHighlight = (hl) => {
+      blocks.forEach((block) => {
+        // Earmark outputs class="elixir"; hljs expects "language-elixir"
+        if (block.className && !block.className.startsWith("language-") && !block.className.startsWith("hljs")) {
+          block.className = "language-" + block.className;
+        }
+        hl.highlightElement(block);
+      });
+    };
+
+    if (_hljs) {
+      doHighlight(_hljs);
+    } else {
+      import("highlight.js/lib/common").then((mod) => {
+        _hljs = mod.default;
+        doHighlight(_hljs);
+      });
+    }
+  }
+
+  /**
    * @type {import("phoenix_live_view").ViewHook}
    */
   export const ScrollBottom = {
     mounted() {
       this.el.scrollTop = this.el.scrollHeight;
       this._prevScrollHeight = this.el.scrollHeight;
+      applyMessageGrouping(this.el);
+      highlightCode(this.el);
       this.observer = new MutationObserver(() => {
         const el = this.el;
         const oldScrollHeight = this._prevScrollHeight;
@@ -2746,6 +3014,8 @@
           el.scrollTop += (newScrollHeight - oldScrollHeight);
         }
         this._prevScrollHeight = newScrollHeight;
+        applyMessageGrouping(el);
+        highlightCode(el);
       });
       this.observer.observe(this.el, { childList: true, subtree: true });
     },
@@ -2753,6 +3023,8 @@
       // Only scroll to bottom on full re-render (channel switch)
       this.el.scrollTop = this.el.scrollHeight;
       this._prevScrollHeight = this.el.scrollHeight;
+      applyMessageGrouping(this.el);
+      highlightCode(this.el);
     },
     destroyed() {
       if (this.observer) this.observer.disconnect();

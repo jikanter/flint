@@ -18,6 +18,7 @@ defmodule ChatApp.Accounts.User do
     field :encrypted_dob, :binary, redact: true
     field :dob_provided, :boolean, default: false
     field :date_of_birth, :date, virtual: true
+    field :theme, :string, default: "dark"
 
     timestamps(type: :utc_datetime)
   end
@@ -137,7 +138,7 @@ defmodule ChatApp.Accounts.User do
   """
   def profile_changeset(user, attrs) do
     user
-    |> cast(attrs, [:username, :about_me, :avatar_url, :dm_policy])
+    |> cast(attrs, [:username, :about_me, :avatar_url, :dm_policy, :theme])
     |> validate_required([:username])
     |> validate_length(:username, min: 2, max: 32)
     |> validate_format(:username, ~r/^[a-zA-Z0-9_]+$/,
@@ -145,6 +146,7 @@ defmodule ChatApp.Accounts.User do
     )
     |> validate_length(:about_me, max: 500)
     |> validate_inclusion(:dm_policy, ~w(everyone server_members nobody))
+    |> validate_inclusion(:theme, ~w(dark light))
     |> unsafe_validate_unique(:username, ChatApp.Repo)
     |> unique_constraint(:username)
   end

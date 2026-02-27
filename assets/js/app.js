@@ -27,12 +27,14 @@ import topbar from "../vendor/topbar"
 import "./desktop-bridge"
 import "./mobile-bridge"
 import RichEditor from "./rich-editor"
+import KeyboardShortcuts from "./keyboard-shortcuts"
+import ContextMenu from "./context-menu"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, RichEditor},
+  hooks: {...colocatedHooks, RichEditor, KeyboardShortcuts, ContextMenu},
 })
 
 // Show progress bar on live navigation and form submits
@@ -48,6 +50,11 @@ liveSocket.connect()
 // >> liveSocket.enableLatencySim(1000)  // enabled for duration of browser session
 // >> liveSocket.disableLatencySim()
 window.liveSocket = liveSocket
+
+// Handle theme changes from server
+window.addEventListener("phx:theme_changed", (e) => {
+  document.documentElement.setAttribute("data-theme", e.detail.theme === "light" ? "flint-light" : "flint")
+})
 
 // Hide loading splash for non-LiveView pages (landing, auth).
 // LiveView pages hide it via CSS: [data-phx-main] ~ .flint-loading-splash

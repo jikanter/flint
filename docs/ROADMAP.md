@@ -13,19 +13,19 @@ Gap analysis: [COMPETITIVE_ANALYSIS.md](COMPETITIVE_ANALYSIS.md).
 |--------|-------|--------|
 | Core Messaging UX | **6/10** | Functional but unpolished |
 | Voice/Video | **8/10** | Genuinely competitive SFU stack |
-| Trust & Safety | **1/10** | Not ready for public communities |
+| Trust & Safety | **6/10** | Rate limiting, moderation, 2FA, automod, anti-raid |
 | Monetization & Growth | **1/10** | Zero functioning revenue streams |
 | Developer Platform | **0.5/10** | Zero external developer surface area |
 | Community Engagement | **3/10** | Missing engagement layer and self-expression |
 
-**Feature parity: ~76 features implemented, ~131 missing (37% parity)**
+**Feature parity: ~90 features implemented, ~117 missing (43% parity)**
 
 ---
 
 ## Phase Dependency Graph
 
 ```
-Phase 30 (Safety) ─── PRE-LAUNCH BLOCKER
+Phase 30 (Safety) ─── DONE ✓
   ├── Phase 31 (UX Parity)        [parallel with 30]
   ├── Phase 32 (Revenue & Growth)  [after 30]
   │     └── Phase 33 (Engagement)  [after 32A infrastructure]
@@ -52,8 +52,8 @@ Phase 36 (Ux) --- Pre-Launch UX updates [after 30-36]
 | Phase | Name | Status | Spec |
 |-------|------|--------|------|
 | 1-29 | Core Platform | DONE | [CHANGELOG.md](CHANGELOG.md) |
-| 30 | Safety & Moderation | TODO | [phase-30.md](phases/phase-30.md) |
-| 31 | Core UX Parity | TODO | [phase-31.md](phases/phase-31.md) |
+| 30 | Safety & Moderation | **DONE** | [phase-30.md](phases/phase-30.md) |
+| 31 | Core UX Parity | IN PROGRESS | [phase-31.md](phases/phase-31.md) |
 | 32 | Revenue & Growth | TODO | [phase-32.md](phases/phase-32.md) |
 | 33 | Engagement Layer | TODO | [phase-33.md](phases/phase-33.md) |
 | 34 | Developer Platform | TODO | [phase-34.md](phases/phase-34.md) |

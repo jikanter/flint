@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="flint">
+<html lang="en" data-theme={if assigns[:current_scope] && assigns[:current_scope].user && assigns[:current_scope].user.theme == "light", do: "flint-light", else: "flint"}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -29,6 +29,7 @@
     </script>
   </head>
   <body class="bg-flint-chat text-flint-text font-sans h-dvh overflow-hidden">
+    <a href="#main-content" class="skip-to-content">Skip to content</a>
     {@inner_content}
     <div class="flint-loading-splash" id="flint-loading">
       <div class="flint-spark-loading"></div>

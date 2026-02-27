@@ -5,6 +5,10 @@ defmodule ChatAppWeb.ChatLive do
   alias ChatApp.Chat.{Server, Channel, Message, Permissions}
   alias ChatAppWeb.Presence
 
+  # Extracted helpers — import for template use
+  import ChatAppWeb.ChatLive.Helpers
+  alias ChatAppWeb.ChatLive.VoiceHandlers
+
   @welcome_messages [
     "Strike up something new.",
     "Pull up a seat by the fire.",
@@ -90,6 +94,20 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:nsfw_confirmed, MapSet.new())
       |> assign(:nsfw_pending_channel, nil)
       |> assign(:raid_alert, false)
+      # Wave 3: Schema features
+      |> assign(:slowmode_cooldowns, %{})
+      |> assign(:notification_levels, %{})
+      |> assign(:thread_unread_counts, %{})
+      # Wave 4: Categories & Theme
+      |> assign(:categories, [])
+      |> assign(:collapsed_categories, MapSet.new())
+      # Wave 2: Keyboard & Navigation
+      |> assign(:quick_switcher_open, false)
+      |> assign(:quick_switcher_query, "")
+      |> assign(:quick_switcher_results, [])
+      |> assign(:quick_switcher_selected_index, 0)
+      |> assign(:shortcuts_help_open, false)
+      |> assign(:context_menu, nil)
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -143,7 +161,7 @@ defmodule ChatAppWeb.ChatLive do
 
     socket =
       if old_server && (new_server_id == nil || to_string(old_server.id) != new_server_id) do
-        maybe_leave_voice(socket)
+        VoiceHandlers.maybe_leave_voice(socket)
       else
         socket
       end
@@ -193,6 +211,7 @@ defmodule ChatAppWeb.ChatLive do
       members = Chat.list_members(server.id)
       roles = Chat.list_roles(server.id)
       custom_emojis = Chat.list_custom_emojis(server.id)
+      categories = Chat.list_categories(server.id)
 
       # NSFW gating: if channel is NSFW and not confirmed, show confirmation
       if channel.nsfw && !MapSet.member?(socket.assigns.nsfw_confirmed, channel.id) do
@@ -203,6 +222,7 @@ defmodule ChatAppWeb.ChatLive do
         |> assign(:members, Chat.list_members(server.id))
         |> assign(:membership, membership)
         |> assign(:roles, Chat.list_roles(server.id))
+        |> assign(:categories, categories)
         |> assign(:nsfw_pending_channel, channel)
         |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
         |> assign(:custom_emojis, Chat.list_custom_emojis(server.id))
@@ -233,7 +253,7 @@ defmodule ChatAppWeb.ChatLive do
           Phoenix.PubSub.subscribe(ChatApp.PubSub, "voice:#{vc.id}")
         end
 
-        voice_users = build_voice_users(voice_channels)
+        voice_users = VoiceHandlers.build_voice_users(voice_channels)
 
         # Only load messages/subscribe for text channels
         {messages, reply_counts, unread_counts, mention_counts} =
@@ -283,6 +303,8 @@ defmodule ChatAppWeb.ChatLive do
         |> assign(:has_more_messages, length(messages) == 50)
         |> assign(:nsfw_pending_channel, nil)
         |> assign(:raid_alert, server.raid_mode_active)
+        |> assign(:categories, categories)
+        |> assign(:notification_levels, Chat.notification_levels_for_server(user.id, server.id))
         |> stream(:messages, messages, reset: true)
       end
 
@@ -309,6 +331,7 @@ defmodule ChatAppWeb.ChatLive do
         members = Chat.list_members(server.id)
         roles = Chat.list_roles(server.id)
         custom_emojis = Chat.list_custom_emojis(server.id)
+        categories = Chat.list_categories(server.id)
 
         socket
         |> assign(:server, server)
@@ -319,6 +342,7 @@ defmodule ChatAppWeb.ChatLive do
         |> assign(:roles, roles)
         |> assign(:bans, [])
         |> assign(:custom_emojis, custom_emojis)
+        |> assign(:categories, categories)
         |> assign(:settings_server_form, to_form(Server.changeset(server, %{})))
         |> stream(:messages, [], reset: true)
       end
@@ -416,8 +440,9 @@ defmodule ChatAppWeb.ChatLive do
     is_moderator =
       membership && Permissions.has?(membership.role.permissions, Permissions.moderate())
 
-    # Check pipeline: timeout → rate limit → mention spam → automod
+    # Check pipeline: timeout → slow mode → rate limit → mention spam → automod
     with :ok <- check_timeout(server, user),
+         :ok <- check_slowmode(channel, user, is_moderator),
          :ok <- RateLimiter.check_message_rate(user.id, channel.id),
          :ok <-
            Moderation.check_mentions(message_params["content"], user.id, channel.id,
@@ -511,6 +536,9 @@ defmodule ChatAppWeb.ChatLive do
 
       {:error, :automod_blocked, rule} ->
         {:noreply, put_flash(socket, :error, "Blocked by AutoMod: #{rule.name}")}
+
+      {:error, :slowmode, remaining} ->
+        {:noreply, put_flash(socket, :error, "Slow mode active. Wait #{remaining}s.")}
     end
   end
 
@@ -1513,176 +1541,292 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :custom_emojis, custom_emojis)}
   end
 
-  ## Voice Chat Events
+  ## Keyboard & Navigation (Wave 2)
 
-  def handle_event("join_voice", %{"channel-id" => channel_id_str}, socket) do
-    channel_id = String.to_integer(channel_id_str)
-    user = socket.assigns.current_scope.user
+  def handle_event("toggle_quick_switcher", _, socket) do
+    open = !socket.assigns.quick_switcher_open
+    {:noreply,
+     socket
+     |> assign(:quick_switcher_open, open)
+     |> assign(:quick_switcher_query, "")
+     |> assign(:quick_switcher_results, [])
+     |> assign(:quick_switcher_selected_index, 0)}
+  end
 
-    # Leave current voice channel if any
-    socket = maybe_leave_voice(socket)
+  def handle_event("quick_switcher_search", %{"query" => query}, socket) do
+    results =
+      if String.trim(query) == "" do
+        []
+      else
+        Chat.quick_search(socket.assigns.current_scope.user.id, query)
+      end
 
-    # Get or create the SFU room, then join
-    {:ok, room_pid} = ChatApp.Voice.RoomSupervisor.get_or_start_room(channel_id)
+    {:noreply,
+     socket
+     |> assign(:quick_switcher_query, query)
+     |> assign(:quick_switcher_results, results)
+     |> assign(:quick_switcher_selected_index, 0)}
+  end
 
-    case ChatApp.Voice.Room.join(room_pid, user.id, self()) do
-      :ok ->
-        # Track presence on the voice channel topic
-        Presence.track(self(), "voice:#{channel_id}", to_string(user.id), %{
-          username: user.username || user.email,
-          avatar_url: user.avatar_url,
-          muted: false,
-          deafened: false,
-          speaking: false
-        })
+  def handle_event("quick_switcher_navigate", %{"key" => "ArrowDown"}, socket) do
+    max = max(length(socket.assigns.quick_switcher_results) - 1, 0)
+    idx = min(socket.assigns.quick_switcher_selected_index + 1, max)
+    {:noreply, assign(socket, :quick_switcher_selected_index, idx)}
+  end
 
-        # Subscribe to voice presence
-        ChatAppWeb.Endpoint.subscribe("voice:#{channel_id}")
+  def handle_event("quick_switcher_navigate", %{"key" => "ArrowUp"}, socket) do
+    idx = max(socket.assigns.quick_switcher_selected_index - 1, 0)
+    {:noreply, assign(socket, :quick_switcher_selected_index, idx)}
+  end
 
-        # Send client ICE servers
-        ice_servers = ChatApp.Voice.IceConfig.client_ice_servers()
+  def handle_event("quick_switcher_navigate", %{"key" => "Enter"}, socket) do
+    results = socket.assigns.quick_switcher_results
+    idx = socket.assigns.quick_switcher_selected_index
 
-        voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
-
+    case Enum.at(results, idx) do
+      %{type: "server", id: id} ->
         {:noreply,
          socket
-         |> assign(:voice_channel_id, channel_id)
-         |> assign(:voice_room_pid, room_pid)
-         |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
-         |> assign(:voice_connection_state, :connecting)
-         |> assign(:voice_users, voice_users)
-         |> push_event("voice_joined", %{ice_servers: ice_servers})}
+         |> assign(:quick_switcher_open, false)
+         |> push_navigate(to: ~p"/chat/servers/#{id}")}
 
-      {:error, :room_full} ->
-        {:noreply, put_flash(socket, :error, "Voice channel is full (max 25 users)")}
+      %{type: "channel", id: id} ->
+        # Find the server for this channel
+        channel = Chat.get_channel!(id)
+        {:noreply,
+         socket
+         |> assign(:quick_switcher_open, false)
+         |> push_navigate(to: ~p"/chat/servers/#{channel.server_id}/channels/#{id}")}
+
+      _ ->
+        {:noreply, socket}
     end
   end
 
-  def handle_event("leave_voice", _, socket) do
-    socket =
-      socket
-      |> maybe_leave_voice()
-      |> push_event("voice_stop", %{})
+  def handle_event("quick_switcher_navigate", _, socket), do: {:noreply, socket}
 
-    {:noreply, socket}
-  end
+  def handle_event("quick_switcher_select", %{"index" => index_str}, socket) do
+    idx = String.to_integer(index_str)
+    results = socket.assigns.quick_switcher_results
 
-  def handle_event("toggle_mute", _, socket) do
-    voice_state = socket.assigns.voice_state
-    new_muted = !voice_state.muted
+    case Enum.at(results, idx) do
+      %{type: "server", id: id} ->
+        {:noreply,
+         socket
+         |> assign(:quick_switcher_open, false)
+         |> push_navigate(to: ~p"/chat/servers/#{id}")}
 
-    voice_state = %{voice_state | muted: new_muted}
-    socket = update_voice_presence(socket, voice_state)
+      %{type: "channel", id: id} ->
+        channel = Chat.get_channel!(id)
+        {:noreply,
+         socket
+         |> assign(:quick_switcher_open, false)
+         |> push_navigate(to: ~p"/chat/servers/#{channel.server_id}/channels/#{id}")}
 
-    {:noreply,
-     socket
-     |> assign(:voice_state, voice_state)
-     |> push_event("voice_mute", %{muted: new_muted})}
-  end
-
-  def handle_event("toggle_deafen", _, socket) do
-    voice_state = socket.assigns.voice_state
-    new_deafened = !voice_state.deafened
-    # Deafen implies mute
-    new_muted = if new_deafened, do: true, else: voice_state.muted
-
-    voice_state = %{voice_state | deafened: new_deafened, muted: new_muted}
-    socket = update_voice_presence(socket, voice_state)
-
-    {:noreply,
-     socket
-     |> assign(:voice_state, voice_state)
-     |> push_event("voice_deafen", %{deafened: new_deafened, muted: new_muted})}
-  end
-
-  def handle_event("voice_speaking", %{"speaking" => speaking}, socket) do
-    voice_state = %{socket.assigns.voice_state | speaking: speaking}
-    socket = update_voice_presence(socket, voice_state)
-    {:noreply, assign(socket, :voice_state, voice_state)}
-  end
-
-  def handle_event("voice_connection_state", %{"state" => state}, socket) do
-    {:noreply, assign(socket, :voice_connection_state, String.to_atom(state))}
-  end
-
-  def handle_event("sdp_answer", %{"sdp" => sdp_json}, socket) do
-    if socket.assigns[:voice_room_pid] do
-      sdp = %ExWebRTC.SessionDescription{type: :answer, sdp: sdp_json}
-
-      ChatApp.Voice.Room.answer(
-        socket.assigns.voice_room_pid,
-        socket.assigns.current_scope.user.id,
-        sdp
-      )
+      _ ->
+        {:noreply, socket}
     end
-
-    {:noreply, socket}
   end
 
-  def handle_event("ice_candidate", %{"candidate" => candidate_json}, socket) do
-    if socket.assigns[:voice_room_pid] && candidate_json do
-      candidate = %ExWebRTC.ICECandidate{
-        candidate: candidate_json["candidate"],
-        sdp_mid: candidate_json["sdpMid"],
-        sdp_m_line_index: candidate_json["sdpMLineIndex"]
-      }
+  def handle_event("escape_pressed", _, socket) do
+    cond do
+      socket.assigns.quick_switcher_open ->
+        {:noreply, assign(socket, :quick_switcher_open, false)}
 
-      ChatApp.Voice.Room.ice_candidate(
-        socket.assigns.voice_room_pid,
-        socket.assigns.current_scope.user.id,
-        candidate
-      )
+      socket.assigns.shortcuts_help_open ->
+        {:noreply, assign(socket, :shortcuts_help_open, false)}
+
+      socket.assigns.context_menu != nil ->
+        {:noreply, assign(socket, :context_menu, nil)}
+
+      socket.assigns.search_open ->
+        {:noreply, assign(socket, :search_open, false)}
+
+      socket.assigns.channel ->
+        Chat.mark_channel_read(socket.assigns.current_scope.user.id, socket.assigns.channel.id)
+        unread_counts = Map.put(socket.assigns.unread_counts, socket.assigns.channel.id, 0)
+        mention_counts = Map.put(socket.assigns.mention_counts, socket.assigns.channel.id, 0)
+        {:noreply, socket |> assign(:unread_counts, unread_counts) |> assign(:mention_counts, mention_counts)}
+
+      true ->
+        {:noreply, socket}
     end
-
-    {:noreply, socket}
   end
 
-  def handle_event("camera_toggled", %{"enabled" => enabled}, socket) do
-    if socket.assigns[:voice_channel_id] do
-      channel_id = socket.assigns.voice_channel_id
+  def handle_event("toggle_shortcuts_help", _, socket) do
+    {:noreply, assign(socket, :shortcuts_help_open, !socket.assigns.shortcuts_help_open)}
+  end
+
+  def handle_event("edit_last_message", _, socket) do
+    user = socket.assigns.current_scope.user
+
+    # Find the last message from this user in the current channel
+    if socket.assigns.channel do
+      case Chat.list_messages(socket.assigns.channel.id, limit: 20) do
+        messages when is_list(messages) ->
+          last_own = Enum.find(messages, fn m -> m.user_id == user.id end)
+          if last_own do
+            edit_form = to_form(Message.changeset(last_own, %{}))
+            {:noreply, socket |> assign(:editing_message_id, last_own.id) |> assign(:edit_form, edit_form)}
+          else
+            {:noreply, socket}
+          end
+        _ ->
+          {:noreply, socket}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  # Context menu events
+  def handle_event("show_context_menu", %{"type" => type, "id" => id, "x" => x, "y" => y}, socket) do
+    {:noreply, assign(socket, :context_menu, %{type: type, id: id, x: x, y: y})}
+  end
+
+  def handle_event("close_context_menu", _, socket) do
+    {:noreply, assign(socket, :context_menu, nil)}
+  end
+
+  def handle_event("mark_server_read", _, socket) do
+    if socket.assigns.server do
       user = socket.assigns.current_scope.user
-
-      Presence.update(self(), "voice:#{channel_id}", to_string(user.id), fn meta ->
-        Map.put(meta, :camera, enabled)
-      end)
+      Chat.mark_server_read(user.id, socket.assigns.server.id)
+      # Reset all unread/mention counts for this server
+      {:noreply,
+       socket
+       |> assign(:unread_counts, %{})
+       |> assign(:mention_counts, %{})}
+    else
+      {:noreply, socket}
     end
-
-    {:noreply, assign(socket, :camera_enabled, enabled)}
   end
 
-  def handle_event("screen_share_toggled", %{"enabled" => enabled}, socket) do
-    if socket.assigns[:voice_channel_id] do
-      channel_id = socket.assigns.voice_channel_id
-      user = socket.assigns.current_scope.user
+  ## Wave 3: Slow Mode, Notification Controls, Thread Reads
 
-      Presence.update(self(), "voice:#{channel_id}", to_string(user.id), fn meta ->
-        Map.put(meta, :screen_sharing, enabled)
-      end)
+  def handle_event("set_notification_level", %{"level" => level}, socket) do
+    user = socket.assigns.current_scope.user
+    channel = socket.assigns.channel
+
+    if channel do
+      {:ok, _} = Chat.set_notification_level(user.id, channel.id, level)
+      levels = Map.put(socket.assigns.notification_levels, channel.id, level)
+      {:noreply, assign(socket, :notification_levels, levels)}
+    else
+      {:noreply, socket}
     end
-
-    {:noreply, assign(socket, :screen_sharing, enabled)}
   end
 
-  def handle_event("noise_suppression_toggled", %{"enabled" => enabled}, socket) do
-    {:noreply, assign(socket, :noise_suppression_enabled, enabled)}
+  def handle_event("update_slowmode", %{"slowmode" => seconds_str}, socket) do
+    seconds = String.to_integer(seconds_str)
+    channel = socket.assigns.channel
+
+    if channel && has_permission_for?(socket.assigns.membership, Permissions.manage_channels()) do
+      case Chat.update_channel(channel, %{slowmode_seconds: seconds}) do
+        {:ok, updated} ->
+          {:noreply, assign(socket, :channel, updated)}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not update slow mode.")}
+      end
+    else
+      {:noreply, socket}
+    end
   end
 
-  def handle_event("voice_ping", %{"rtt" => rtt}, socket) do
-    {:noreply, assign(socket, :voice_ping, rtt)}
+  ## Category Management
+
+  def handle_event("create_category", %{"name" => name}, socket) do
+    server = socket.assigns.server
+
+    if has_permission_for?(socket.assigns.membership, Permissions.manage_channels()) do
+      position = length(socket.assigns.categories)
+
+      case Chat.create_category(%{name: name, position: position}, server.id) do
+        {:ok, _cat} ->
+          categories = Chat.list_categories(server.id)
+          {:noreply, assign(socket, :categories, categories)}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not create category.")}
+      end
+    else
+      {:noreply, socket}
+    end
   end
 
-  def handle_event("voice_reconnecting", %{"attempt" => _attempt}, socket) do
-    {:noreply, assign(socket, :voice_connection_state, "reconnecting")}
+  def handle_event("delete_category", %{"id" => id_str}, socket) do
+    if has_permission_for?(socket.assigns.membership, Permissions.manage_channels()) do
+      category = ChatApp.Repo.get!(ChatApp.Chat.ChannelCategory, String.to_integer(id_str))
+      Chat.delete_category(category)
+      categories = Chat.list_categories(socket.assigns.server.id)
+      channels = Chat.list_channels(socket.assigns.server.id)
+      {:noreply, socket |> assign(:categories, categories) |> assign(:channels, channels)}
+    else
+      {:noreply, socket}
+    end
   end
 
-  def handle_event("voice_reconnected", _, socket) do
-    {:noreply, assign(socket, :voice_connection_state, "connected")}
+  def handle_event("toggle_category", %{"id" => id_str}, socket) do
+    id = String.to_integer(id_str)
+    collapsed = socket.assigns.collapsed_categories
+
+    collapsed =
+      if MapSet.member?(collapsed, id),
+        do: MapSet.delete(collapsed, id),
+        else: MapSet.put(collapsed, id)
+
+    {:noreply, assign(socket, :collapsed_categories, collapsed)}
   end
 
-  def handle_event("voice_reconnect_failed", _, socket) do
-    socket = maybe_leave_voice(socket)
-    {:noreply, put_flash(socket, :error, "Voice connection lost. Please rejoin.")}
+  def handle_event("move_to_category", %{"channel-id" => ch_id, "category-id" => cat_id}, socket) do
+    if has_permission_for?(socket.assigns.membership, Permissions.manage_channels()) do
+      channel = Chat.get_channel!(ch_id)
+      cat_value = if cat_id == "", do: nil, else: String.to_integer(cat_id)
+      Chat.update_channel(channel, %{category_id: cat_value})
+      channels = Chat.list_channels(socket.assigns.server.id)
+      {:noreply, assign(socket, :channels, channels)}
+    else
+      {:noreply, socket}
+    end
   end
+
+  ## Theme Toggle
+
+  def handle_event("toggle_theme", _, socket) do
+    user = socket.assigns.current_scope.user
+    new_theme = if user.theme == "dark", do: "light", else: "dark"
+
+    case Accounts.update_user_profile(user, %{theme: new_theme}) do
+      {:ok, updated_user} ->
+        {:noreply,
+         socket
+         |> assign(:current_scope, %{socket.assigns.current_scope | user: updated_user})
+         |> push_event("theme_changed", %{theme: new_theme})}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  ## Voice Chat Events
+
+  # Voice events — delegated to VoiceHandlers
+  def handle_event("join_voice" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("leave_voice" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("toggle_mute" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("toggle_deafen" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("voice_speaking" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("voice_connection_state" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("sdp_answer" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("ice_candidate" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("camera_toggled" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("screen_share_toggled" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("noise_suppression_toggled" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("voice_ping" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("voice_reconnecting" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("voice_reconnected" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
+  def handle_event("voice_reconnect_failed" = ev, params, socket), do: VoiceHandlers.handle_voice_event(ev, params, socket)
 
   ## User Profile Popover
 
@@ -1885,77 +2029,14 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, assign(socket, :typing_users, typing_users)}
   end
 
-  # SFU offer (initial or renegotiation)
-  def handle_info({:voice_offer, %{user_id: _user_id, sdp: sdp}}, socket) do
-    {:noreply, push_event(socket, "sdp_offer", %{sdp: sdp.sdp})}
-  end
+  # Voice info — delegated to VoiceHandlers
+  def handle_info({:voice_offer, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
+  def handle_info({:voice_ice_candidate, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
+  def handle_info({:voice_peer_joined, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
+  def handle_info({:voice_peer_left, _} = msg, socket), do: VoiceHandlers.handle_voice_info(msg, socket)
 
-  # SFU ICE candidate
-  def handle_info({:voice_ice_candidate, %{user_id: _user_id, candidate: candidate}}, socket) do
-    {:noreply,
-     push_event(socket, "ice_candidate", %{
-       candidate: %{
-         candidate: candidate.candidate,
-         sdpMid: candidate.sdp_mid,
-         sdpMLineIndex: candidate.sdp_m_line_index
-       }
-     })}
-  end
-
-  # Peer joined (Presence handles the UI indicators)
-  def handle_info({:voice_peer_joined, %{user_id: _user_id}}, socket) do
-    {:noreply, socket}
-  end
-
-  # Peer left
-  def handle_info({:voice_peer_left, %{user_id: _user_id}}, socket) do
-    {:noreply, socket}
-  end
-
-  def handle_info(
-        %Phoenix.Socket.Broadcast{topic: "voice:" <> _channel_id, event: "presence_diff"} =
-          broadcast,
-        socket
-      ) do
-    channel_id_str = String.replace_prefix(broadcast.topic, "voice:", "")
-    channel_id = String.to_integer(channel_id_str)
-    voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
-
-    # If we're in voice for this channel, push peer join/leave events
-    socket =
-      if socket.assigns.voice_channel_id == channel_id do
-        current_user_id = socket.assigns.current_scope.user.id
-
-        # Extract joins (excluding self)
-        joins =
-          broadcast.payload.joins
-          |> Map.reject(fn {id, _} -> String.to_integer(id) == current_user_id end)
-          |> Enum.map(fn {id, %{metas: [meta | _]}} ->
-            %{user_id: String.to_integer(id), username: meta.username}
-          end)
-
-        # Extract leaves (excluding self)
-        leaves =
-          broadcast.payload.leaves
-          |> Map.reject(fn {id, _} -> String.to_integer(id) == current_user_id end)
-          |> Enum.map(fn {id, _} -> String.to_integer(id) end)
-
-        socket =
-          Enum.reduce(joins, socket, fn peer, acc ->
-            push_event(acc, "voice_peer_joined", %{
-              user_id: peer.user_id,
-              username: peer.username
-            })
-          end)
-
-        Enum.reduce(leaves, socket, fn peer_id, acc ->
-          push_event(acc, "voice_peer_left", %{user_id: peer_id})
-        end)
-      else
-        socket
-      end
-
-    {:noreply, assign(socket, :voice_users, voice_users)}
+  def handle_info(%Phoenix.Socket.Broadcast{topic: "voice:" <> _, event: "presence_diff"} = msg, socket) do
+    VoiceHandlers.handle_voice_info(msg, socket)
   end
 
   def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
@@ -1981,11 +2062,11 @@ defmodule ChatAppWeb.ChatLive do
 
   @impl true
   def terminate(_reason, socket) do
-    maybe_leave_voice(socket)
+    VoiceHandlers.maybe_leave_voice(socket)
     :ok
   end
 
-  ## Helpers
+  ## Helpers (non-extracted — presence helpers that need Presence alias)
 
   defp update_presence_status(socket, status) do
     server = socket.assigns.server
@@ -1999,88 +2080,6 @@ defmodule ChatAppWeb.ChatLive do
       end)
     end
   end
-
-  defp update_voice_presence(socket, voice_state) do
-    case socket.assigns.voice_channel_id do
-      nil ->
-        socket
-
-      channel_id ->
-        user = socket.assigns.current_scope.user
-
-        Presence.update(self(), "voice:#{channel_id}", to_string(user.id), fn meta ->
-          %{
-            meta
-            | muted: voice_state.muted,
-              deafened: voice_state.deafened,
-              speaking: voice_state.speaking
-          }
-        end)
-
-        socket
-    end
-  end
-
-  defp maybe_leave_voice(socket) do
-    case socket.assigns.voice_channel_id do
-      nil ->
-        socket
-
-      channel_id ->
-        user = socket.assigns.current_scope.user
-
-        # Leave the SFU room
-        if socket.assigns[:voice_room_pid] && Process.alive?(socket.assigns.voice_room_pid) do
-          ChatApp.Voice.Room.leave(socket.assigns.voice_room_pid, user.id)
-        end
-
-        # Untrack presence
-        Presence.untrack(self(), "voice:#{channel_id}", to_string(user.id))
-
-        # Unsubscribe from voice topic
-        ChatAppWeb.Endpoint.unsubscribe("voice:#{channel_id}")
-
-        voice_users = rebuild_voice_users_for_channel(socket.assigns.voice_users, channel_id)
-
-        socket
-        |> assign(:voice_channel_id, nil)
-        |> assign(:voice_room_pid, nil)
-        |> assign(:voice_state, %{muted: false, deafened: false, speaking: false})
-        |> assign(:voice_connection_state, nil)
-        |> assign(:voice_ping, nil)
-        |> assign(:camera_enabled, false)
-        |> assign(:screen_sharing, false)
-        |> assign(:voice_users, voice_users)
-        |> push_event("voice_stop", %{})
-    end
-  end
-
-  defp build_voice_users(voice_channels) do
-    Map.new(voice_channels, fn vc ->
-      users =
-        Presence.list("voice:#{vc.id}")
-        |> Enum.map(fn {user_id, %{metas: [meta | _]}} ->
-          Map.put(meta, :user_id, String.to_integer(user_id))
-        end)
-
-      {vc.id, users}
-    end)
-  end
-
-  defp rebuild_voice_users_for_channel(voice_users, channel_id) do
-    users =
-      Presence.list("voice:#{channel_id}")
-      |> Enum.map(fn {user_id, %{metas: [meta | _]}} ->
-        Map.put(meta, :user_id, String.to_integer(user_id))
-      end)
-
-    Map.put(voice_users, channel_id, users)
-  end
-
-  defp video_grid_style(count) when count <= 1, do: "grid-template-columns: 1fr;"
-  defp video_grid_style(count) when count <= 4, do: "grid-template-columns: repeat(2, 1fr);"
-  defp video_grid_style(count) when count <= 9, do: "grid-template-columns: repeat(3, 1fr);"
-  defp video_grid_style(_count), do: "grid-template-columns: repeat(4, 1fr);"
 
   defp presence_user_ids(topic) do
     Presence.list(topic)
@@ -2107,129 +2106,92 @@ defmodule ChatAppWeb.ChatLive do
     end)
   end
 
-  def typing_indicator_text(typing_users) do
-    names = typing_users |> Map.values() |> Enum.map(& &1.username)
+  @doc false
+  def channel_sidebar_item(assigns) do
+    # Pull needed values from the parent assigns passed through
+    parent = assigns.assigns
+    assigns =
+      assigns
+      |> Map.put(:editing_channel_id, parent.editing_channel_id)
+      |> Map.put(:edit_channel_form, parent.edit_channel_form)
+      |> Map.put(:current_channel, parent.channel)
+      |> Map.put(:membership, parent.membership)
+      |> Map.put(:unread_counts, parent.unread_counts)
+      |> Map.put(:mention_counts, parent.mention_counts)
 
-    case names do
-      [] -> nil
-      [one] -> "#{one} is typing"
-      [a, b] -> "#{a} and #{b} are typing"
-      [a, b | rest] -> "#{a}, #{b}, and #{length(rest)} more are typing"
-    end
-  end
-
-  defp has_permission?(nil, _flag), do: false
-
-  defp has_permission?(membership, flag) do
-    membership.role && Permissions.has?(membership.role.permissions, flag)
-  end
-
-  def server_initial(name) do
-    name
-    |> String.trim()
-    |> String.first()
-    |> case do
-      nil -> "?"
-      char -> String.upcase(char)
-    end
-  end
-
-  def can_modify_message?(message, user, membership) do
-    message.user_id == user.id ||
-      has_permission?(membership, Permissions.manage_messages())
-  end
-
-  def has_permission_for?(membership, flag) do
-    has_permission?(membership, flag)
-  end
-
-  def grouped_reactions(reactions) do
-    reactions
-    |> Enum.group_by(& &1.emoji)
-    |> Enum.map(fn {emoji, rxns} ->
-      %{emoji: emoji, count: length(rxns), user_ids: Enum.map(rxns, & &1.user_id)}
-    end)
-    |> Enum.sort_by(& &1.emoji)
-  end
-
-  defp highlight_search_match(content, query) when is_binary(content) and is_binary(query) do
-    query = String.trim(query)
-
-    if query == "" do
-      content
-    else
-      escaped_query = Regex.escape(query)
-
-      Regex.replace(~r/(#{escaped_query})/iu, content, fn _, match ->
-        escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-
-        "<mark class=\"bg-flint-ember/30 text-flint-text rounded px-0.5\">#{escaped}</mark>"
-      end)
-      |> Phoenix.HTML.raw()
-    end
-  end
-
-  defp highlight_search_match(content, _query), do: content
-
-  defp parse_date_param(nil), do: nil
-  defp parse_date_param(""), do: nil
-
-  defp parse_date_param(date_string) do
-    case Date.from_iso8601(date_string) do
-      {:ok, date} -> date
-      _ -> nil
-    end
-  end
-
-  defp upload_error_to_string(:too_large), do: "File is too large (max 8 MB)"
-  defp upload_error_to_string(:too_many_files), do: "Only one file per message"
-  defp upload_error_to_string(:not_accepted), do: "File type not supported"
-  defp upload_error_to_string(err), do: "Upload error: #{inspect(err)}"
-
-  defp check_timeout(server, _user) when is_nil(server), do: :ok
-
-  defp check_timeout(server, user) do
-    case Moderation.get_active_timeout(server.id, user.id) do
-      nil -> :ok
-      timeout -> {:error, :timed_out, timeout}
-    end
-  end
-
-  defp check_automod(_content, nil), do: :ok
-
-  defp check_automod(content, server) do
-    case Moderation.check_automod(content, server.id) do
-      {:ok, :pass} -> :ok
-      {:blocked, rule} -> {:error, :automod_blocked, rule}
-      {:flagged, _rule} -> :ok
-    end
-  end
-
-  defp format_duration(seconds) when seconds < 60, do: "#{seconds} seconds"
-  defp format_duration(seconds) when seconds < 3600, do: "#{div(seconds, 60)} minutes"
-  defp format_duration(seconds) when seconds < 86400, do: "#{div(seconds, 3600)} hours"
-  defp format_duration(seconds), do: "#{div(seconds, 86400)} days"
-
-  def highlight_mentions(content, members \\ []) do
-    member_map =
-      members
-      |> Enum.reduce(%{}, fn m, acc ->
-        username = m.user.username || m.user.email
-        color = if(m.role, do: m.role.color, else: "#F5EDE6")
-        Map.put(acc, String.downcase(username), %{user_id: m.user.id, color: color})
-      end)
-
-    Regex.replace(~r/@(\w+)/, content, fn match, username ->
-      escaped = match |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
-
-      case Map.get(member_map, String.downcase(username)) do
-        %{user_id: user_id, color: color} ->
-          "<a href=\"/profile/#{user_id}\" class=\"rounded px-0.5 no-underline hover:underline\" style=\"background: #{color}33; color: #{color};\">#{escaped}</a>"
-
-        nil ->
-          "<span class=\"rounded bg-flint-ember/30 text-flint-ember px-0.5\">#{escaped}</span>"
-      end
-    end)
-    |> Phoenix.HTML.raw()
+    ~H"""
+    <div :if={@channel.type == "text"} class="group/ch flex items-center rounded text-sm">
+      <%= if @editing_channel_id == @channel.id do %>
+        <.form
+          for={@edit_channel_form}
+          phx-submit="save_edit_channel"
+          class="flex-1 px-1 py-0.5"
+        >
+          <.input
+            field={@edit_channel_form[:name]}
+            type="text"
+            autocomplete="off"
+            class="!bg-flint-input !border-flint-input !text-flint-text !py-0.5 !text-sm !px-1"
+            phx-debounce="0"
+            phx-mounted={JS.focus()}
+          />
+          <div class="flex gap-1 mt-0.5 text-xs text-flint-muted">
+            <button type="submit" class="text-flint-ember hover:underline">save</button>
+            <button type="button" phx-click="cancel_edit_channel" class="hover:underline">cancel</button>
+          </div>
+        </.form>
+      <% else %>
+        <.link
+          navigate={~p"/chat/servers/#{@server.id}/channels/#{@channel.id}"}
+          class={"flex-1 flex items-center gap-1.5 px-2 py-1 " <>
+          if(@current_channel && @current_channel.id == @channel.id,
+            do: "bg-flint-hover text-flint-text",
+            else:
+              if(Map.get(@unread_counts, @channel.id, 0) > 0,
+                do: "text-flint-text font-semibold hover:bg-flint-hover/50",
+                else: "text-flint-muted hover:bg-flint-hover/50 hover:text-flint-text"
+              )
+          )}
+        >
+          <span class="text-flint-muted">#</span>
+          <span class="flex-1 truncate">{@channel.name}</span>
+          <span
+            :if={@channel.nsfw}
+            class="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-400 font-bold leading-none"
+          >NSFW</span>
+          <span
+            :if={Map.get(@mention_counts, @channel.id, 0) > 0}
+            data-badge-type="mention"
+            class="ml-auto min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold px-1"
+          >{Map.get(@mention_counts, @channel.id, 0)}</span>
+          <span
+            :if={Map.get(@mention_counts, @channel.id, 0) == 0 && Map.get(@unread_counts, @channel.id, 0) > 0}
+            class="ml-auto w-2 h-2 rounded-full bg-white"
+          />
+        </.link>
+        <div
+          :if={has_permission_for?(@membership, ChatApp.Chat.Permissions.manage_channels())}
+          class="hidden group-hover/ch:flex items-center pr-1 gap-0.5"
+        >
+          <button phx-click="move_channel" phx-value-id={@channel.id} phx-value-direction="up" class="text-flint-muted hover:text-flint-text p-0.5" title="Move Up">
+            <.icon name="hero-chevron-up" class="size-3" />
+          </button>
+          <button phx-click="move_channel" phx-value-id={@channel.id} phx-value-direction="down" class="text-flint-muted hover:text-flint-text p-0.5" title="Move Down">
+            <.icon name="hero-chevron-down" class="size-3" />
+          </button>
+          <button phx-click="edit_channel" phx-value-id={@channel.id} class="text-flint-muted hover:text-flint-text p-0.5" title="Edit">
+            <.icon name="hero-pencil-square" class="size-3" />
+          </button>
+          <button
+            phx-click={JS.push("request_confirm", value: %{title: "Delete Channel", message: "Delete ##{@channel.name}? This cannot be undone.", event: "delete_channel", params: %{id: @channel.id}, danger: "true"}) |> show("#confirm-modal")}
+            class="text-flint-muted hover:text-red-400 p-0.5"
+            title="Delete"
+          >
+            <.icon name="hero-trash" class="size-3" />
+          </button>
+        </div>
+      <% end %>
+    </div>
+    """
   end
 end

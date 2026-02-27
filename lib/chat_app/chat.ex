@@ -10,6 +10,8 @@ defmodule ChatApp.Chat do
     Server,
     Membership,
     Channel,
+    ChannelCategory,
+    ChannelOverride,
     Message,
     MessageVersion,
     Role,
@@ -18,7 +20,9 @@ defmodule ChatApp.Chat do
     Reaction,
     ChannelRead,
     LinkPreview,
-    CustomEmoji
+    CustomEmoji,
+    ChannelNotificationSetting,
+    ThreadRead
   }
 
   alias ChatApp.Moderation
@@ -537,25 +541,114 @@ defmodule ChatApp.Chat do
     from_date = Keyword.get(opts, :from_date)
     to_date = Keyword.get(opts, :to_date)
     limit = Keyword.get(opts, :limit, 25)
-    search_term = "%#{sanitize_like(query)}%"
+
+    # Use full-text search with tsvector for better results
+    {parsed_query, extra_filters} = parse_search_query(query)
 
     base =
-      from(m in Message,
-        join: c in Channel,
-        on: c.id == m.channel_id,
-        where: c.server_id == ^server_id,
-        where: ilike(m.content, ^search_term),
-        order_by: [desc: m.inserted_at],
-        limit: ^limit,
-        preload: [:user, :reactions, :channel, reply_to: :user]
-      )
+      if parsed_query != "" do
+        tsquery = to_tsquery_string(parsed_query)
+
+        from(m in Message,
+          join: c in Channel,
+          on: c.id == m.channel_id,
+          where: c.server_id == ^server_id,
+          where: fragment("search_vector @@ to_tsquery('english', ?)", ^tsquery),
+          order_by: [desc: m.inserted_at],
+          limit: ^limit,
+          preload: [:user, :reactions, :channel, reply_to: :user]
+        )
+      else
+        # Fallback for very short queries or operator-only queries
+        search_term = "%#{sanitize_like(query)}%"
+
+        from(m in Message,
+          join: c in Channel,
+          on: c.id == m.channel_id,
+          where: c.server_id == ^server_id,
+          where: ilike(m.content, ^search_term),
+          order_by: [desc: m.inserted_at],
+          limit: ^limit,
+          preload: [:user, :reactions, :channel, reply_to: :user]
+        )
+      end
+
+    # Apply parsed operator filters
+    channel_id = extra_filters[:channel_id] || channel_id
+    user_id = extra_filters[:user_id] || user_id
+    has_file = extra_filters[:has_file]
+    has_link = extra_filters[:has_link]
 
     base
     |> maybe_filter_channel(channel_id)
     |> maybe_filter_user(user_id)
-    |> maybe_filter_from_date(from_date)
-    |> maybe_filter_to_date(to_date)
+    |> maybe_filter_from_date(extra_filters[:from_date] || from_date)
+    |> maybe_filter_to_date(extra_filters[:to_date] || to_date)
+    |> maybe_filter_has_file(has_file)
+    |> maybe_filter_has_link(has_link)
     |> Repo.all()
+  end
+
+  # Parse search operators: has:file, has:link, before:DATE, after:DATE
+  defp parse_search_query(query) do
+    filters = %{}
+
+    # Extract has:file
+    {query, filters} =
+      if query =~ ~r/has:file/i do
+        {String.replace(query, ~r/has:file/i, ""), Map.put(filters, :has_file, true)}
+      else
+        {query, filters}
+      end
+
+    # Extract has:link
+    {query, filters} =
+      if query =~ ~r/has:link/i do
+        {String.replace(query, ~r/has:link/i, ""), Map.put(filters, :has_link, true)}
+      else
+        {query, filters}
+      end
+
+    # Extract before:DATE
+    {query, filters} =
+      case Regex.run(~r/before:(\d{4}-\d{2}-\d{2})/i, query) do
+        [full, date_str] ->
+          case Date.from_iso8601(date_str) do
+            {:ok, date} -> {String.replace(query, full, ""), Map.put(filters, :to_date, date)}
+            _ -> {query, filters}
+          end
+
+        _ ->
+          {query, filters}
+      end
+
+    # Extract after:DATE
+    {query, filters} =
+      case Regex.run(~r/after:(\d{4}-\d{2}-\d{2})/i, query) do
+        [full, date_str] ->
+          case Date.from_iso8601(date_str) do
+            {:ok, date} -> {String.replace(query, full, ""), Map.put(filters, :from_date, date)}
+            _ -> {query, filters}
+          end
+
+        _ ->
+          {query, filters}
+      end
+
+    {String.trim(query), filters}
+  end
+
+  # Convert user query to tsquery-compatible string
+  defp to_tsquery_string(query) do
+    query
+    |> String.split(~r/\s+/, trim: true)
+    |> Enum.map(fn word -> sanitize_tsquery(word) <> ":*" end)
+    |> Enum.join(" & ")
+  end
+
+  defp sanitize_tsquery(str) do
+    # Remove special tsquery characters
+    String.replace(str, ~r/[&|!():*<>'"\\]/, "")
   end
 
   defp maybe_filter_channel(query, nil), do: query
@@ -577,6 +670,12 @@ defmodule ChatApp.Chat do
     datetime = DateTime.new!(date, ~T[23:59:59], "Etc/UTC")
     where(query, [m], m.inserted_at <= ^datetime)
   end
+
+  defp maybe_filter_has_file(query, true), do: where(query, [m], not is_nil(m.attachment_url))
+  defp maybe_filter_has_file(query, _), do: query
+
+  defp maybe_filter_has_link(query, true), do: where(query, [m], ilike(m.content, "%http%"))
+  defp maybe_filter_has_link(query, _), do: query
 
   defp sanitize_like(str) do
     str
@@ -658,6 +757,251 @@ defmodule ChatApp.Chat do
     )
     |> Repo.all()
     |> Map.new()
+  end
+
+  @doc "Marks all text channels in a server as read for a user."
+  def mark_server_read(user_id, server_id) do
+    now = DateTime.utc_now(:second)
+
+    channel_ids =
+      from(c in Channel, where: c.server_id == ^server_id and c.type == "text", select: c.id)
+      |> Repo.all()
+
+    Enum.each(channel_ids, fn channel_id ->
+      mark_channel_read(user_id, channel_id)
+    end)
+
+    {:ok, now}
+  end
+
+  @doc """
+  Quick search across servers, channels, and DM conversations for the quick switcher.
+  Returns a list of `%{type, id, name, server_name}` maps.
+  """
+  def quick_search(user_id, query) when is_binary(query) do
+    pattern = "%#{sanitize_like(query)}%"
+
+    # Search servers the user belongs to
+    servers =
+      from(s in Server,
+        join: m in Membership,
+        on: m.server_id == s.id and m.user_id == ^user_id,
+        where: ilike(s.name, ^pattern),
+        select: %{type: "server", id: s.id, name: s.name, extra: nil},
+        limit: 5
+      )
+      |> Repo.all()
+
+    # Search channels in user's servers
+    channels =
+      from(c in Channel,
+        join: s in Server,
+        on: s.id == c.server_id,
+        join: m in Membership,
+        on: m.server_id == s.id and m.user_id == ^user_id,
+        where: ilike(c.name, ^pattern) and c.type == "text",
+        select: %{type: "channel", id: c.id, name: c.name, extra: s.name},
+        limit: 10
+      )
+      |> Repo.all()
+
+    servers ++ channels
+  end
+
+  ## Channel Notification Settings
+
+  @doc "Gets the notification level for a user on a specific channel."
+  def get_notification_level(user_id, channel_id) do
+    case Repo.get_by(ChannelNotificationSetting, user_id: user_id, channel_id: channel_id) do
+      nil -> "all"
+      setting -> setting.level
+    end
+  end
+
+  @doc "Sets the notification level for a user on a specific channel."
+  def set_notification_level(user_id, channel_id, level) do
+    case Repo.get_by(ChannelNotificationSetting, user_id: user_id, channel_id: channel_id) do
+      nil ->
+        %ChannelNotificationSetting{}
+        |> ChannelNotificationSetting.changeset(%{level: level})
+        |> Ecto.Changeset.put_change(:user_id, user_id)
+        |> Ecto.Changeset.put_change(:channel_id, channel_id)
+        |> Repo.insert()
+
+      existing ->
+        existing
+        |> ChannelNotificationSetting.changeset(%{level: level})
+        |> Repo.update()
+    end
+  end
+
+  @doc "Gets notification levels for all channels in a server for a user."
+  def notification_levels_for_server(user_id, server_id) do
+    from(ns in ChannelNotificationSetting,
+      join: c in Channel,
+      on: c.id == ns.channel_id,
+      where: ns.user_id == ^user_id and c.server_id == ^server_id,
+      select: {ns.channel_id, ns.level}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  ## Thread Read Tracking
+
+  @doc "Marks a thread (by parent message ID) as read for a user."
+  def mark_thread_read(user_id, parent_message_id) do
+    now = DateTime.utc_now(:second)
+
+    case Repo.get_by(ThreadRead, user_id: user_id, parent_message_id: parent_message_id) do
+      nil ->
+        %ThreadRead{}
+        |> ThreadRead.changeset(%{last_read_at: now})
+        |> Ecto.Changeset.put_change(:user_id, user_id)
+        |> Ecto.Changeset.put_change(:parent_message_id, parent_message_id)
+        |> Repo.insert()
+
+      existing ->
+        existing
+        |> ThreadRead.changeset(%{last_read_at: now})
+        |> Repo.update()
+    end
+  end
+
+  @doc "Gets unread reply counts for threads the user has participated in, in a channel."
+  def thread_unread_counts(user_id, channel_id) do
+    from(m in Message,
+      where: m.channel_id == ^channel_id and not is_nil(m.reply_to_id),
+      join: tr in ThreadRead,
+      on: tr.parent_message_id == m.reply_to_id and tr.user_id == ^user_id,
+      where: m.inserted_at > tr.last_read_at,
+      group_by: m.reply_to_id,
+      select: {m.reply_to_id, count(m.id)}
+    )
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  ## Slow Mode
+
+  @doc "Checks if a user is on slow mode cooldown for a channel."
+  def slowmode_remaining(channel, user_id) do
+    if channel.slowmode_seconds > 0 do
+      last_msg =
+        from(m in Message,
+          where: m.channel_id == ^channel.id and m.user_id == ^user_id,
+          order_by: [desc: m.inserted_at],
+          limit: 1,
+          select: m.inserted_at
+        )
+        |> Repo.one()
+
+      case last_msg do
+        nil ->
+          0
+
+        sent_at ->
+          elapsed = DateTime.diff(DateTime.utc_now(), sent_at, :second)
+          max(channel.slowmode_seconds - elapsed, 0)
+      end
+    else
+      0
+    end
+  end
+
+  ## Channel Categories
+
+  def list_categories(server_id) do
+    from(cat in ChannelCategory,
+      where: cat.server_id == ^server_id,
+      order_by: [asc: cat.position, asc: cat.inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def create_category(attrs, server_id) do
+    %ChannelCategory{}
+    |> ChannelCategory.changeset(attrs)
+    |> Ecto.Changeset.put_change(:server_id, server_id)
+    |> Repo.insert()
+  end
+
+  def update_category(%ChannelCategory{} = category, attrs) do
+    category
+    |> ChannelCategory.changeset(attrs)
+    |> Repo.update()
+  end
+
+  def delete_category(%ChannelCategory{} = category) do
+    # Unset category_id on channels before deleting
+    from(c in Channel, where: c.category_id == ^category.id)
+    |> Repo.update_all(set: [category_id: nil])
+
+    Repo.delete(category)
+  end
+
+  def channels_grouped_by_category(server_id) do
+    categories = list_categories(server_id)
+    channels = list_channels(server_id)
+
+    # Group channels by category_id (nil = uncategorized)
+    grouped = Enum.group_by(channels, & &1.category_id)
+    uncategorized = Map.get(grouped, nil, [])
+
+    category_groups =
+      Enum.map(categories, fn cat ->
+        {cat, Map.get(grouped, cat.id, [])}
+      end)
+
+    {uncategorized, category_groups}
+  end
+
+  ## Channel Permission Overrides
+
+  def list_channel_overrides(channel_id) do
+    from(o in ChannelOverride,
+      where: o.channel_id == ^channel_id,
+      preload: [:role, :user]
+    )
+    |> Repo.all()
+  end
+
+  def create_channel_override(attrs) do
+    %ChannelOverride{}
+    |> ChannelOverride.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  def update_channel_override(%ChannelOverride{} = override, attrs) do
+    override
+    |> ChannelOverride.changeset(attrs)
+    |> Repo.update()
+  end
+
+  def delete_channel_override(%ChannelOverride{} = override) do
+    Repo.delete(override)
+  end
+
+  def get_channel_overrides_for_user(channel_id, user_id, role_id) do
+    from(o in ChannelOverride,
+      where:
+        o.channel_id == ^channel_id and
+          (o.user_id == ^user_id or o.role_id == ^role_id),
+      order_by: [asc: :inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def effective_channel_permissions(user_id, server_id, channel_id) do
+    membership = get_membership(user_id, server_id)
+
+    if membership do
+      role_perms = membership.role.permissions
+      overrides = get_channel_overrides_for_user(channel_id, user_id, membership.role_id)
+      Permissions.effective_permissions(role_perms, overrides)
+    else
+      0
+    end
   end
 
   ## Custom Emoji

@@ -39,6 +39,24 @@ defmodule ChatApp.Chat.Permissions do
     (permissions &&& @administrator) != 0 || (permissions &&& flag) != 0
   end
 
+  @doc """
+  Computes effective permissions for a user in a channel,
+  accounting for channel-level overrides.
+  Falls back to role permissions when no overrides exist.
+  """
+  def effective_permissions(role_permissions, overrides) when is_list(overrides) do
+    # Administrator bypasses all overrides
+    if (role_permissions &&& @administrator) != 0 do
+      role_permissions
+    else
+      Enum.reduce(overrides, role_permissions, fn override, perms ->
+        (perms &&& bnot(override.deny)) ||| override.allow
+      end)
+    end
+  end
+
+  def effective_permissions(role_permissions, _overrides), do: role_permissions
+
   @doc "Human-readable list of permissions from a bitfield."
   def to_list(permissions) when is_integer(permissions) do
     flags = [

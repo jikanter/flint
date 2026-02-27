@@ -66,6 +66,30 @@ defmodule ChatApp.Chat.MarkdownTest do
     end
   end
 
+  describe "spoiler tags" do
+    test "renders ||text|| as spoiler span" do
+      result = Markdown.render("hello ||secret|| world")
+      assert result =~ ~s(class="spoiler")
+      assert result =~ "secret"
+    end
+
+    test "renders multiple spoilers" do
+      result = Markdown.render("||one|| and ||two||")
+      assert length(String.split(result, ~s(class="spoiler"))) == 3
+    end
+
+    test "does not render spoiler inside inline code" do
+      result = Markdown.render("`||not a spoiler||`")
+      refute result =~ ~s(class="spoiler")
+    end
+
+    test "spoiler with plain text content" do
+      result = Markdown.render("||hidden text||")
+      assert result =~ ~s(class="spoiler")
+      assert result =~ "hidden text"
+    end
+  end
+
   describe "render_with_emojis/2" do
     test "replaces :name: with emoji img tags" do
       emojis = [%{name: "fire", image_path: "/uploads/emoji/fire.png"}]

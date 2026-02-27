@@ -8,7 +8,7 @@ defmodule ChatAppWeb.HighlightMentionsTest do
   """
   use ExUnit.Case, async: true
 
-  alias ChatAppWeb.ChatLive
+  alias ChatAppWeb.ChatLive.Helpers, as: ChatLive
 
   describe "highlight_mentions/2 without members (unmatched)" do
     test "wraps @mentions in ember-styled spans" do
