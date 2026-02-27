@@ -10,7 +10,7 @@
 - [x] Membership schema (user <-> server join table)
 - [x] Channel schema (name, belongs to server)
 - [x] Message schema (content, user, channel)
-- [x] Chat context module with CRUD operations
+- [x] Chat context module with C  RUD operations
 
 ### Phase 3: Discord-Dark Theme [DONE]
 
