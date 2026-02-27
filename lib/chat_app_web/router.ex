@@ -163,7 +163,11 @@ defmodule ChatAppWeb.Router do
       live "/oauth/authorize", OauthAuthorizeLive
       live "/developers", DeveloperPortalLive
       live "/apps", AppDirectoryLive
+      live "/shop", ShopLive
     end
+
+    # OAuth callbacks (requires authentication)
+    get "/oauth/:provider/callback", OAuthController, :callback
   end
 
   scope "/", ChatAppWeb do

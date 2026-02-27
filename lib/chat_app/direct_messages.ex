@@ -80,6 +80,61 @@ defmodule ChatApp.DirectMessages do
     end
   end
 
+  ## Group DMs
+
+  def create_group_dm(owner_id, member_ids, name \\ nil) do
+    all_member_ids = Enum.uniq([owner_id | member_ids])
+
+    if length(all_member_ids) < 2 or length(all_member_ids) > 10 do
+      {:error, :invalid_group_size}
+    else
+      Ecto.Multi.new()
+      |> Ecto.Multi.insert(:conversation, %Conversation{
+        type: "group_dm",
+        name: name,
+        owner_id: owner_id
+      })
+      |> Ecto.Multi.run(:members, fn repo, %{conversation: conv} ->
+        members =
+          Enum.map(all_member_ids, fn uid ->
+            %ConversationMember{conversation_id: conv.id, user_id: uid}
+            |> repo.insert!()
+          end)
+
+        {:ok, members}
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{conversation: conv}} -> {:ok, Repo.preload(conv, conversation_members: :user)}
+        {:error, _, changeset, _} -> {:error, changeset}
+      end
+    end
+  end
+
+  def update_group_dm(conversation, attrs) do
+    conversation
+    |> Conversation.changeset(attrs)
+    |> Repo.update()
+  end
+
+  def add_group_member(conversation, user_id) do
+    member_count = length(conversation.conversation_members)
+
+    if member_count >= 10 do
+      {:error, :group_full}
+    else
+      %ConversationMember{conversation_id: conversation.id, user_id: user_id}
+      |> Repo.insert()
+    end
+  end
+
+  def remove_group_member(conversation, user_id) do
+    case Repo.get_by(ConversationMember, conversation_id: conversation.id, user_id: user_id) do
+      nil -> {:error, :not_found}
+      member -> Repo.delete(member)
+    end
+  end
+
   def get_conversation!(id) do
     Repo.get!(Conversation, id)
     |> Repo.preload(conversation_members: :user)

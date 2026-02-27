@@ -154,6 +154,11 @@ if config_env() == :prod do
   end
 end
 
+# Tenor GIF API key (optional)
+if tenor_key = System.get_env("TENOR_API_KEY") do
+  config :chat_app, :tenor_api_key, tenor_key
+end
+
 # Voice/TURN configuration (optional — falls back to STUN-only if not set)
 # Set these for production deployments with Rel TURN server:
 #   TURN_HOST=turn.your-domain.com

@@ -24,7 +24,7 @@ defmodule ChatApp.Chat.Channel do
     |> cast(attrs, [:name, :type, :position, :bitrate, :nsfw, :slowmode_seconds, :category_id])
     |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 100)
-    |> validate_inclusion(:type, ~w(text voice))
+    |> validate_inclusion(:type, ~w(text voice forum announcement stage))
     |> validate_inclusion(:bitrate, [32, 64, 96, 128, 192, 256, 384])
     |> validate_inclusion(:slowmode_seconds, @slowmode_options)
   end

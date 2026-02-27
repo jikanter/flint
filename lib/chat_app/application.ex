@@ -7,6 +7,9 @@ defmodule ChatApp.Application do
 
   @impl true
   def start(_type, _args) do
+    # Initialize ETS caches
+    ChatApp.GifSearch.init_cache()
+
     children = [
       ChatAppWeb.Telemetry,
       ChatApp.Repo,

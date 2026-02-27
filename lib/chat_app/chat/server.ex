@@ -16,6 +16,11 @@ defmodule ChatApp.Chat.Server do
     field :member_count, :integer, default: 0
     field :banner_url, :string
 
+    # Community onboarding
+    field :welcome_config, :map, default: %{}
+    field :rules_text, :string
+    field :onboarding_config, :map, default: %{}
+
     belongs_to :owner, ChatApp.Accounts.User
     has_many :memberships, ChatApp.Chat.Membership
     has_many :channels, ChatApp.Chat.Channel
@@ -36,7 +41,10 @@ defmodule ChatApp.Chat.Server do
       :discoverable,
       :category,
       :description,
-      :banner_url
+      :banner_url,
+      :welcome_config,
+      :rules_text,
+      :onboarding_config
     ])
     |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 100)

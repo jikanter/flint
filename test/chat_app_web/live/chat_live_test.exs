@@ -295,8 +295,9 @@ defmodule ChatAppWeb.ChatLiveTest do
          %{conn: conn, server: server, channel: channel} do
       {_live, html} = live_channel(conn, server, channel)
 
-      # The form with RichEditor hook should have data-members
-      assert html =~ ~r/phx-hook="RichEditor"[^>]*data-members=/
+      # The form with RichEditor hook should have data-members (order may vary)
+      assert html =~ ~r/phx-hook="RichEditor"[^>]*data-members=/ or
+               html =~ ~r/data-members=[^>]*phx-hook="RichEditor"/
 
       # The phx-update="ignore" div should NOT have data-members
       # (this was the bug: data-members on ignored div never updates)

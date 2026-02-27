@@ -22,7 +22,17 @@ defmodule ChatApp.Chat do
     LinkPreview,
     CustomEmoji,
     ChannelNotificationSetting,
-    ThreadRead
+    ThreadRead,
+    Poll,
+    PollOption,
+    PollVote,
+    ForumPost,
+    Event,
+    EventRsvp,
+    ChannelFollow,
+    StickerPack,
+    Sticker,
+    SoundboardSound
   }
 
   alias ChatApp.Moderation
@@ -211,7 +221,7 @@ defmodule ChatApp.Chat do
   def list_members(server_id) do
     from(m in Membership,
       where: m.server_id == ^server_id,
-      preload: [:user, :role]
+      preload: [[user: :avatar_decoration], :role]
     )
     |> Repo.all()
   end
@@ -229,6 +239,12 @@ defmodule ChatApp.Chat do
 
   def delete_membership(%Membership{} = membership) do
     Repo.delete(membership)
+  end
+
+  def update_membership_nickname(%Membership{} = membership, nickname) do
+    membership
+    |> Membership.changeset(%{nickname: nickname})
+    |> Repo.update()
   end
 
   ## Bans
@@ -373,7 +389,12 @@ defmodule ChatApp.Chat do
 
   ## Messages
 
-  @message_preloads [:user, :reactions, :link_previews, reply_to: :user]
+  @message_preloads [
+    [user: :avatar_decoration],
+    :reactions,
+    :link_previews,
+    reply_to: [user: :avatar_decoration]
+  ]
 
   def list_messages(channel_id, opts \\ []) do
     limit = Keyword.get(opts, :limit, 50)
@@ -572,7 +593,12 @@ defmodule ChatApp.Chat do
           where: fragment("search_vector @@ to_tsquery('english', ?)", ^tsquery),
           order_by: [desc: m.inserted_at],
           limit: ^limit,
-          preload: [:user, :reactions, :channel, reply_to: :user]
+          preload: [
+            [user: :avatar_decoration],
+            :reactions,
+            :channel,
+            reply_to: [user: :avatar_decoration]
+          ]
         )
       else
         # Fallback for very short queries or operator-only queries
@@ -585,7 +611,12 @@ defmodule ChatApp.Chat do
           where: ilike(m.content, ^search_term),
           order_by: [desc: m.inserted_at],
           limit: ^limit,
-          preload: [:user, :reactions, :channel, reply_to: :user]
+          preload: [
+            [user: :avatar_decoration],
+            :reactions,
+            :channel,
+            reply_to: [user: :avatar_decoration]
+          ]
         )
       end
 
@@ -1117,4 +1148,330 @@ defmodule ChatApp.Chat do
     )
     |> Repo.all()
   end
+
+  ## Polls
+
+  def create_poll(message, attrs, options_texts) do
+    Ecto.Multi.new()
+    |> Ecto.Multi.insert(:poll, fn _ ->
+      %Poll{}
+      |> Poll.changeset(attrs)
+      |> Ecto.Changeset.put_change(:message_id, message.id)
+    end)
+    |> Ecto.Multi.run(:options, fn repo, %{poll: poll} ->
+      options =
+        options_texts
+        |> Enum.with_index()
+        |> Enum.map(fn {text, idx} ->
+          %PollOption{}
+          |> PollOption.changeset(%{text: text, position: idx})
+          |> Ecto.Changeset.put_change(:poll_id, poll.id)
+          |> repo.insert!()
+        end)
+
+      {:ok, options}
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{poll: poll}} -> {:ok, Repo.preload(poll, :options)}
+      {:error, _, changeset, _} -> {:error, changeset}
+    end
+  end
+
+  def get_poll(message_id) do
+    from(p in Poll,
+      where: p.message_id == ^message_id,
+      preload: [options: :votes]
+    )
+    |> Repo.one()
+  end
+
+  def vote_on_poll(poll_id, option_id, user_id) do
+    poll = Repo.get!(Poll, poll_id) |> Repo.preload(:options)
+
+    # Check if poll is expired
+    if poll.expires_at && DateTime.compare(DateTime.utc_now(), poll.expires_at) == :gt do
+      {:error, :poll_expired}
+    else
+      if poll.multiple_choice do
+        # Toggle vote for multi-choice
+        toggle_poll_vote(poll_id, option_id, user_id)
+      else
+        # Single choice: remove existing vote, add new one
+        Ecto.Multi.new()
+        |> Ecto.Multi.delete_all(:remove_old, fn _ ->
+          from(v in PollVote, where: v.poll_id == ^poll_id and v.user_id == ^user_id)
+        end)
+        |> Ecto.Multi.insert(:vote, %PollVote{
+          poll_id: poll_id,
+          poll_option_id: option_id,
+          user_id: user_id
+        })
+        |> Repo.transaction()
+        |> case do
+          {:ok, _} -> :ok
+          {:error, _, changeset, _} -> {:error, changeset}
+        end
+      end
+    end
+  end
+
+  defp toggle_poll_vote(poll_id, option_id, user_id) do
+    existing =
+      Repo.get_by(PollVote,
+        poll_id: poll_id,
+        poll_option_id: option_id,
+        user_id: user_id
+      )
+
+    if existing do
+      Repo.delete(existing)
+      :ok
+    else
+      %PollVote{poll_id: poll_id, poll_option_id: option_id, user_id: user_id}
+      |> Repo.insert()
+      |> case do
+        {:ok, _} -> :ok
+        {:error, changeset} -> {:error, changeset}
+      end
+    end
+  end
+
+  ## Forum Posts
+
+  def list_forum_posts(channel_id) do
+    from(fp in ForumPost,
+      where: fp.channel_id == ^channel_id,
+      order_by: [desc: fp.pinned, desc: fp.inserted_at],
+      preload: [:user]
+    )
+    |> Repo.all()
+    |> Enum.map(fn post ->
+      reply_count =
+        from(m in Message, where: m.forum_post_id == ^post.id, select: count())
+        |> Repo.one()
+
+      last_activity =
+        from(m in Message,
+          where: m.forum_post_id == ^post.id,
+          order_by: [desc: m.inserted_at],
+          limit: 1,
+          select: m.inserted_at
+        )
+        |> Repo.one()
+
+      %{post: post, reply_count: reply_count, last_activity: last_activity || post.inserted_at}
+    end)
+  end
+
+  def create_forum_post(attrs, channel, user) do
+    %ForumPost{}
+    |> ForumPost.changeset(attrs)
+    |> Ecto.Changeset.put_change(:channel_id, channel.id)
+    |> Ecto.Changeset.put_change(:user_id, user.id)
+    |> Repo.insert()
+  end
+
+  def get_forum_post!(id) do
+    Repo.get!(ForumPost, id)
+    |> Repo.preload(:user)
+  end
+
+  def list_forum_post_messages(post_id, limit \\ 50) do
+    from(m in Message,
+      where: m.forum_post_id == ^post_id,
+      order_by: [asc: m.inserted_at],
+      limit: ^limit,
+      preload: [
+        [user: :avatar_decoration],
+        :reactions,
+        :link_previews,
+        reply_to: [user: :avatar_decoration]
+      ]
+    )
+    |> Repo.all()
+  end
+
+  def create_forum_message(attrs, post, user) do
+    %Message{}
+    |> Message.changeset(attrs)
+    |> Ecto.Changeset.put_change(:forum_post_id, post.id)
+    |> Ecto.Changeset.put_change(:channel_id, post.channel_id)
+    |> Ecto.Changeset.put_change(:user_id, user.id)
+    |> Repo.insert()
+    |> case do
+      {:ok, message} ->
+        {:ok,
+         Repo.preload(message, [
+           [user: :avatar_decoration],
+           :reactions,
+           :link_previews,
+           reply_to: [user: :avatar_decoration]
+         ])}
+
+      error ->
+        error
+    end
+  end
+
+  ## Events
+
+  def list_events(server_id) do
+    from(e in Event,
+      where: e.server_id == ^server_id,
+      order_by: [asc: e.start_time],
+      preload: [:created_by, :channel, :rsvps]
+    )
+    |> Repo.all()
+  end
+
+  def list_upcoming_events(server_id) do
+    now = DateTime.utc_now()
+
+    from(e in Event,
+      where: e.server_id == ^server_id and e.start_time > ^now,
+      order_by: [asc: e.start_time],
+      preload: [:created_by, :channel, :rsvps]
+    )
+    |> Repo.all()
+  end
+
+  def get_event!(id) do
+    Repo.get!(Event, id)
+    |> Repo.preload([:created_by, :channel, rsvps: :user])
+  end
+
+  def create_event(attrs, server, user) do
+    %Event{}
+    |> Event.changeset(attrs)
+    |> Ecto.Changeset.put_change(:server_id, server.id)
+    |> Ecto.Changeset.put_change(:created_by_id, user.id)
+    |> Repo.insert()
+    |> case do
+      {:ok, event} -> {:ok, Repo.preload(event, [:created_by, :channel, :rsvps])}
+      error -> error
+    end
+  end
+
+  def update_event(%Event{} = event, attrs) do
+    event
+    |> Event.changeset(attrs)
+    |> Repo.update()
+  end
+
+  def delete_event(%Event{} = event) do
+    Repo.delete(event)
+  end
+
+  def rsvp_event(event_id, user_id, status) do
+    case Repo.get_by(EventRsvp, event_id: event_id, user_id: user_id) do
+      nil ->
+        %EventRsvp{}
+        |> EventRsvp.changeset(%{event_id: event_id, user_id: user_id, status: status})
+        |> Repo.insert()
+
+      existing ->
+        existing
+        |> EventRsvp.changeset(%{status: status})
+        |> Repo.update()
+    end
+  end
+
+  ## Channel Follows
+
+  def follow_channel(channel_id, user_id) do
+    %ChannelFollow{}
+    |> ChannelFollow.changeset(%{channel_id: channel_id, user_id: user_id})
+    |> Repo.insert()
+  end
+
+  def unfollow_channel(channel_id, user_id) do
+    case Repo.get_by(ChannelFollow, channel_id: channel_id, user_id: user_id) do
+      nil -> {:error, :not_found}
+      follow -> Repo.delete(follow)
+    end
+  end
+
+  def following_channel?(channel_id, user_id) do
+    from(cf in ChannelFollow,
+      where: cf.channel_id == ^channel_id and cf.user_id == ^user_id
+    )
+    |> Repo.exists?()
+  end
+
+  def channel_follower_ids(channel_id) do
+    from(cf in ChannelFollow,
+      where: cf.channel_id == ^channel_id,
+      select: cf.user_id
+    )
+    |> Repo.all()
+  end
+
+  def publish_announcement(channel, message) do
+    if channel.type == "announcement" do
+      follower_ids = channel_follower_ids(channel.id)
+
+      for user_id <- follower_ids do
+        Phoenix.PubSub.broadcast(
+          ChatApp.PubSub,
+          "user:#{user_id}",
+          {:announcement, channel, message}
+        )
+      end
+    end
+
+    :ok
+  end
+
+  ## Stickers
+
+  def list_sticker_packs(server_id) do
+    from(sp in StickerPack,
+      where: sp.server_id == ^server_id or is_nil(sp.server_id),
+      preload: [:stickers],
+      order_by: [asc: sp.name]
+    )
+    |> Repo.all()
+  end
+
+  def create_sticker_pack(attrs, server_id) do
+    %StickerPack{}
+    |> StickerPack.changeset(attrs)
+    |> Ecto.Changeset.put_change(:server_id, server_id)
+    |> Repo.insert()
+  end
+
+  def create_sticker(attrs, pack_id) do
+    %Sticker{}
+    |> Sticker.changeset(attrs)
+    |> Ecto.Changeset.put_change(:sticker_pack_id, pack_id)
+    |> Repo.insert()
+  end
+
+  def delete_sticker(%Sticker{} = sticker), do: Repo.delete(sticker)
+
+  def get_sticker!(id), do: Repo.get!(Sticker, id)
+
+  ## Soundboard
+
+  def list_soundboard_sounds(server_id) do
+    from(s in SoundboardSound,
+      where: s.server_id == ^server_id,
+      order_by: [asc: s.name],
+      preload: [:uploaded_by]
+    )
+    |> Repo.all()
+  end
+
+  def create_soundboard_sound(attrs, server, user) do
+    %SoundboardSound{}
+    |> SoundboardSound.changeset(attrs)
+    |> Ecto.Changeset.put_change(:server_id, server.id)
+    |> Ecto.Changeset.put_change(:uploaded_by_id, user.id)
+    |> Repo.insert()
+  end
+
+  def delete_soundboard_sound(%SoundboardSound{} = sound), do: Repo.delete(sound)
+
+  def get_soundboard_sound!(id), do: Repo.get!(SoundboardSound, id)
 end
