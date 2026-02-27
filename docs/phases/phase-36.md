@@ -6,6 +6,8 @@ pre-launch.
 Note: All features should be tested on desktop, mobile, and web. If there are any deviations in codebase
 between those platforms, specific tests should be written.
 
+
+
 ## Channel reordering
 
 As a User, I should be able to re-order my channels. This includes
