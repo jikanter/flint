@@ -90,12 +90,17 @@ config :chat_app, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"0 9 * * *", ChatApp.Workers.DigestWorker},
-       {"0 2 * * *", ChatApp.Workers.StatsAggregationWorker}
+       {"0 2 * * *", ChatApp.Workers.StatsAggregationWorker},
+       {"* * * * *", ChatApp.Workers.PollExpiryWorker},
+       {"*/5 * * * *", ChatApp.Workers.EventReminderWorker}
      ]}
   ]
 
 # Upload adapter (:local in dev, :s3 in prod)
 config :chat_app, :upload_adapter, :local
+
+# Tenor GIF API key (optional - GIF picker disabled without it)
+config :chat_app, :tenor_api_key, nil
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason

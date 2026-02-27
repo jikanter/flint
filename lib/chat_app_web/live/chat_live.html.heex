@@ -356,12 +356,23 @@
               <% end %>
             </div>
           </.link>
-          <.link navigate={~p"/profile"} class="flex-1 min-w-0 hover:underline">
-            <div class="text-sm font-medium text-flint-text truncate">
-              {@current_scope.user.username || "User"}
-            </div>
-            <div class="text-xs text-flint-muted truncate">Online</div>
-          </.link>
+          <div class="flex-1 min-w-0">
+            <.link navigate={~p"/profile"} class="hover:underline">
+              <div class="text-sm font-medium text-flint-text truncate">
+                {@current_scope.user.username || "User"}
+              </div>
+            </.link>
+            <button
+              phx-click="open_status_modal"
+              class="text-xs text-flint-muted truncate block hover:text-flint-text cursor-pointer w-full text-left"
+            >
+              <%= if @current_scope.user.status_text || @current_scope.user.status_emoji do %>
+                {@current_scope.user.status_emoji} {@current_scope.user.status_text}
+              <% else %>
+                Set status
+              <% end %>
+            </button>
+          </div>
           <button
             phx-click="toggle_theme"
             class="text-flint-muted hover:text-flint-text p-1"
@@ -523,6 +534,105 @@
               <% end %>
             </div>
           <% else %>
+            <%!-- Rules gate: must accept rules before viewing server --%>
+            <%= if @server && @server.rules_text && @server.rules_text != "" && @membership && !@membership.rules_accepted do %>
+              <div class="flex-1 flex items-center justify-center p-8">
+                <div class="bg-flint-channel rounded-lg border border-flint-input max-w-lg w-full p-6 space-y-4">
+                  <h2 class="font-display text-xl font-bold text-flint-text">Server Rules</h2>
+                  <p class="text-sm text-flint-muted">Please read and accept the rules to continue.</p>
+                  <div class="bg-flint-input rounded p-4 max-h-64 overflow-y-auto text-sm text-flint-text whitespace-pre-wrap">
+                    {@server.rules_text}
+                  </div>
+                  <button
+                    phx-click="accept_rules"
+                    class="w-full py-2 bg-flint-ember text-white rounded font-medium hover:bg-flint-ember/90"
+                  >
+                    I Accept the Rules
+                  </button>
+                </div>
+              </div>
+            <% else %>
+            <%= if @channel.type == "forum" do %>
+              <%!-- Forum channel view --%>
+              <div class="flex-1 flex flex-col min-h-0">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-flint-input">
+                  <h2 class="font-display text-lg font-semibold text-flint-text">
+                    <.icon name="hero-chat-bubble-bottom-center-text" class="size-5 inline mr-1" />
+                    {@channel.name}
+                  </h2>
+                  <button
+                    phx-click={show("#forum-create-modal")}
+                    class="px-3 py-1.5 bg-flint-ember text-white rounded text-sm font-medium hover:bg-flint-ember/90"
+                  >
+                    New Post
+                  </button>
+                </div>
+                <%= if @forum_post do %>
+                  <%!-- Single post view --%>
+                  <div class="px-4 py-3 border-b border-flint-input flex items-center gap-2">
+                    <button phx-click="close_forum_post" class="text-flint-muted hover:text-flint-text">
+                      <.icon name="hero-arrow-left" class="size-5" />
+                    </button>
+                    <h3 class="font-semibold text-flint-text">{@forum_post.title}</h3>
+                  </div>
+                  <div class="flex-1 overflow-y-auto p-4 space-y-3">
+                    <%= for msg <- @forum_messages do %>
+                      <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-full bg-flint-ember flex items-center justify-center text-white text-xs font-bold shrink-0">
+                          {server_initial(msg.user.username || msg.user.email)}
+                        </div>
+                        <div>
+                          <span class="text-sm font-medium text-flint-text">{msg.user.username}</span>
+                          <span class="text-xs text-flint-muted ml-2">{Calendar.strftime(msg.inserted_at, "%b %d, %H:%M")}</span>
+                          <p class="text-sm text-flint-text mt-0.5">{msg.content}</p>
+                        </div>
+                      </div>
+                    <% end %>
+                  </div>
+                  <div class="px-4 py-3 border-t border-flint-input">
+                    <form phx-submit="send_forum_reply" class="flex gap-2">
+                      <input
+                        type="text"
+                        name="message[content]"
+                        placeholder="Reply to this post..."
+                        class="flex-1 bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember"
+                      />
+                      <button type="submit" class="px-3 py-1.5 bg-flint-ember text-white rounded text-sm hover:bg-flint-ember/90">
+                        Reply
+                      </button>
+                    </form>
+                  </div>
+                <% else %>
+                  <%!-- Post list view --%>
+                  <div class="flex-1 overflow-y-auto p-4 space-y-2">
+                    <%= if @forum_posts == [] do %>
+                      <div class="text-center py-12 text-flint-muted">
+                        <.icon name="hero-chat-bubble-bottom-center-text" class="size-12 mx-auto mb-3 opacity-50" />
+                        <p>No posts yet. Start a discussion!</p>
+                      </div>
+                    <% else %>
+                      <%= for %{post: post, reply_count: count, last_activity: activity} <- @forum_posts do %>
+                        <button
+                          phx-click="open_forum_post"
+                          phx-value-post-id={post.id}
+                          class="w-full text-left bg-flint-input rounded-lg p-3 hover:bg-flint-hover/50 transition-colors cursor-pointer"
+                        >
+                          <div class="flex items-start justify-between">
+                            <div>
+                              <h3 class="font-medium text-flint-text">{post.title}</h3>
+                              <p class="text-xs text-flint-muted mt-1">
+                                {post.user.username} &middot; {count} replies &middot; Last activity {Calendar.strftime(activity, "%b %d")}
+                              </p>
+                            </div>
+                            <span :if={post.pinned} class="text-flint-ember text-xs">Pinned</span>
+                          </div>
+                        </button>
+                      <% end %>
+                    <% end %>
+                  </div>
+                <% end %>
+              </div>
+            <% else %>
             <%= if @channel.type == "voice" do %>
               <%!-- Voice channel view --%>
               <div class="flex-1 flex flex-col px-4 py-4 min-h-0">
@@ -777,17 +887,25 @@
                   <span class="message-hover-time hidden mt-1">
                     {Calendar.strftime(message.inserted_at, "%I:%M")}
                   </span>
-                  <button
-                    phx-click="show_user_popover"
-                    phx-value-user-id={message.user_id}
-                    class="message-avatar w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold shrink-0 mt-0.5 hover:opacity-80 cursor-pointer overflow-hidden"
-                  >
-                    <%= if message.user.avatar_url do %>
-                      <img src={message.user.avatar_url} class="w-full h-full object-cover" />
-                    <% else %>
-                      {server_initial(message.user.username || message.user.email)}
+                  <div class="relative shrink-0 mt-0.5">
+                    <button
+                      phx-click="show_user_popover"
+                      phx-value-user-id={message.user_id}
+                      class="message-avatar w-10 h-10 rounded-full bg-flint-ember flex items-center justify-center text-white text-sm font-bold hover:opacity-80 cursor-pointer overflow-hidden"
+                    >
+                      <%= if message.user.avatar_url do %>
+                        <img src={message.user.avatar_url} class="w-full h-full object-cover" />
+                      <% else %>
+                        {server_initial(message.user.username || message.user.email)}
+                      <% end %>
+                    </button>
+                    <%= if message.user.avatar_decoration do %>
+                      <img
+                        src={message.user.avatar_decoration.image_url}
+                        class="absolute -inset-1 w-12 h-12 pointer-events-none"
+                      />
                     <% end %>
-                  </button>
+                  </div>
                   <div class="min-w-0 flex-1">
                     <div class="message-header flex items-baseline gap-2">
                       <%!-- Role-colored username --%>
@@ -1213,6 +1331,22 @@
                   <input type="hidden" name="message[content]" value="" />
                   <button
                     type="button"
+                    phx-click={show("#poll-create-modal")}
+                    class="text-flint-muted hover:text-flint-text ml-1 cursor-pointer"
+                    title="Create poll"
+                  >
+                    <.icon name="hero-chart-bar" class="size-5" />
+                  </button>
+                  <button
+                    type="button"
+                    phx-click="open_gif_picker"
+                    class="text-flint-muted hover:text-flint-text ml-1 cursor-pointer"
+                    title="Send GIF"
+                  >
+                    <span class="text-xs font-bold">GIF</span>
+                  </button>
+                  <button
+                    type="button"
                     phx-click="open_input_emoji_picker"
                     class="text-flint-muted hover:text-flint-text ml-1 cursor-pointer"
                     title="Insert emoji"
@@ -1239,8 +1373,10 @@
                   </p>
                 </div>
               </div>
-            <% end %>
-          <% end %>
+            <% end %> <%!-- end voice/text --%>
+          <% end %> <%!-- end forum else --%>
+          <% end %> <%!-- end rules_accepted else --%>
+          <% end %> <%!-- end channel_loading else --%>
         </div>
 
         <%!-- Member list backdrop (mobile/tablet) --%>
@@ -1304,6 +1440,12 @@
                         {server_initial(member.user.username || member.user.email)}
                       <% end %>
                     </div>
+                    <%= if member.user.avatar_decoration do %>
+                      <img
+                        src={member.user.avatar_decoration.image_url}
+                        class="absolute -inset-0.5 w-9 h-9 pointer-events-none"
+                      />
+                    <% end %>
                     <div class={"absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-flint-channel " <>
                       if(Map.get(@user_statuses, member.user_id) == "idle", do: "bg-yellow-500", else: "bg-flint-green")}>
                     </div>
@@ -1315,9 +1457,15 @@
                       class="text-sm truncate block hover:underline cursor-pointer"
                       style={"color: #{role.color}"}
                     >
-                      {member.user.username || member.user.email}
+                      {display_name(member)}
                     </button>
-                    <span :if={role.name != "member"} class="text-[10px] text-flint-muted">
+                    <span :if={member.nickname} class="text-[10px] text-flint-muted">
+                      {member.user.username || member.user.email}
+                    </span>
+                    <span :if={member.user.status_text || member.user.status_emoji} class="text-[10px] text-flint-muted truncate block">
+                      {member.user.status_emoji} {member.user.status_text}
+                    </span>
+                    <span :if={!member.nickname && role.name != "member"} class="text-[10px] text-flint-muted">
                       {role.name}
                     </span>
                   </div>
@@ -1348,7 +1496,7 @@
                           value: %{
                             title: "Ban Member",
                             message:
-                              "Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin.",
+                              "Ban #{display_name(member)}? They will be removed and unable to rejoin.",
                             event: "ban_member",
                             params: %{membership_id: member.id},
                             danger: "true"
@@ -1367,7 +1515,7 @@
                         JS.push("request_confirm",
                           value: %{
                             title: "Kick Member",
-                            message: "Kick #{member.user.username || member.user.email}?",
+                            message: "Kick #{display_name(member)}?",
                             event: "kick_member",
                             params: %{membership_id: member.id}
                           }
@@ -1413,6 +1561,12 @@
                         {server_initial(member.user.username || member.user.email)}
                       <% end %>
                     </div>
+                    <%= if member.user.avatar_decoration do %>
+                      <img
+                        src={member.user.avatar_decoration.image_url}
+                        class="absolute -inset-0.5 w-9 h-9 pointer-events-none"
+                      />
+                    <% end %>
                     <div class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-flint-muted border-2 border-flint-channel">
                     </div>
                   </button>
@@ -1423,9 +1577,12 @@
                       class="text-sm truncate block hover:underline cursor-pointer"
                       style={"color: #{role.color}"}
                     >
-                      {member.user.username || member.user.email}
+                      {display_name(member)}
                     </button>
-                    <span :if={role.name != "member"} class="text-[10px] text-flint-muted">
+                    <span :if={member.nickname} class="text-[10px] text-flint-muted">
+                      {member.user.username || member.user.email}
+                    </span>
+                    <span :if={!member.nickname && role.name != "member"} class="text-[10px] text-flint-muted">
                       {role.name}
                     </span>
                   </div>
@@ -1456,7 +1613,7 @@
                           value: %{
                             title: "Ban Member",
                             message:
-                              "Ban #{member.user.username || member.user.email}? They will be removed and unable to rejoin.",
+                              "Ban #{display_name(member)}? They will be removed and unable to rejoin.",
                             event: "ban_member",
                             params: %{membership_id: member.id},
                             danger: "true"
@@ -1475,7 +1632,7 @@
                         JS.push("request_confirm",
                           value: %{
                             title: "Kick Member",
-                            message: "Kick #{member.user.username || member.user.email}?",
+                            message: "Kick #{display_name(member)}?",
                             event: "kick_member",
                             params: %{membership_id: member.id}
                           }
@@ -2493,6 +2650,306 @@
     </div>
   </div>
 <% end %>
+
+<%!-- GIF Picker Modal --%>
+<%= if @gif_picker_open do %>
+  <div
+    id="gif-picker-backdrop"
+    class="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50"
+    phx-click="close_gif_picker"
+  >
+    <div
+      class="bg-flint-channel rounded-t-2xl md:rounded-lg shadow-xl border border-flint-input w-full md:w-[480px] max-h-[70vh] flex flex-col"
+      phx-click-away="close_gif_picker"
+    >
+      <div class="p-3 border-b border-flint-input flex items-center gap-2">
+        <span class="text-lg font-bold text-flint-ember">GIF</span>
+        <form phx-change="search_gifs" class="flex-1">
+          <input
+            type="text"
+            name="query"
+            value={@gif_query}
+            placeholder="Search Tenor"
+            class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember"
+            phx-debounce="300"
+            autofocus
+          />
+        </form>
+        <button phx-click="close_gif_picker" class="text-flint-muted hover:text-flint-text">
+          <.icon name="hero-x-mark" class="size-5" />
+        </button>
+      </div>
+      <div class="overflow-y-auto p-2 grid grid-cols-2 gap-2 min-h-[200px]">
+        <%= if @gif_results == [] do %>
+          <div class="col-span-2 flex items-center justify-center py-8 text-flint-muted text-sm">
+            No GIFs found
+          </div>
+        <% else %>
+          <%= for gif <- @gif_results do %>
+            <button
+              phx-click="send_gif"
+              phx-value-url={gif.url}
+              class="rounded-lg overflow-hidden hover:ring-2 hover:ring-flint-ember transition-all cursor-pointer"
+            >
+              <img
+                src={gif.preview_url || gif.url}
+                alt={gif.title}
+                loading="lazy"
+                class="w-full h-auto object-cover"
+              />
+            </button>
+          <% end %>
+        <% end %>
+      </div>
+      <div class="p-2 border-t border-flint-input text-center">
+        <span class="text-[10px] text-flint-muted">Powered by Tenor</span>
+      </div>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Custom Status Modal --%>
+<%= if @status_modal_open do %>
+  <div
+    id="status-modal-backdrop"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+    phx-click="close_status_modal"
+  >
+    <div
+      class="bg-flint-channel rounded-lg shadow-xl border border-flint-input w-full md:w-96 p-4"
+      phx-click-away="close_status_modal"
+    >
+      <h2 class="font-display text-lg font-bold text-flint-text mb-4">Set Custom Status</h2>
+      <form phx-submit="save_status">
+        <div class="space-y-3">
+          <div class="flex gap-2">
+            <div class="w-16">
+              <label class="text-xs text-flint-muted block mb-1">Emoji</label>
+              <select
+                name="status[emoji]"
+                class="w-full bg-flint-input text-flint-text rounded px-2 py-1.5 border-0 text-lg text-center"
+              >
+                <option value="">-</option>
+                <%= for e <- ~w(😀 😎 🤔 😴 🎮 💻 🎵 📖 ☕ 🍕 🏃 🔴 ⛔ 🌙) do %>
+                  <option value={e} selected={@current_scope.user.status_emoji == e}>{e}</option>
+                <% end %>
+              </select>
+            </div>
+            <div class="flex-1">
+              <label class="text-xs text-flint-muted block mb-1">Status</label>
+              <input
+                type="text"
+                name="status[text]"
+                value={@current_scope.user.status_text}
+                placeholder="What's up?"
+                maxlength="128"
+                class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember"
+              />
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-flint-muted block mb-1">Clear after</label>
+            <select
+              name="status[duration]"
+              class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0"
+            >
+              <option value="">Don't clear</option>
+              <option value="1h">1 hour</option>
+              <option value="4h">4 hours</option>
+              <option value="today">Today</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-between mt-4">
+          <button
+            type="button"
+            phx-click="clear_status"
+            class="text-sm text-flint-muted hover:text-flint-text"
+          >
+            Clear Status
+          </button>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              phx-click="close_status_modal"
+              class="px-3 py-1.5 text-sm text-flint-muted hover:text-flint-text"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-1.5 bg-flint-ember text-white rounded text-sm font-medium hover:bg-flint-ember/90"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Nickname Modal --%>
+<%= if @nickname_modal_open do %>
+  <% target_member = Enum.find(@members, &(&1.id == @nickname_member_id)) %>
+  <div
+    id="nickname-modal-backdrop"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+    phx-click="close_nickname_modal"
+  >
+    <div
+      class="bg-flint-channel rounded-lg shadow-xl border border-flint-input w-full md:w-80 p-4"
+      phx-click-away="close_nickname_modal"
+    >
+      <h2 class="font-display text-lg font-bold text-flint-text mb-3">
+        Change Nickname
+      </h2>
+      <p :if={target_member} class="text-sm text-flint-muted mb-3">
+        For {target_member.user.username || target_member.user.email}
+      </p>
+      <form phx-submit="save_nickname">
+        <input
+          type="text"
+          name="nickname"
+          value={target_member && target_member.nickname}
+          placeholder="Server nickname (leave empty to reset)"
+          maxlength="32"
+          class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember mb-3"
+          autofocus
+        />
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            phx-click="close_nickname_modal"
+            class="px-3 py-1.5 text-sm text-flint-muted hover:text-flint-text"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="px-4 py-1.5 bg-flint-ember text-white rounded text-sm font-medium hover:bg-flint-ember/90"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+<% end %>
+
+<%!-- Forum Post Creation Modal --%>
+<div
+  id="forum-create-modal"
+  class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50"
+  phx-click={hide("#forum-create-modal")}
+>
+  <div
+    class="bg-flint-channel rounded-lg shadow-xl border border-flint-input w-full md:w-96 p-4"
+    phx-click-away={hide("#forum-create-modal")}
+  >
+    <h2 class="font-display text-lg font-bold text-flint-text mb-4">New Forum Post</h2>
+    <form phx-submit="create_forum_post">
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-flint-muted block mb-1">Title</label>
+          <input
+            type="text"
+            name="post[title]"
+            placeholder="Post title..."
+            maxlength="200"
+            required
+            class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember"
+          />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-4">
+        <button
+          type="button"
+          phx-click={hide("#forum-create-modal")}
+          class="px-3 py-1.5 text-sm text-flint-muted hover:text-flint-text"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-4 py-1.5 bg-flint-ember text-white rounded text-sm font-medium hover:bg-flint-ember/90"
+        >
+          Create Post
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%!-- Poll Creation Modal --%>
+<div
+  id="poll-create-modal"
+  class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50"
+  phx-click={hide("#poll-create-modal")}
+>
+  <div
+    class="bg-flint-channel rounded-lg shadow-xl border border-flint-input w-full md:w-96 p-4"
+    phx-click-away={hide("#poll-create-modal")}
+  >
+    <h2 class="font-display text-lg font-bold text-flint-text mb-4">Create a Poll</h2>
+    <form phx-submit="create_poll">
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-flint-muted block mb-1">Question</label>
+          <input
+            type="text"
+            name="poll[question]"
+            placeholder="Ask something..."
+            maxlength="500"
+            required
+            class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember"
+          />
+        </div>
+        <div>
+          <label class="text-xs text-flint-muted block mb-1">Options</label>
+          <div class="space-y-2">
+            <input type="text" name="poll[options][0]" placeholder="Option 1" required class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember" />
+            <input type="text" name="poll[options][1]" placeholder="Option 2" required class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember" />
+            <input type="text" name="poll[options][2]" placeholder="Option 3 (optional)" class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember" />
+            <input type="text" name="poll[options][3]" placeholder="Option 4 (optional)" class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0 focus:ring-1 focus:ring-flint-ember" />
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <div class="flex-1">
+            <label class="text-xs text-flint-muted block mb-1">Duration</label>
+            <select name="poll[duration]" class="w-full bg-flint-input text-flint-text rounded px-3 py-1.5 text-sm border-0">
+              <option value="">No expiry</option>
+              <option value="1h">1 hour</option>
+              <option value="24h">24 hours</option>
+              <option value="7d">7 days</option>
+            </select>
+          </div>
+          <div class="flex items-end pb-0.5">
+            <label class="flex items-center gap-2 text-sm text-flint-text cursor-pointer">
+              <input type="checkbox" name="poll[multiple_choice]" value="true" class="rounded bg-flint-input border-flint-muted text-flint-ember focus:ring-flint-ember" />
+              Multi-select
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-4">
+        <button
+          type="button"
+          phx-click={hide("#poll-create-modal")}
+          class="px-3 py-1.5 text-sm text-flint-muted hover:text-flint-text"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-4 py-1.5 bg-flint-ember text-white rounded text-sm font-medium hover:bg-flint-ember/90"
+        >
+          Create Poll
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <%!-- Search Modal --%>
 <%= if @search_open && @server do %>

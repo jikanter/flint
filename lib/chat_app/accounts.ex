@@ -131,6 +131,23 @@ defmodule ChatApp.Accounts do
     Repo.get_by(User, stripe_customer_id: stripe_customer_id)
   end
 
+  ## Status
+
+  def update_user_status(user, attrs) do
+    user
+    |> User.status_changeset(attrs)
+    |> Repo.update()
+  end
+
+  def clear_expired_statuses do
+    now = DateTime.utc_now()
+
+    from(u in User,
+      where: not is_nil(u.status_expires_at) and u.status_expires_at <= ^now
+    )
+    |> Repo.update_all(set: [status_text: nil, status_emoji: nil, status_expires_at: nil])
+  end
+
   ## Settings
 
   @doc """

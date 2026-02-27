@@ -108,6 +108,19 @@ defmodule ChatAppWeb.ChatLive do
       |> assign(:quick_switcher_selected_index, 0)
       |> assign(:shortcuts_help_open, false)
       |> assign(:context_menu, nil)
+      # Phase 33 Wave 1: GIF, Status, Nicknames
+      |> assign(:gif_picker_open, false)
+      |> assign(:gif_results, [])
+      |> assign(:gif_query, "")
+      |> assign(:status_modal_open, false)
+      |> assign(:nickname_modal_open, false)
+      |> assign(:nickname_member_id, nil)
+      |> assign(:poll_form_open, false)
+      # Phase 33 Wave 4: Forums + Events
+      |> assign(:forum_posts, [])
+      |> assign(:forum_post, nil)
+      |> assign(:forum_messages, [])
+      |> assign(:events, [])
       |> stream(:messages, [])
       |> allow_upload(:attachment,
         accept: ~w(.jpg .jpeg .png .gif .webp .pdf .txt .zip .tar .gz),
@@ -1801,6 +1814,306 @@ defmodule ChatAppWeb.ChatLive do
 
       {:error, _} ->
         {:noreply, socket}
+    end
+  end
+
+  ## Forum Channels
+
+  def handle_event("create_forum_post", %{"post" => params}, socket) do
+    channel = socket.assigns.channel
+    user = socket.assigns.current_scope.user
+
+    case Chat.create_forum_post(params, channel, user) do
+      {:ok, _post} ->
+        posts = Chat.list_forum_posts(channel.id)
+        {:noreply, assign(socket, :forum_posts, posts)}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not create post.")}
+    end
+  end
+
+  def handle_event("open_forum_post", %{"post-id" => post_id}, socket) do
+    post = Chat.get_forum_post!(post_id)
+    messages = Chat.list_forum_post_messages(post.id)
+    {:noreply, assign(socket, forum_post: post, forum_messages: messages)}
+  end
+
+  def handle_event("close_forum_post", _, socket) do
+    {:noreply, assign(socket, forum_post: nil, forum_messages: [])}
+  end
+
+  def handle_event("send_forum_reply", %{"message" => %{"content" => content}}, socket) do
+    post = socket.assigns.forum_post
+    user = socket.assigns.current_scope.user
+
+    if post do
+      case Chat.create_forum_message(%{content: content}, post, user) do
+        {:ok, message} ->
+          {:noreply, assign(socket, :forum_messages, socket.assigns.forum_messages ++ [message])}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not send reply.")}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  ## Events
+
+  def handle_event("create_event", %{"event" => params}, socket) do
+    server = socket.assigns.server
+    user = socket.assigns.current_scope.user
+
+    case Chat.create_event(params, server, user) do
+      {:ok, _event} ->
+        events = Chat.list_upcoming_events(server.id)
+        {:noreply, assign(socket, :events, events)}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not create event.")}
+    end
+  end
+
+  def handle_event("rsvp_event", %{"event-id" => event_id, "status" => status}, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Chat.rsvp_event(String.to_integer(event_id), user.id, status) do
+      {:ok, _} ->
+        events = Chat.list_upcoming_events(socket.assigns.server.id)
+        {:noreply, assign(socket, :events, events)}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("delete_event", %{"event-id" => event_id}, socket) do
+    event = Chat.get_event!(event_id)
+    Chat.delete_event(event)
+    events = Chat.list_upcoming_events(socket.assigns.server.id)
+    {:noreply, assign(socket, :events, events)}
+  end
+
+  ## Community Onboarding
+
+  def handle_event("accept_rules", _, socket) do
+    membership = socket.assigns.membership
+
+    case ChatApp.Chat.Onboarding.accept_rules(membership) do
+      {:ok, updated} ->
+        {:noreply, assign(socket, :membership, updated)}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not accept rules.")}
+    end
+  end
+
+  def handle_event("complete_onboarding", _, socket) do
+    membership = socket.assigns.membership
+
+    case ChatApp.Chat.Onboarding.complete_onboarding(membership) do
+      {:ok, updated} ->
+        {:noreply, assign(socket, :membership, updated)}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not complete onboarding.")}
+    end
+  end
+
+  ## Polls
+
+  def handle_event("create_poll", %{"poll" => params}, socket) do
+    channel = socket.assigns.channel
+    user = socket.assigns.current_scope.user
+
+    options =
+      params
+      |> Map.get("options", %{})
+      |> Enum.sort_by(fn {k, _v} -> k end)
+      |> Enum.map(fn {_k, v} -> v end)
+      |> Enum.reject(&(&1 == ""))
+
+    if length(options) < 2 do
+      {:noreply, put_flash(socket, :error, "Poll needs at least 2 options.")}
+    else
+      # Create a message first, then attach the poll
+      case Chat.create_message(%{content: "📊 " <> params["question"]}, channel, user) do
+        {:ok, message} ->
+          expires_at =
+            case params["duration"] do
+              "1h" -> DateTime.add(DateTime.utc_now(), 3600, :second)
+              "24h" -> DateTime.add(DateTime.utc_now(), 86400, :second)
+              "7d" -> DateTime.add(DateTime.utc_now(), 604_800, :second)
+              _ -> nil
+            end
+
+          Chat.create_poll(message, %{
+            question: params["question"],
+            multiple_choice: params["multiple_choice"] == "true",
+            expires_at: expires_at
+          }, options)
+
+          {:noreply, assign(socket, :poll_form_open, false)}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not create poll.")}
+      end
+    end
+  end
+
+  def handle_event("vote_poll", %{"poll-id" => poll_id, "option-id" => option_id}, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Chat.vote_on_poll(
+           String.to_integer(poll_id),
+           String.to_integer(option_id),
+           user.id
+         ) do
+      :ok ->
+        {:noreply, socket}
+
+      {:error, :poll_expired} ->
+        {:noreply, put_flash(socket, :error, "This poll has ended.")}
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  ## GIF Picker
+
+  def handle_event("open_gif_picker", _, socket) do
+    case ChatApp.GifSearch.trending() do
+      {:ok, gifs} ->
+        {:noreply, assign(socket, gif_picker_open: true, gif_results: gifs, gif_query: "")}
+
+      _ ->
+        {:noreply, assign(socket, gif_picker_open: true, gif_results: [], gif_query: "")}
+    end
+  end
+
+  def handle_event("close_gif_picker", _, socket) do
+    {:noreply, assign(socket, gif_picker_open: false, gif_results: [], gif_query: "")}
+  end
+
+  def handle_event("search_gifs", %{"query" => query}, socket) do
+    results =
+      if String.trim(query) == "" do
+        case ChatApp.GifSearch.trending() do
+          {:ok, gifs} -> gifs
+          _ -> []
+        end
+      else
+        case ChatApp.GifSearch.search(query) do
+          {:ok, gifs} -> gifs
+          _ -> []
+        end
+      end
+
+    {:noreply, assign(socket, gif_results: results, gif_query: query)}
+  end
+
+  def handle_event("send_gif", %{"url" => gif_url}, socket) do
+    channel = socket.assigns.channel
+    user = socket.assigns.current_scope.user
+
+    if channel do
+      Chat.create_message(%{content: gif_url}, channel, user)
+    end
+
+    {:noreply, assign(socket, gif_picker_open: false, gif_results: [], gif_query: "")}
+  end
+
+  ## Custom Status
+
+  def handle_event("open_status_modal", _, socket) do
+    {:noreply, assign(socket, :status_modal_open, true)}
+  end
+
+  def handle_event("close_status_modal", _, socket) do
+    {:noreply, assign(socket, :status_modal_open, false)}
+  end
+
+  def handle_event("save_status", %{"status" => params}, socket) do
+    user = socket.assigns.current_scope.user
+
+    expires_at =
+      case params["duration"] do
+        "1h" -> DateTime.add(DateTime.utc_now(), 3600, :second)
+        "4h" -> DateTime.add(DateTime.utc_now(), 14400, :second)
+        "today" -> DateTime.add(DateTime.utc_now(), 86400, :second)
+        _ -> nil
+      end
+
+    attrs = %{
+      status_text: params["text"],
+      status_emoji: params["emoji"],
+      status_expires_at: expires_at
+    }
+
+    case Accounts.update_user_status(user, attrs) do
+      {:ok, updated_user} ->
+        {:noreply,
+         socket
+         |> assign(:current_scope, %{socket.assigns.current_scope | user: updated_user})
+         |> assign(:status_modal_open, false)
+         |> put_flash(:info, "Status updated.")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not update status.")}
+    end
+  end
+
+  def handle_event("clear_status", _, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Accounts.update_user_status(user, %{status_text: nil, status_emoji: nil, status_expires_at: nil}) do
+      {:ok, updated_user} ->
+        {:noreply,
+         socket
+         |> assign(:current_scope, %{socket.assigns.current_scope | user: updated_user})
+         |> assign(:status_modal_open, false)}
+
+      {:error, _} ->
+        {:noreply, socket}
+    end
+  end
+
+  ## Nicknames
+
+  def handle_event("open_nickname_modal", %{"member-id" => member_id}, socket) do
+    {:noreply, assign(socket, nickname_modal_open: true, nickname_member_id: String.to_integer(member_id))}
+  end
+
+  def handle_event("close_nickname_modal", _, socket) do
+    {:noreply, assign(socket, nickname_modal_open: false, nickname_member_id: nil)}
+  end
+
+  def handle_event("save_nickname", %{"nickname" => nickname}, socket) do
+    member_id = socket.assigns.nickname_member_id
+    membership = Enum.find(socket.assigns.members, &(&1.id == member_id))
+
+    if membership do
+      nick = if String.trim(nickname) == "", do: nil, else: String.trim(nickname)
+
+      case Chat.update_membership_nickname(membership, nick) do
+        {:ok, _updated} ->
+          members = Chat.list_members(socket.assigns.server.id)
+
+          {:noreply,
+           socket
+           |> assign(:members, members)
+           |> assign(:nickname_modal_open, false)
+           |> assign(:nickname_member_id, nil)
+           |> put_flash(:info, "Nickname updated.")}
+
+        {:error, _} ->
+          {:noreply, put_flash(socket, :error, "Could not update nickname.")}
+      end
+    else
+      {:noreply, socket}
     end
   end
 

@@ -27,6 +27,17 @@ defmodule ChatApp.Accounts.User do
     field :subscription_expires_at, :utc_datetime
     field :email_digest, :string, default: "weekly"
 
+    # Status
+    field :status_text, :string
+    field :status_emoji, :string
+    field :status_expires_at, :utc_datetime
+
+    # Badges
+    field :badges, {:array, :string}, default: []
+
+    # Avatar decoration
+    belongs_to :avatar_decoration, ChatApp.Shop.AvatarDecoration
+
     # Onboarding
     field :onboarding_completed, :boolean, default: false
 
@@ -189,6 +200,16 @@ defmodule ChatApp.Accounts.User do
   def confirm_changeset(user) do
     now = DateTime.utc_now(:second)
     change(user, confirmed_at: now)
+  end
+
+  @doc """
+  Changeset for updating custom status (text, emoji, expiry).
+  """
+  def status_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:status_text, :status_emoji, :status_expires_at])
+    |> validate_length(:status_text, max: 128)
+    |> validate_length(:status_emoji, max: 32)
   end
 
   @doc """

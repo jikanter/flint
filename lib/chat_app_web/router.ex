@@ -99,7 +99,11 @@ defmodule ChatAppWeb.Router do
       live "/pricing", PricingLive
       live "/onboarding", OnboardingLive
       live "/discover", DiscoverLive
+      live "/shop", ShopLive
     end
+
+    # OAuth callbacks (requires authentication)
+    get "/oauth/:provider/callback", OAuthController, :callback
   end
 
   scope "/", ChatAppWeb do

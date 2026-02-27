@@ -7,6 +7,15 @@ defmodule ChatAppWeb.ChatLive.Helpers do
   alias ChatApp.Chat.Permissions
   alias ChatApp.Moderation
 
+  @doc "Returns the display name for a member (nickname if set, else username)."
+  def display_name(member) do
+    cond do
+      is_binary(member.nickname) and member.nickname != "" -> member.nickname
+      is_binary(member.user.username) -> member.user.username
+      true -> member.user.email
+    end
+  end
+
   @doc "Generates typing indicator text from a map of typing users."
   def typing_indicator_text(typing_users) do
     names = typing_users |> Map.values() |> Enum.map(& &1.username)

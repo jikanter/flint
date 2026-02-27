@@ -14,8 +14,11 @@ defmodule ChatApp.Chat.Message do
     belongs_to :pinned_by, ChatApp.Accounts.User
     belongs_to :channel, ChatApp.Chat.Channel
     belongs_to :conversation, ChatApp.Chat.Conversation
+    belongs_to :forum_post, ChatApp.Chat.ForumPost
+    belongs_to :sticker, ChatApp.Chat.Sticker
     belongs_to :reply_to, ChatApp.Chat.Message
     has_many :replies, ChatApp.Chat.Message, foreign_key: :reply_to_id
+    has_one :poll, ChatApp.Chat.Poll
     has_many :reactions, ChatApp.Chat.Reaction
     has_many :link_previews, ChatApp.Chat.LinkPreview
 

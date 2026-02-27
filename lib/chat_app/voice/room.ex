@@ -32,7 +32,9 @@ defmodule ChatApp.Voice.Room do
     # Active speaker user_id (most recently speaking)
     active_speaker: nil,
     # Mungers for simulcast layer switching: %{{from_uid, to_uid, kind} => {Munger.t(), current_layer}}
-    mungers: %{}
+    mungers: %{},
+    # Stage mode state (managed by Voice.Stage)
+    stage: ChatApp.Voice.Stage.initial_state()
   ]
 
   ## Public API

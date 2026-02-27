@@ -115,6 +115,22 @@ defmodule ChatApp.Billing do
     })
   end
 
+  ## Shop Payments
+
+  @doc """
+  Creates a payment intent for a shop item purchase (no connected account — platform-only).
+  """
+  def create_shop_payment_intent(%User{} = user, amount_cents) do
+    with {:ok, customer_id} <- get_or_create_customer(user) do
+      Stripe.PaymentIntent.create(%{
+        amount: amount_cents,
+        currency: "usd",
+        customer: customer_id,
+        metadata: %{user_id: user.id, type: "shop"}
+      })
+    end
+  end
+
   ## Platform Subscriptions (Flint Pro)
 
   @doc """
