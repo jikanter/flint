@@ -450,7 +450,6 @@ defmodule ChatAppWeb.ChatLive do
 
   ## Slash Commands
 
-  @impl true
   def handle_event("select_slash_command", %{"name" => name}, socket) do
     # When user selects a slash command from autocomplete, execute it
     command = Enum.find(socket.assigns.server_slash_commands, &(&1.name == name))
@@ -462,37 +461,6 @@ defmodule ChatAppWeb.ChatLive do
     end
   end
 
-  defp execute_slash_command(command, socket) do
-    user = socket.assigns.current_scope.user
-    channel = socket.assigns.channel
-
-    # POST to handler_url with context
-    payload =
-      Jason.encode!(%{
-        command: command.name,
-        user_id: user.id,
-        channel_id: channel.id,
-        server_id: channel.server_id
-      })
-
-    Task.start(fn ->
-      :httpc.request(
-        :post,
-        {String.to_charlist(command.handler_url), [{~c"content-type", ~c"application/json"}],
-         ~c"application/json", String.to_charlist(payload)},
-        [{:timeout, 10_000}],
-        []
-      )
-    end)
-
-    {:noreply,
-     socket
-     |> assign(:show_slash_commands, false)
-     |> assign(:slash_command_suggestions, [])
-     |> put_flash(:info, "Command /#{command.name} executed")}
-  end
-
-  @impl true
   def handle_event("component_interaction", params, socket) do
     user = socket.assigns.current_scope.user
     message_id = params["message-id"]
@@ -518,7 +486,6 @@ defmodule ChatAppWeb.ChatLive do
     {:noreply, socket}
   end
 
-  @impl true
   def handle_event("send_message", %{"message" => message_params}, socket) do
     user = socket.assigns.current_scope.user
     channel = socket.assigns.channel
@@ -2316,6 +2283,38 @@ defmodule ChatAppWeb.ChatLive do
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "Could not unblock user.")}
     end
+  end
+
+  ## Private helpers for handle_event
+
+  defp execute_slash_command(command, socket) do
+    user = socket.assigns.current_scope.user
+    channel = socket.assigns.channel
+
+    # POST to handler_url with context
+    payload =
+      Jason.encode!(%{
+        command: command.name,
+        user_id: user.id,
+        channel_id: channel.id,
+        server_id: channel.server_id
+      })
+
+    Task.start(fn ->
+      :httpc.request(
+        :post,
+        {String.to_charlist(command.handler_url), [{~c"content-type", ~c"application/json"}],
+         ~c"application/json", String.to_charlist(payload)},
+        [{:timeout, 10_000}],
+        []
+      )
+    end)
+
+    {:noreply,
+     socket
+     |> assign(:show_slash_commands, false)
+     |> assign(:slash_command_suggestions, [])
+     |> put_flash(:info, "Command /#{command.name} executed")}
   end
 
   ## Deferred Channel Loading (skeleton screens)
