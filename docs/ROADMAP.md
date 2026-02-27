@@ -53,7 +53,7 @@ Phase 36 (Ux) --- Pre-Launch UX updates [after 30-36]
 |-------|------|--------|------|
 | 1-29 | Core Platform | **DONE** | [CHANGELOG.md](CHANGELOG.md) |
 | 30 | Safety & Moderation | **DONE** | [phase-30.md](phases/phase-30.md) |
-| 31 | Core UX Parity | **IN PROGRESS** | [phase-31.md](phases/phase-31.md) |
+| 31 | Core UX Parity | **DONE** | [phase-31.md](phases/phase-31.md) |
 | 32 | Revenue & Growth | TODO | [phase-32.md](phases/phase-32.md) |
 | 33 | Engagement Layer | TODO | [phase-33.md](phases/phase-33.md) |
 | 34 | Developer Platform | TODO | [phase-34.md](phases/phase-34.md) |

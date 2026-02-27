@@ -22,9 +22,10 @@ Current state: The new message appends to the bottom of the box, but the box doe
 message.
 - [ ] Message box snapping issue.
 
-## Native Notifications
+## Intelligent Notification
 
-Intelligent notifications according to best practices for desktop, mobile, and web. Includes:
+Intelligent notifications according to best practices for desktop, mobile, and web. Validate that the current behavior
+is intelligent, changing logic as necessary
 
 - Note: 32A.5: Web Push notifications should have handled the underlying infrastructure for much of this. (see [phase-32.md])
 - [ ] Notification on a per-channel basis (always, when i am '@mentioned', never)
