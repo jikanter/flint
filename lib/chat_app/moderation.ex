@@ -5,8 +5,8 @@ defmodule ChatApp.Moderation do
 
   import Ecto.Query
   alias ChatApp.Repo
-  alias ChatApp.Moderation.{AuditLog, Timeout, AutomodRule, Automod, Report}
-  alias ChatApp.Chat.Message
+  alias ChatApp.Moderation.{AuditLog, Timeout, AutomodRule, Automod, Report, Appeal, DmcaClaim}
+  alias ChatApp.Chat.{Message, Ban}
 
   ## Audit Logging
 
@@ -309,6 +309,175 @@ defmodule ChatApp.Moderation do
       error ->
         error
     end
+  end
+
+  ## Appeals
+
+  def create_appeal(attrs) do
+    %Appeal{}
+    |> Appeal.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  def list_appeals(server_id, opts \\ []) do
+    status = Keyword.get(opts, :status)
+
+    query =
+      from(a in Appeal,
+        join: b in Ban,
+        on: b.id == a.ban_id,
+        where: b.server_id == ^server_id,
+        order_by: [desc: a.inserted_at],
+        preload: [:user, :reviewer, ban: [:user, :server]]
+      )
+
+    query =
+      if status do
+        from(a in query, where: a.status == ^status)
+      else
+        query
+      end
+
+    Repo.all(query)
+  end
+
+  def resolve_appeal(appeal_id, reviewer_id, resolution, note \\ nil)
+      when resolution in ["upheld", "overturned", "reduced"] do
+    appeal = Repo.get!(Appeal, appeal_id) |> Repo.preload(ban: :server)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(
+      :appeal,
+      Appeal.changeset(appeal, %{
+        status: resolution,
+        reviewer_id: reviewer_id,
+        resolution_note: note
+      })
+    )
+    |> Ecto.Multi.run(:action, fn _repo, %{appeal: resolved} ->
+      case resolution do
+        "overturned" ->
+          ChatApp.Chat.unban_member(resolved.ban.server_id, resolved.ban.user_id)
+
+        "reduced" ->
+          # Unban + apply 24h timeout
+          ChatApp.Chat.unban_member(resolved.ban.server_id, resolved.ban.user_id)
+
+          timeout_user(
+            resolved.ban.server_id,
+            resolved.ban.user_id,
+            reviewer_id,
+            "24h",
+            "Reduced from ban"
+          )
+
+        "upheld" ->
+          {:ok, nil}
+      end
+    end)
+    |> Repo.transaction()
+    |> case do
+      {:ok, %{appeal: appeal}} -> {:ok, appeal}
+      {:error, _, changeset, _} -> {:error, changeset}
+    end
+  end
+
+  def pending_appeal_count(server_id) do
+    from(a in Appeal,
+      join: b in Ban,
+      on: b.id == a.ban_id,
+      where: b.server_id == ^server_id and a.status == "pending"
+    )
+    |> Repo.aggregate(:count)
+  end
+
+  ## DMCA Claims
+
+  def create_dmca_claim(attrs) do
+    %DmcaClaim{}
+    |> DmcaClaim.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  def list_dmca_claims(opts \\ []) do
+    status = Keyword.get(opts, :status)
+
+    query =
+      from(d in DmcaClaim,
+        order_by: [desc: d.inserted_at],
+        preload: [:reviewed_by]
+      )
+
+    query =
+      if status do
+        from(d in query, where: d.status == ^status)
+      else
+        query
+      end
+
+    Repo.all(query)
+  end
+
+  def resolve_dmca_claim(claim_id, reviewer_id, attrs) do
+    claim = Repo.get!(DmcaClaim, claim_id)
+
+    claim
+    |> DmcaClaim.changeset(Map.merge(attrs, %{reviewed_by_id: reviewer_id}))
+    |> Repo.update()
+  end
+
+  ## Transparency Reports
+
+  @doc """
+  Aggregates safety metrics per quarter for transparency reporting.
+  Returns a list of `%{period, reports, bans, appeals, dmca}` maps.
+  """
+  def transparency_stats(quarters \\ 4) do
+    periods = quarterly_periods(quarters)
+
+    Enum.map(periods, fn {start_date, end_date, label} ->
+      start_dt = DateTime.new!(start_date, ~T[00:00:00], "Etc/UTC")
+      end_dt = DateTime.new!(end_date, ~T[23:59:59], "Etc/UTC")
+
+      reports =
+        from(r in Report, where: r.inserted_at >= ^start_dt and r.inserted_at <= ^end_dt)
+        |> Repo.aggregate(:count)
+
+      bans =
+        from(b in Ban, where: b.inserted_at >= ^start_dt and b.inserted_at <= ^end_dt)
+        |> Repo.aggregate(:count)
+
+      appeals =
+        from(a in Appeal, where: a.inserted_at >= ^start_dt and a.inserted_at <= ^end_dt)
+        |> Repo.aggregate(:count)
+
+      dmca =
+        from(d in DmcaClaim, where: d.inserted_at >= ^start_dt and d.inserted_at <= ^end_dt)
+        |> Repo.aggregate(:count)
+
+      %{period: label, reports: reports, bans: bans, appeals: appeals, dmca: dmca}
+    end)
+  end
+
+  defp quarterly_periods(count) do
+    today = Date.utc_today()
+    current_quarter = div(today.month - 1, 3)
+    current_year = today.year
+
+    Enum.map(0..(count - 1), fn offset ->
+      q = current_quarter - offset
+      year = current_year + div(q, 4)
+      q = rem(rem(q, 4) + 4, 4)
+
+      start_month = q * 3 + 1
+      end_month = start_month + 2
+      start_date = Date.new!(year, start_month, 1)
+      end_date = Date.end_of_month(Date.new!(year, end_month, 1))
+      label = "Q#{q + 1} #{year}"
+
+      {start_date, end_date, label}
+    end)
+    |> Enum.reverse()
   end
 
   ## Audit Log Helpers

@@ -16,6 +16,14 @@ defmodule ChatApp.Chat.Server do
     field :member_count, :integer, default: 0
     field :banner_url, :string
 
+    # Verification, vanity & moderation
+    field :verification_level, :integer, default: 0
+    field :vanity_slug, :string
+    field :moderation_sensitivity, :float, default: 0.7
+
+    # Boosting
+    field :boost_count, :integer, default: 0
+
     # Community onboarding
     field :welcome_config, :map, default: %{}
     field :rules_text, :string
@@ -25,6 +33,7 @@ defmodule ChatApp.Chat.Server do
     has_many :memberships, ChatApp.Chat.Membership
     has_many :channels, ChatApp.Chat.Channel
     has_many :members, through: [:memberships, :user]
+    has_many :boosts, ChatApp.Chat.ServerBoost
 
     timestamps(type: :utc_datetime)
   end
@@ -44,12 +53,25 @@ defmodule ChatApp.Chat.Server do
       :banner_url,
       :welcome_config,
       :rules_text,
-      :onboarding_config
+      :onboarding_config,
+      :verification_level,
+      :vanity_slug,
+      :moderation_sensitivity
     ])
     |> validate_required([:name])
     |> validate_length(:name, min: 1, max: 100)
     |> validate_length(:description, max: 500)
     |> validate_inclusion(:category, @categories)
+    |> validate_inclusion(:verification_level, 0..4)
+    |> validate_format(:vanity_slug, ~r/^[a-z0-9-]+$/,
+      message: "only lowercase letters, numbers, and hyphens"
+    )
+    |> validate_length(:vanity_slug, min: 3, max: 32)
+    |> unique_constraint(:vanity_slug)
+    |> validate_number(:moderation_sensitivity,
+      greater_than_or_equal_to: 0.0,
+      less_than_or_equal_to: 1.0
+    )
   end
 
   def categories, do: @categories

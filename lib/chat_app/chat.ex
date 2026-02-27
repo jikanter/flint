@@ -8,6 +8,7 @@ defmodule ChatApp.Chat do
 
   alias ChatApp.Chat.{
     Server,
+    ServerBoost,
     Membership,
     Channel,
     ChannelCategory,
@@ -17,6 +18,7 @@ defmodule ChatApp.Chat do
     Role,
     Permissions,
     Ban,
+    IpBan,
     Reaction,
     ChannelRead,
     LinkPreview,
@@ -153,6 +155,103 @@ defmodule ChatApp.Chat do
 
   def get_server_by_invite_code(code) do
     Repo.get_by(Server, invite_code: code)
+  end
+
+  def get_server_by_vanity_slug(slug) do
+    Repo.get_by(Server, vanity_slug: slug)
+  end
+
+  def set_vanity_slug(%Server{} = server, slug, owner) do
+    if ChatApp.FeatureGate.pro?(owner) do
+      server
+      |> Server.changeset(%{vanity_slug: slug})
+      |> Repo.update()
+    else
+      {:error, :upgrade_required}
+    end
+  end
+
+  @verification_labels %{
+    0 => "None",
+    1 => "Verified Email",
+    2 => "Account Age (5 min)",
+    3 => "Member (10 min)",
+    4 => "Phone Verified"
+  }
+
+  def verification_level_label(level), do: Map.get(@verification_labels, level, "Unknown")
+
+  @doc """
+  Checks if a user meets the server's verification level to post messages.
+  Level 0: no restriction
+  Level 1: must have confirmed email
+  Level 2: account must be >5 minutes old
+  Level 3: must be server member for >10 minutes
+  Level 4: must have verified phone number
+  """
+  def can_post?(%Server{verification_level: 0}, _user), do: :ok
+
+  def can_post?(%Server{verification_level: level}, user) when level >= 1 do
+    cond do
+      level >= 4 && !Map.get(user, :phone_verified, false) ->
+        {:error, :verification_required, "Phone verification required to post in this server."}
+
+      level >= 3 ->
+        # Check member duration — needs membership inserted_at
+        check_member_duration(user)
+
+      level >= 2 ->
+        account_age = DateTime.diff(DateTime.utc_now(), user.inserted_at, :second)
+
+        if account_age >= 300 do
+          :ok
+        else
+          {:error, :verification_required,
+           "Your account must be at least 5 minutes old to post here."}
+        end
+
+      level >= 1 ->
+        if user.confirmed_at do
+          :ok
+        else
+          {:error, :verification_required, "You must verify your email to post in this server."}
+        end
+    end
+  end
+
+  defp check_member_duration(user) do
+    # This will be called with membership info available from the caller
+    # For now, default to checking account age as a fallback
+    account_age = DateTime.diff(DateTime.utc_now(), user.inserted_at, :second)
+
+    if account_age >= 600 do
+      :ok
+    else
+      {:error, :verification_required,
+       "You must be a member for at least 10 minutes to post here."}
+    end
+  end
+
+  @doc """
+  Checks verification with membership context for level 3 (member duration).
+  """
+  def can_post_with_membership?(%Server{verification_level: 0}, _user, _membership), do: :ok
+  def can_post_with_membership?(%Server{} = server, user, nil), do: can_post?(server, user)
+
+  def can_post_with_membership?(%Server{verification_level: level} = server, user, membership) do
+    if level == 3 do
+      member_duration = DateTime.diff(DateTime.utc_now(), membership.inserted_at, :second)
+
+      if member_duration >= 600 do
+        # Still check lower levels
+        can_post?(%{server | verification_level: 2}, user)
+      else
+        {:error, :verification_required,
+         "You must be a member for at least 10 minutes to post here."}
+      end
+    else
+      can_post?(server, user)
+    end
   end
 
   ## Roles
@@ -302,6 +401,34 @@ defmodule ChatApp.Chat do
     |> Repo.all()
   end
 
+  ## IP Bans
+
+  def create_ip_ban(attrs, server_id, banned_by_id) do
+    %IpBan{}
+    |> IpBan.changeset(attrs)
+    |> Ecto.Changeset.put_change(:server_id, server_id)
+    |> Ecto.Changeset.put_change(:banned_by_id, banned_by_id)
+    |> Repo.insert()
+  end
+
+  def delete_ip_ban(%IpBan{} = ip_ban), do: Repo.delete(ip_ban)
+
+  def list_ip_bans(server_id) do
+    from(ib in IpBan,
+      where: ib.server_id == ^server_id,
+      preload: [:banned_by],
+      order_by: [desc: ib.inserted_at]
+    )
+    |> Repo.all()
+  end
+
+  def ip_banned?(server_id, ip_address) do
+    from(ib in IpBan,
+      where: ib.server_id == ^server_id and ib.ip_address == ^ip_address
+    )
+    |> Repo.exists?()
+  end
+
   ## Channels
 
   def list_channels(server_id) do
@@ -436,6 +563,15 @@ defmodule ChatApp.Chat do
           content: message.content,
           author_id: user.id
         })
+
+        # Enqueue AI moderation if channel belongs to a server
+        if channel.server_id do
+          ChatApp.Workers.ModerationWorker.new(%{
+            message_id: message.id,
+            server_id: channel.server_id
+          })
+          |> Oban.insert()
+        end
 
         {:ok, message}
 
@@ -1474,4 +1610,72 @@ defmodule ChatApp.Chat do
   def delete_soundboard_sound(%SoundboardSound{} = sound), do: Repo.delete(sound)
 
   def get_soundboard_sound!(id), do: Repo.get!(SoundboardSound, id)
+
+  ## Server Boosting
+
+  @doc "Calculates boost level from count: 0=L0, 2=L1, 7=L2, 14=L3."
+  def boost_level(boost_count) do
+    cond do
+      boost_count >= 14 -> 3
+      boost_count >= 7 -> 2
+      boost_count >= 2 -> 1
+      true -> 0
+    end
+  end
+
+  def boost_server(%Server{} = server, user) do
+    if ChatApp.FeatureGate.pro?(user) do
+      Ecto.Multi.new()
+      |> Ecto.Multi.insert(:boost, fn _ ->
+        %ServerBoost{}
+        |> ServerBoost.changeset(%{})
+        |> Ecto.Changeset.put_change(:server_id, server.id)
+        |> Ecto.Changeset.put_change(:user_id, user.id)
+      end)
+      |> Ecto.Multi.update(:server, fn _ ->
+        Ecto.Changeset.change(server, %{boost_count: server.boost_count + 1})
+      end)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{server: updated_server}} -> {:ok, updated_server}
+        {:error, :boost, changeset, _} -> {:error, changeset}
+        {:error, _, changeset, _} -> {:error, changeset}
+      end
+    else
+      {:error, :upgrade_required}
+    end
+  end
+
+  def unboost_server(%Server{} = server, user_id) do
+    case Repo.get_by(ServerBoost, server_id: server.id, user_id: user_id) do
+      nil ->
+        {:error, :not_found}
+
+      boost ->
+        Ecto.Multi.new()
+        |> Ecto.Multi.delete(:boost, boost)
+        |> Ecto.Multi.update(:server, fn _ ->
+          Ecto.Changeset.change(server, %{boost_count: max(server.boost_count - 1, 0)})
+        end)
+        |> Repo.transaction()
+        |> case do
+          {:ok, %{server: updated_server}} -> {:ok, updated_server}
+          {:error, _, changeset, _} -> {:error, changeset}
+        end
+    end
+  end
+
+  def user_boosted?(server_id, user_id) do
+    from(b in ServerBoost, where: b.server_id == ^server_id and b.user_id == ^user_id)
+    |> Repo.exists?()
+  end
+
+  def list_boosters(server_id) do
+    from(b in ServerBoost,
+      where: b.server_id == ^server_id,
+      preload: [:user],
+      order_by: [asc: b.inserted_at]
+    )
+    |> Repo.all()
+  end
 end

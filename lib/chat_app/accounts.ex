@@ -240,10 +240,21 @@ defmodule ChatApp.Accounts do
   @doc """
   Generates a session token.
   """
-  def generate_user_session_token(user) do
-    {token, user_token} = UserToken.build_session_token(user)
+  def generate_user_session_token(user, opts \\ []) do
+    {token, user_token} = UserToken.build_session_token(user, opts)
     Repo.insert!(user_token)
     token
+  end
+
+  @doc "Gets the most recent login IP for a user."
+  def get_user_latest_ip(user_id) do
+    from(t in UserToken,
+      where: t.user_id == ^user_id and t.context == "session" and not is_nil(t.login_ip),
+      order_by: [desc: t.inserted_at],
+      limit: 1,
+      select: t.login_ip
+    )
+    |> Repo.one()
   end
 
   @doc """
@@ -438,9 +449,34 @@ defmodule ChatApp.Accounts do
     else
       {:ok, encrypted} = DobEncryption.encrypt(date_of_birth)
 
+      changes = %{encrypted_dob: encrypted, dob_provided: true}
+
+      # Teen safety: set restrictive DM policy for minors
+      changes =
+        if age < 18 do
+          Map.put(changes, :dm_policy, "nobody")
+        else
+          changes
+        end
+
       user
-      |> Ecto.Changeset.change(%{encrypted_dob: encrypted, dob_provided: true})
+      |> Ecto.Changeset.change(changes)
       |> Repo.update()
+    end
+  end
+
+  @doc "Returns true if user is 13-17 (teen) based on encrypted DOB."
+  def teen?(%User{encrypted_dob: nil}), do: false
+  def teen?(%User{dob_provided: false}), do: false
+
+  def teen?(%User{encrypted_dob: encrypted_dob}) do
+    case DobEncryption.decrypt(encrypted_dob) do
+      {:ok, dob} ->
+        age = DobEncryption.age_from_dob(dob)
+        age >= 13 and age < 18
+
+      _ ->
+        false
     end
   end
 

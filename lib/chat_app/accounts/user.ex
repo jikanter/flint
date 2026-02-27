@@ -49,6 +49,11 @@ defmodule ChatApp.Accounts.User do
     field :bot, :boolean, default: false
     belongs_to :bot_owner, ChatApp.Accounts.User
 
+    # Phone verification & fingerprinting
+    field :phone_hash, :string
+    field :phone_verified, :boolean, default: false
+    field :fingerprint_hash, :string
+
     # Rich presence
     field :custom_status, :string
 

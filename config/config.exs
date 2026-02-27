@@ -99,6 +99,12 @@ config :chat_app, Oban,
 # Upload adapter (:local in dev, :s3 in prod)
 config :chat_app, :upload_adapter, :local
 
+# Phone verification adapter (StubAdapter in dev, TwilioAdapter in prod)
+config :chat_app, :phone_verification_adapter, ChatApp.Accounts.PhoneVerification.StubAdapter
+
+# AI content moderation adapter (StubAdapter in dev, OpenAIAdapter in prod)
+config :chat_app, :content_moderator_adapter, ChatApp.ContentModerator.StubAdapter
+
 # Tenor GIF API key (optional - GIF picker disabled without it)
 config :chat_app, :tenor_api_key, nil
 
