@@ -161,6 +161,9 @@ defmodule ChatAppWeb.DmLive do
               {:new_message, message}
             )
 
+            # Push notifications to mobile devices
+            ChatApp.Notifications.notify_dm_message(message, conversation, user.id)
+
             # Refresh conversation list (updated_at changed)
             conversations = DirectMessages.list_conversations_for_user(user.id)
 

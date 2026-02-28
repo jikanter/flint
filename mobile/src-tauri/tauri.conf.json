@@ -10,7 +10,7 @@
   "app": {
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self' https:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' ws://localhost:* wss://localhost:* wss://*; media-src 'self' blob:; font-src 'self' https:; worker-src 'self' blob:"
+      "csp": "default-src 'self' https:; script-src 'self' 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' ws://localhost:* wss://localhost:* wss://* https://*.getflint.chat https://app.flint.cx; media-src 'self' blob:; font-src 'self' https:; worker-src 'self' blob:"
     }
   },
   "bundle": {
@@ -21,13 +21,24 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
-      "icons/icon.ico"
-    ]
+      "icons/icon.ico",
+      "icons/ios/AppIcon.appiconset/icon-1024x1024.png",
+      "icons/android/mipmap-xxxhdpi/ic_launcher.png"
+    ],
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
   },
   "plugins": {
     "deep-link": {
       "mobile": {
-        "schemes": ["flint"]
+        "schemes": ["flint"],
+        "domains": [
+          {
+            "host": "app.flint.cx",
+            "pathPrefix": ["/"]
+          }
+        ]
       }
     }
   }

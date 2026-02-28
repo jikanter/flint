@@ -1,20 +1,29 @@
 mod commands;
 mod notifications;
 
-use tauri::Manager;
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_haptics::init())
-        .plugin(tauri_plugin_biometric::init())
+        .plugin(tauri_plugin_os::init());
+
+    #[cfg(mobile)]
+    {
+        builder = builder.plugin(tauri_plugin_biometric::init());
+    }
+
+    builder
         .invoke_handler(tauri::generate_handler![
             commands::get_platform,
             commands::haptic_feedback,
             commands::send_notification,
             commands::authenticate_biometric,
+            commands::activate_audio_session,
+            commands::deactivate_audio_session,
+            commands::set_badge_count,
             notifications::get_push_token,
         ])
         .setup(|app| {

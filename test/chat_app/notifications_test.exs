@@ -140,6 +140,94 @@ defmodule ChatApp.NotificationsTest do
     end
   end
 
+  describe "list_device_tokens_for_users/1" do
+    test "returns tokens for multiple users" do
+      user1 = user_fixture()
+      user2 = user_fixture()
+      _dt1 = device_token_fixture(user1, %{platform: "apns"})
+      _dt2 = device_token_fixture(user2, %{platform: "fcm"})
+
+      tokens = Notifications.list_device_tokens_for_users([user1.id, user2.id])
+      assert length(tokens) == 2
+    end
+
+    test "returns empty list for empty user ids" do
+      assert [] = Notifications.list_device_tokens_for_users([])
+    end
+  end
+
+  describe "notify_channel_message/3" do
+    import ChatApp.ChatFixtures
+
+    test "returns :push_disabled when push is not enabled" do
+      sender = user_fixture()
+      {server, _owner} = server_fixture(sender)
+      channel = channel_fixture(server)
+      message = message_fixture(channel, sender) |> ChatApp.Repo.preload(:user)
+
+      # Push is disabled in test env
+      assert {:ok, :push_disabled} =
+               Notifications.notify_channel_message(message, channel, sender.id)
+    end
+
+    test "accepts valid arguments for channel message notification" do
+      sender = user_fixture()
+      recipient = user_fixture()
+      {server, _owner} = server_fixture(sender)
+
+      ChatApp.Chat.create_membership(server, recipient)
+      _dt = device_token_fixture(recipient, %{platform: "apns"})
+
+      channel = channel_fixture(server)
+      message = message_fixture(channel, sender) |> ChatApp.Repo.preload(:user)
+
+      # Should not raise — push is disabled, returns immediately
+      assert {:ok, :push_disabled} =
+               Notifications.notify_channel_message(message, channel, sender.id)
+    end
+  end
+
+  describe "notify_dm_message/3" do
+    test "returns :push_disabled when push is not enabled" do
+      sender = user_fixture()
+      recipient = user_fixture()
+
+      {:ok, conversation} = ChatApp.DirectMessages.find_or_create_dm(sender.id, recipient.id)
+
+      {:ok, message} =
+        ChatApp.DirectMessages.create_message(
+          %{"content" => "Hello!"},
+          conversation,
+          sender
+        )
+
+      message = ChatApp.Repo.preload(message, :user)
+
+      assert {:ok, :push_disabled} =
+               Notifications.notify_dm_message(message, conversation, sender.id)
+    end
+
+    test "accepts valid arguments for DM notification" do
+      sender = user_fixture()
+      recipient = user_fixture()
+
+      {:ok, conversation} = ChatApp.DirectMessages.find_or_create_dm(sender.id, recipient.id)
+      _dt = device_token_fixture(recipient, %{platform: "fcm"})
+
+      {:ok, message} =
+        ChatApp.DirectMessages.create_message(
+          %{"content" => "Test"},
+          conversation,
+          sender
+        )
+
+      message = ChatApp.Repo.preload(message, :user)
+
+      assert {:ok, :push_disabled} =
+               Notifications.notify_dm_message(message, conversation, sender.id)
+    end
+  end
+
   describe "cleanup_stale_tokens/0" do
     test "removes tokens not seen in 90 days" do
       user = user_fixture()

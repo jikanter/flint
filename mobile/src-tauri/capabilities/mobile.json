@@ -12,12 +12,14 @@
     "notification:allow-request-permission",
     "notification:allow-is-permission-granted",
     "notification:allow-notify",
+    "notification:allow-show",
     "deep-link:default",
-    "haptics:default",
-    "haptics:allow-impactfeedback",
-    "haptics:allow-notificationfeedback",
-    "haptics:allow-selectionfeedback",
+    "haptics:allow-impact-feedback",
+    "haptics:allow-notification-feedback",
+    "haptics:allow-selection-feedback",
+    "haptics:allow-vibrate",
     "biometric:default",
-    "biometric:allow-authenticate"
+    "biometric:allow-authenticate",
+    "os:default"
   ]
 }

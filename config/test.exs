@@ -34,6 +34,9 @@ config :swoosh, :api_client, false
 # Inline Oban jobs in tests for synchronous execution
 config :chat_app, Oban, testing: :inline
 
+# Disable push notifications in test
+config :chat_app, :push_enabled, false
+
 # Print only warnings and errors during test
 config :logger, level: :warning
 

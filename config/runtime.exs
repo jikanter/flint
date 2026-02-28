@@ -165,6 +165,38 @@ end
 #   TURN_PORT=3478
 #   TURN_SECRET=your-shared-secret
 
+# Push notification configuration (APNs + FCM)
+# APNs: set APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY_P8_PATH
+# FCM: set FCM_SERVICE_ACCOUNT_JSON_PATH
+apns_key_id = System.get_env("APNS_KEY_ID")
+apns_team_id = System.get_env("APNS_TEAM_ID")
+apns_key_path = System.get_env("APNS_KEY_P8_PATH")
+
+fcm_json_path = System.get_env("FCM_SERVICE_ACCOUNT_JSON_PATH")
+fcm_project_id = System.get_env("FCM_PROJECT_ID")
+
+push_enabled = apns_key_id != nil or fcm_json_path != nil
+config :chat_app, :push_enabled, push_enabled
+
+if apns_key_id && apns_team_id && apns_key_path do
+  config :chat_app, ChatApp.Push.APNS,
+    adapter: Pigeon.APNS,
+    key: File.read!(apns_key_path),
+    key_identifier: apns_key_id,
+    team_id: apns_team_id,
+    mode: if(config_env() == :prod, do: :prod, else: :dev)
+end
+
+if fcm_json_path && fcm_project_id do
+  config :chat_app, ChatApp.Push.Goth,
+    source: {:service_account, File.read!(fcm_json_path) |> Jason.decode!()}
+
+  config :chat_app, ChatApp.Push.FCM,
+    adapter: Pigeon.FCM,
+    auth: ChatApp.Push.Goth,
+    project_id: fcm_project_id
+end
+
 # Stripe Connect configuration
 # Required for creator monetization features
 if stripe_secret_key = System.get_env("STRIPE_SECRET_KEY") do

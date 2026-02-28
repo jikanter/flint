@@ -80,7 +80,9 @@ defmodule ChatApp.MixProject do
       # S3 cloud storage
       {:ex_aws, "~> 2.5"},
       {:ex_aws_s3, "~> 2.5"},
-      {:sweet_xml, "~> 0.7"}
+      {:sweet_xml, "~> 0.7"},
+      # Push notifications (APNs + FCM)
+      {:pigeon, "~> 2.0"}
     ]
   end
 

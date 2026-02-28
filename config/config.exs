@@ -111,6 +111,9 @@ config :chat_app, :tenor_api_key, nil
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+# Push notifications — disabled by default, enabled via env vars in runtime.exs
+config :chat_app, :push_enabled, false
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{config_env()}.exs"
