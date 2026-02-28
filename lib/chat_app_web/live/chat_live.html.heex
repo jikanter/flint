@@ -960,7 +960,7 @@
                       Loading older messages...
                     </div>
                     <%!-- Messages stream container --%>
-                    <div id="messages" phx-update="stream">
+                    <div id="messages" phx-update="stream" class="space-y-1">
                     <div
                       :for={{dom_id, message} <- @streams.messages}
                       id={dom_id}

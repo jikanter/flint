@@ -171,8 +171,7 @@ defmodule ChatAppWeb.DmLive do
              socket
              |> assign(:conversations, conversations)
              |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-             |> push_event("clear_input", %{})
-             |> push_event("message_sent", %{})}
+             |> push_event("clear_input", %{})}
 
           {:error, :blocked} ->
             {:noreply, put_flash(socket, :error, "Cannot send messages to this user.")}
@@ -273,7 +272,10 @@ defmodule ChatAppWeb.DmLive do
      socket
      |> assign(:typing_users, typing_users)
      |> assign(:conversations, conversations)
-     |> stream_insert(:messages, message)}
+     |> stream_insert(:messages, message)
+     |> then(fn s ->
+       if message.user_id == user.id, do: push_event(s, "message_sent", %{}), else: s
+     end)}
   end
 
   def handle_info({:user_typing, user_id, username}, socket) do

@@ -582,8 +582,7 @@ defmodule ChatAppWeb.ChatLive do
             {:noreply,
              socket
              |> assign(:replying_to, nil)
-             |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-             |> push_event("message_sent", %{})}
+             |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))}
 
           {:error, changeset} ->
             {:noreply, assign(socket, :message_form, to_form(changeset))}
@@ -2601,7 +2600,10 @@ defmodule ChatAppWeb.ChatLive do
      |> assign(:reply_counts, reply_counts)
      |> assign(:unread_counts, unread_counts)
      |> assign(:mention_counts, mention_counts)
-     |> stream_insert(:messages, message)}
+     |> stream_insert(:messages, message)
+     |> then(fn s ->
+       if is_own_message, do: push_event(s, "message_sent", %{}), else: s
+     end)}
   end
 
   def handle_info({:message_updated, message}, socket) do
