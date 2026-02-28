@@ -576,6 +576,9 @@ defmodule ChatAppWeb.ChatLive do
             # Fetch link previews asynchronously
             ChatApp.Chat.LinkPreviewFetcher.fetch_for_message(message)
 
+            # Push notifications to mobile devices
+            ChatApp.Notifications.notify_channel_message(message, channel, user.id)
+
             {:noreply,
              socket
              |> assign(:replying_to, nil)
@@ -600,9 +603,6 @@ defmodule ChatAppWeb.ChatLive do
 
       {:error, :timed_out, timeout} ->
         remaining = DateTime.diff(timeout.expires_at, DateTime.utc_now(), :second)
-
-        # Push notifications to mobile devices
-        ChatApp.Notifications.notify_channel_message(message, channel, user.id)
 
         {:noreply,
          put_flash(socket, :error, "You are timed out for #{format_duration(remaining)}.")}
