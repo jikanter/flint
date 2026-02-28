@@ -11,7 +11,7 @@ between those platforms, specific tests should be written for that platform only
 - [ ] Message box snapping issue. Given I am a User, when I submit a message, then the sent messages box should snap visually to the most recent message.
 Current state: The new message appends to the bottom of the box, but the box does not snap visually to the most recent
 message. Some parts of this
-- [ ] In some cases, channel welcome persists below the
+- [ ] In some cases, channel welcome persists below the chat content
 
 ## Intelligent Notification
 
