@@ -1,38 +1,13 @@
-# Phase 36 - High Level UX Enhancements
+# Phase 36 - Core Development and Bugfixes
 
-This phase is different from phase 30-35 as they contain high level UX specs that need to be fixed
-pre-launch.
+## Structured roadmap update
+- [ ] Update the roadmap phases and consolidate completed items based on their completion status in the codebase
+- [ ] Validate the rest of phase 36, all of [phase 37](./phase-37.md), and [phase 38](./phase-38.md) for feature
+presence. Do not assume the features are present, validate they are using the codebase.
 
-Note: All features should be tested on desktop, mobile, and web. If there are any deviations in codebase
-between those platforms, specific tests should be written.
-
-
-
-## Channel reordering
-
-As a User, I should be able to re-order my channels. This includes
-
-- [ ] Create the infrastructure for channel folders and organization
-- [ ] Implement simple, top-to-bottom channel reordering according with drag and drop targets
-- [ ] Highlight drop target between channels when a user drags a channel over the location
-- [ ] Place the channel in the location of the current drop target
-
-## Message snapping
-
-Given I am a User, when I submit a message, then the sent messages box should snap visually to the most recent message.
-Current state: The new message appends to the bottom of the box, but the box does not snap visually to the most recent
-message.
-- [ ] Message box snapping issue.
-
-## Intelligent Notification
-
-Intelligent notifications according to best practices for desktop, mobile, and web. Validate that the current behavior
-is intelligent, changing logic as necessary
-
-- Note: 32A.5: Web Push notifications should have handled the underlying infrastructure for much of this. (see [phase-32.md])
-- [ ] Notification on a per-channel basis (always, when i am '@mentioned', never)
-- [ ] Presence-based notification patterns (user is present but window is not focused vs user is present and window is focused)
-- [ ] Opt-in handling for iOS and Android.
-- [ ] Notification center work if necessary (and not supported by Tauri v2) for Windows and OSX
-- [ ] Multiple installations (web and desktop running) and notification qualifies - only send notification on one channel.
-
+## Development workflow
+- [ ] Create a structured, friendly way to onboard new developers and agents. search the web for ways to accelerate
+and customize Claude.md. Examples include building a way to automaticaly update the [brief](https://github.com/jikanter/brief)
+file in the toplevel of the directory with the most current directions. Look into how the superpowers plugin implements
+more advanced workflows
+- [ ] Clearly document the
