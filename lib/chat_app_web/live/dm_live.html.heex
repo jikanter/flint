@@ -439,13 +439,21 @@
         const newScrollHeight = el.scrollHeight;
         const wasNearBottom = (el.scrollTop + el.clientHeight) >= (oldScrollHeight - 50);
         if (wasNearBottom) {
-          el.scrollTop = newScrollHeight;
+          requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
         } else {
           el.scrollTop += (newScrollHeight - oldScrollHeight);
         }
         this._prevScrollHeight = newScrollHeight;
       });
       this.observer.observe(this.el, { childList: true, subtree: true });
+
+      // Force scroll to bottom when the current user sends a message
+      this.handleEvent("message_sent", () => {
+        requestAnimationFrame(() => {
+          this.el.scrollTop = this.el.scrollHeight;
+          this._prevScrollHeight = this.el.scrollHeight;
+        });
+      });
     },
     updated() {
       this.el.scrollTop = this.el.scrollHeight;

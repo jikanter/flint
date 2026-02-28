@@ -171,7 +171,8 @@ defmodule ChatAppWeb.DmLive do
              socket
              |> assign(:conversations, conversations)
              |> assign(:message_form, to_form(Message.changeset(%Message{}, %{})))
-             |> push_event("clear_input", %{})}
+             |> push_event("clear_input", %{})
+             |> push_event("message_sent", %{})}
 
           {:error, :blocked} ->
             {:noreply, put_flash(socket, :error, "Cannot send messages to this user.")}

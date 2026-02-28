@@ -926,8 +926,7 @@
                   </div>
                 <% else %>
                   <div
-                    id="messages"
-                    phx-update="stream"
+                    id="chat-scroll"
                     phx-hook="ScrollBottom"
                     role="log"
                     aria-live="polite"
@@ -937,7 +936,7 @@
                     <%!-- Channel welcome header (only when no more older messages) --%>
                     <div
                       :if={!@has_more_messages}
-                      id="messages--channel-welcome"
+                      id="channel-welcome"
                       class="px-2 pt-4 pb-2"
                     >
                       <div class="flex items-center justify-center w-16 h-16 rounded-full bg-flint-input mb-3">
@@ -960,6 +959,8 @@
                     >
                       Loading older messages...
                     </div>
+                    <%!-- Messages stream container --%>
+                    <div id="messages" phx-update="stream">
                     <div
                       :for={{dom_id, message} <- @streams.messages}
                       id={dom_id}
@@ -1365,7 +1366,8 @@
                         <% end %>
                       </div>
                     </div>
-                  </div>
+                    </div> <%!-- end #messages stream --%>
+                  </div> <%!-- end #chat-scroll --%>
 
                   <%!-- Message input --%>
                   <div
@@ -3877,9 +3879,14 @@
     mounted() {
       this.el.scrollTop = this.el.scrollHeight;
       this._prevScrollHeight = this.el.scrollHeight;
+      this._mutating = false;
       applyMessageGrouping(this.el);
       highlightCode(this.el);
+
       this.observer = new MutationObserver(() => {
+        // Skip cascading mutations caused by applyMessageGrouping
+        if (this._mutating) return;
+
         const el = this.el;
         const oldScrollHeight = this._prevScrollHeight;
         const newScrollHeight = el.scrollHeight;
@@ -3887,23 +3894,37 @@
         // Otherwise preserve position (older messages prepended at top)
         const wasNearBottom = (el.scrollTop + el.clientHeight) >= (oldScrollHeight - 50);
         if (wasNearBottom) {
-          el.scrollTop = newScrollHeight;
+          requestAnimationFrame(() => { el.scrollTop = el.scrollHeight; });
         } else {
           // Preserve scroll position when items are prepended at top
           el.scrollTop += (newScrollHeight - oldScrollHeight);
         }
         this._prevScrollHeight = newScrollHeight;
+
+        // Guard DOM modifications so they don't re-trigger this observer
+        this._mutating = true;
         applyMessageGrouping(el);
         highlightCode(el);
+        this._mutating = false;
       });
       this.observer.observe(this.el, { childList: true, subtree: true });
+
+      // Force scroll to bottom when the current user sends a message
+      this.handleEvent("message_sent", () => {
+        requestAnimationFrame(() => {
+          this.el.scrollTop = this.el.scrollHeight;
+          this._prevScrollHeight = this.el.scrollHeight;
+        });
+      });
     },
     updated() {
-      // Only scroll to bottom on full re-render (channel switch)
+      // Scroll to bottom on full re-render (channel switch)
       this.el.scrollTop = this.el.scrollHeight;
       this._prevScrollHeight = this.el.scrollHeight;
+      this._mutating = true;
       applyMessageGrouping(this.el);
       highlightCode(this.el);
+      this._mutating = false;
     },
     destroyed() {
       if (this.observer) this.observer.disconnect();
